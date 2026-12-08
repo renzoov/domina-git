@@ -2,7 +2,7 @@
 interface Props { compacto?: boolean }
 const { compacto = false } = Astro.props;
 ---
-<a class="logo" href="/" aria-label="domina.git, inicio">
+<a class="logo" href="/">
   <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
     <rect x="1.5" y="1.5" width="37" height="37" rx="9" fill="#0E0F11" stroke="#F5A524" stroke-width="3" />
     <path d="M15 31V9" stroke="#F5A524" stroke-width="5" stroke-linecap="round" />
@@ -13,6 +13,7 @@ const { compacto = false } = Astro.props;
   <span class="texto">
     <b>domina<span>.</span>git</b>
     {!compacto && <small>GIT PASO A PASO</small>}
+    <span class="solo-lector">(ir al inicio)</span>
   </span>
 </a>
 

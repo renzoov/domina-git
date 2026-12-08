@@ -78,7 +78,7 @@ const limpia = (l: string) => l.replace(/\s*# falla\s*$/, '');
       <div class="v-areas" data-areas set:html={dibujarAreas(inicial)} />
     </div>
     <div class="m-consola">
-      <div class="m-log" data-log role="log" aria-live="polite" aria-label="Salida de la terminal">
+      <div class="m-log" data-log role="log" tabindex="0" aria-live="polite" aria-label="Salida de la terminal">
         <p class="m-ayuda">Escribe comandos como en tu terminal. <code>clear</code> limpia la pantalla; las flechas ↑ ↓ recorren lo que ya escribiste.</p>
       </div>
       <form class="m-form" data-form>
@@ -135,8 +135,8 @@ const limpia = (l: string) => l.replace(/\s*# falla\s*$/, '');
   /* Sin Git: solo la carpeta, sin mapa ni marcas de seguimiento */
   .solo-archivos .v-cuerpo { grid-template-columns: 1fr; }
   .solo-archivos .v-grafo, .solo-archivos .area-staging, .solo-archivos .area-repo, .solo-archivos .a-marca { display: none; }
-  .solo-archivos .area-trabajo h4 { font-size: 0; }
-  .solo-archivos .area-trabajo h4::after { content: 'Tu carpeta'; font-size: 19px; }
+  .solo-archivos .area-trabajo .area-titulo { font-size: 0; }
+  .solo-archivos .area-trabajo .area-titulo::after { content: 'Tu carpeta'; font-size: 19px; }
   .m-anden .v-grafo { min-height: 190px; }
   .m-consola { border-top: 2px solid var(--borde); background: var(--hondo); }
   .m-log { max-height: 240px; min-height: 76px; overflow-y: auto; padding: 10px 14px 4px; font-size: 13px; }

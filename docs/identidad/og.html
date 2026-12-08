@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* Imagen para compartir (public/og.jpg, 1200×630). Para regenerarla, ábrela en Chrome con la ventana en 1200×630 y haz una captura. */
+@font-face{font-family:VT;src:url(../../public/fonts/vt323-latin-400-normal.woff2)}
+@font-face{font-family:Plex;src:url(../../public/fonts/ibm-plex-mono-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:Plex;src:url(../../public/fonts/ibm-plex-mono-latin-600-normal.woff2);font-weight:600}
+*{box-sizing:border-box}html,body{margin:0}
+body{width:1200px;height:630px;overflow:hidden;position:relative;background:#0E0F11;color:#F1F2F4;font-family:Plex}
+.luz{position:absolute;inset:0;background:radial-gradient(ellipse 900px 420px at 30% -10%,rgba(245,165,36,.22),transparent 70%)}
+.barrido{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px)}
+svg.mapa{position:absolute;inset:0;opacity:.13}
+.texto{position:absolute;left:72px;top:64px;width:600px}
+.logo{display:flex;align-items:center;gap:16px}
+.logo b{font:400 50px/1 VT}.logo b span{color:#F5A524}
+.logo small{display:block;font:600 14px/1 Plex;letter-spacing:.22em;color:#9CC2FF;margin-top:4px}
+.kicker{margin:46px 0 0;font:400 26px/1 VT;letter-spacing:.16em;color:#F5A524}
+h1{margin:16px 0 0;font:400 68px/1.02 VT;letter-spacing:.01em}
+p{margin:22px 0 0;font-size:19px;line-height:1.55;color:#CDD0D6;max-width:36ch}
+.pie{position:absolute;left:72px;bottom:40px;font:600 18px/1 Plex;color:#9CA1AA;letter-spacing:.04em}
+.pie b{color:#F5A524}
+</style></head><body>
+<div class="luz"></div>
+<svg class="mapa" viewBox="0 0 1200 630"><g fill="none" stroke-width="10" stroke-linecap="round">
+<path d="M-20 560 H420 Q470 560 500 520 L700 250 Q730 210 780 210 H1240" stroke="#45C08A"/>
+</g></svg>
+<div class="barrido"></div>
+
+<svg style="position:absolute;right:56px;top:70px" width="470" height="490" viewBox="0 0 470 490">
+  <g fill="none" stroke-linecap="round" stroke-width="12">
+    <path d="M70 450 V40" stroke="#F5A524"/>
+    <path d="M70 330 Q70 270 140 270 H250 Q330 270 330 200 V160" stroke="#5B9DFF"/>
+    <path d="M330 160 Q330 100 250 100 H70" stroke="#5B9DFF"/>
+  </g>
+  <g fill="#fff" stroke="#0E0F11" stroke-width="5">
+    <circle cx="70" cy="450" r="17"/><circle cx="70" cy="330" r="17"/><circle cx="70" cy="215" r="17"/>
+    <circle cx="200" cy="270" r="17"/><circle cx="330" cy="190" r="17"/>
+  </g>
+  <circle cx="70" cy="100" r="24" fill="#fff" stroke="#F25F5C" stroke-width="7"/>
+  <g font-family="VT" font-size="26">
+    <rect x="110" y="56" width="74" height="30" rx="6" fill="#F25F5C"/><text x="147" y="79" text-anchor="middle" fill="#0E0F11">HEAD</text>
+    <rect x="110" y="114" width="74" height="30" rx="6" fill="#F5A524"/><text x="147" y="137" text-anchor="middle" fill="#0E0F11">main</text>
+    <rect x="350" y="176" width="104" height="30" rx="6" fill="#5B9DFF"/><text x="402" y="199" text-anchor="middle" fill="#0E0F11">postres</text>
+  </g>
+  <g font-family="Plex" font-size="15" fill="#9CA1AA">
+    <text x="96" y="456">9d1a188</text><text x="96" y="336">0e841ae</text><text x="182" y="304">353af1f</text>
+  </g>
+</svg>
+
+<div class="texto">
+  <div class="logo">
+    <svg width="64" height="64" viewBox="0 0 40 40"><rect x="1.5" y="1.5" width="37" height="37" rx="9" fill="#0E0F11" stroke="#F5A524" stroke-width="3"/><path d="M15 31V9" stroke="#F5A524" stroke-width="5" stroke-linecap="round"/><path d="M15 23c0-7 11-5 11-13" stroke="#5B9DFF" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="15" cy="30" r="3.6" fill="#FFFFFF"/><circle cx="26" cy="10" r="3.6" fill="#FFFFFF"/></svg>
+    <div><b>domina<span>.</span>git</b><small>GIT PASO A PASO</small></div>
+  </div>
+  <div class="kicker">CURSO GRATIS EN ESPAÑOL</div>
+  <h1>Aprende Git viendo cómo se mueve tu repositorio</h1>
+  <p>Lecciones cortas, un andén que dibuja tus commits y ejercicios que se corrigen solos.</p>
+</div>
+<div class="pie"><b>domina-git.pages.dev</b> · sin crear cuenta</div>
+</body></html>

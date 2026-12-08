@@ -16,7 +16,11 @@ interface Props {
   noindex?: boolean;
 }
 const { titulo, descripcion, bloque, intensidad, noindex } = Astro.props;
-const canonica = new URL(Astro.url.pathname, Astro.site);
+// Al compilar, Astro.url termina en .html (build.format 'file'), pero Cloudflare sirve la página sin la extensión
+const canonica = new URL(Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '/'), Astro.site).href;
+// Al compartir un enlace (WhatsApp, LinkedIn, X, Telegram…): la misma imagen para todo el sitio
+const imagenCompartir = new URL('/og.jpg', Astro.site).href;
+const altCompartir = 'domina.git: Aprende Git viendo cómo se mueve tu repositorio. Un grafo de commits como línea de metro, con main, una rama postres y HEAD.';
 // Como en domina-js: con barra lateral, el logo va arriba de ella; sin barra, en la cabecera
 const conLado = Astro.slots.has('lado');
 ---
@@ -33,8 +37,24 @@ const conLado = Astro.slots.has('lado');
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonica} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#0E0F11" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="domina.git" />
+    <meta property="og:locale" content="es_LA" />
     <meta property="og:title" content={titulo} />
     <meta property="og:description" content={descripcion} />
+    <meta property="og:url" content={canonica} />
+    <meta property="og:image" content={imagenCompartir} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={altCompartir} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={titulo} />
+    <meta name="twitter:description" content={descripcion} />
+    <meta name="twitter:image" content={imagenCompartir} />
+    <meta name="twitter:image:alt" content={altCompartir} />
   </head>
   <body>
     <FondoAnden intensidad={intensidad} />

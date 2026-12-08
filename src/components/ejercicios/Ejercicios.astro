@@ -72,6 +72,8 @@ const { titulo = '¡A practicar!' } = Astro.props;
         const ok = resuelto(k);
         if (ok) n++;
         botones[k].classList.toggle('hecho', ok);
+        // Resuelto, el número se tapa con un ✓: el nombre lo dice para los lectores de pantalla
+        botones[k].setAttribute('aria-label', `Ejercicio ${k + 1}${ok ? ', resuelto' : ''}`);
         botones[k].disabled = k > t;
       });
       cuenta.textContent = `${n}/${retos.length} resueltos`;

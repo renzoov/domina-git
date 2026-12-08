@@ -56,7 +56,7 @@ const html = await Promise.all(sistemas.map((s) => Astro.slots.render(s.slug)));
 <style>
   .so { margin: 20px 0; max-width: var(--medida); border: 2px solid var(--borde); border-radius: var(--radio); background: var(--superficie); overflow: hidden; }
   .so-pestanas { display: flex; gap: 4px; padding: 6px; background: var(--hondo); border-bottom: 2px solid var(--borde); }
-  .so-pestana { height: 38px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: none; color: #6B7079; font: 400 21px/1 var(--pixel); cursor: pointer; }
+  .so-pestana { height: 38px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--tenue); font: 400 21px/1 var(--pixel); cursor: pointer; }
   .so-pestana:hover { color: var(--cuerpo); }
   .so-pestana[aria-selected='true'] { color: var(--main); background: color-mix(in srgb, var(--main) 12%, #0B0C0E); border-color: color-mix(in srgb, var(--main) 50%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--main) 55%, transparent); }
   .so-panel { padding: 4px 18px 14px; color: var(--cuerpo); }

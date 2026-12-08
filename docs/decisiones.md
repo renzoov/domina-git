@@ -1,6 +1,8 @@
 # domina-git: decisiones de diseño
 
-Acordadas el 2026-12-08 en una sesión de preguntas y respuestas. El temario completo está en [`temario.html`](temario.html) (ábrelo en el navegador).
+Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al día al terminar la línea Git. El temario completo está en [`temario.html`](temario.html) (ábrelo en el navegador).
+
+**Estado:** la línea Git (secciones 0 a 7) está completa y publicada en [domina-git.pages.dev](https://domina-git.pages.dev). GitHub y GitHub Actions aparecen como «pronto».
 
 ## Producto
 
@@ -27,40 +29,53 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas. El temario com
 ## Lecciones
 
 - MDX con content collections. URL: `/[bloque]/[seccion]/[tema]`, con portada por bloque en `/git`, `/github` y `/actions`.
-- La anatomía es la de domina-js: la primera pantalla tiene la intro, el visualizador, la guía y una nota; después van el cuerpo y los ejercicios. Se añaden cinco piezas propias de Git:
+- La anatomía es la de domina-js: barra lateral fija con el menú de la línea, y la primera pantalla con la intro, el andén, la guía «Qué mirar en el andén» y una nota; después van el cuerpo y los ejercicios. Desde 1360 px, los ejercicios van en una columna fija a la derecha («¡A practicar!»), de uno en uno y con pasos numerados. Se añaden cinco piezas propias de Git:
   1. **Pruébalo en tu terminal**: los comandos y su salida esperada.
-  2. **Comandos de esta lección**: alimenta la chuleta.
-  3. **Si algo sale mal**: alimenta "Socorro, algo salió mal".
+  2. **Comandos de esta lección**: cada comando con qué hace y su antídoto (cómo deshacerlo). Alimenta la página «Comandos».
+  3. **Si algo sale mal**: síntomas y su solución. Alimenta «Socorro, algo salió mal».
   4. **Bajo el capó**: plegable.
   5. **Trabajar con IA**: solo donde aplique.
-- Cada sección cierra con el reto **Fin de línea**.
+- Cada sección cierra con el reto **Fin de línea**: una lección con `reto: true` y `tema: fin-de-linea` en la carpeta de su sección, sin columna de práctica. Trae una pregunta de opciones, un «escribe el comando» y una o dos misiones, y termina con el escenario de su sección para la terminal real.
+- Los recuadros van teñidos con un borde fino de 1 px del mismo color, sin barra gruesa a la izquierda.
 
 ## Visualizador y motor
 
-- Solo hay visualizador paso a paso. La terminal simulada estilo "Rayos X" queda descartada por ahora.
-- Lo mueve un **motor de git en TypeScript puro** (sin DOM y con pruebas): la lección lista comandos y el motor calcula el estado de cada paso. El motor solo implementa los comandos que el temario necesita.
-- Estado mostrado: el grafo de commits, las ramas, HEAD y las tres áreas (trabajo, staging y repositorio), con el contenido de los archivos simplificado (para diff y conflictos). Los remotos, tags y stash se añaden cuando el temario llegue a ellos.
+- El visualizador se llama **andén** y avanza paso a paso. No hay una terminal libre estilo «Rayos X»: la única terminal simulada es la de las misiones, que tiene un objetivo.
+- Lo mueve un **motor de Git en TypeScript puro** (`src/lib/motor/`, sin DOM y con pruebas): la lección lista comandos y el motor calcula el estado de cada paso. Si un comando falla en el motor, la compilación falla. El motor solo implementa lo que el temario necesita; hoy cubre las secciones 0 a 7 (con conflictos, `rebase -i`, `reflog`, `stash`, tags, `blame`, `grep`, `bisect`, alias y los objetos por dentro).
+- Estado mostrado: el grafo de commits, las ramas, HEAD, las etiquetas, el stash y la bisección, y las tres áreas (trabajo, staging y repositorio) con el contenido de los archivos simplificado. Los remotos se añadirán con el bloque GitHub.
 - El grafo se dibuja en SVG propio, sin librerías.
 
 ## Ejercicios y páginas de apoyo
 
-- Ejercicios: preguntas sobre el grafo (opción múltiple o clic en un nodo) y "escribe el comando", validado contra respuestas aceptadas. El mini-git interactivo con estado objetivo queda para más adelante.
-- Páginas de apoyo: glosario, buscador Pagefind, Mi progreso (localStorage), chuleta y "Socorro, algo salió mal". Las dos últimas se generan desde el frontmatter de las lecciones.
+- Ejercicios de tres tipos:
+  - **Opciones**: preguntas sobre el grafo o el comando.
+  - **Escribe el comando**: validado contra respuestas aceptadas.
+  - **Misión**: un repositorio vivo con andén y terminal, y objetivos declarativos (`src/lib/motor/objetivos.ts`) que se marcan solos. Se comprueba el resultado, no los comandos. Puede terminar con una pregunta (un hash o una salida). Al compilar se ejecuta la solución oficial y la compilación falla si no cumple los objetivos. Al escribir una misión hay que buscar caminos tramposos que cumplan los objetivos sin hacer lo pedido.
+- Páginas de apoyo, en «Para el camino» del menú:
+  - **Comandos** (nunca «chuleta») y **Socorro, algo salió mal**: se generan desde el frontmatter de las lecciones.
+  - **Escenarios para tu terminal**.
+  - **Glosario**: cada término con su nombre en inglés y sus lecciones. En las lecciones, la primera aparición de cada término enlaza a su definición (un plugin de Sätteri), salvo las palabras de `NO_ENLAZAR`.
+  - **Mi progreso**: en `localStorage`, con copia descargable.
+  - **Buscador** con Pagefind en el menú lateral (atajo `/`).
 
 ## Proyectos
 
 - **Proyecto continuo**: un recetario web estático (HTML y CSS) que el alumno versiona desde `git init` hasta desplegarlo con Actions. Su CI usa comprobaciones de HTML.
 - **Repos-escenario**: misiones que se resuelven en la terminal real ("conflicto a medias", "rescata el commit", "limpia el historial"…), con un `./comprobar.sh` en bash que da pistas en español.
-  - Viven en el submódulo `domina-git-proyectos` y se generan desde guiones reproducibles, con un generador en Node.
+  - Hay uno por sección (1 a 6). Viven en la carpeta `escenarios/` de este mismo repositorio, no en un submódulo: así la compilación de Cloudflare los arma sin clonar nada más.
+  - Cada uno tiene un `guion.mjs` que arma el repositorio con Git real y fechas fijas, y su `comprobar.sh`. `herramientas/escenarios.mjs` crea los zips al compilar y `npm run escenarios:probar` verifica que cada comprobador falle sin resolver y pase con la solución.
+- El proyecto continuo queda para el final, cuando estén los bloques GitHub y Actions.
 
 ## Técnica y despliegue
 
-- Astro 7, componentes `.astro` y TypeScript vanilla, sin framework (la misma pila que domina-js).
-- Cloudflare Pages en `domina-git.pages.dev`, con `build.format: 'file'` y `trailingSlash: 'never'`.
+- Astro 7, componentes `.astro` y TypeScript vanilla, sin framework (la misma pila que domina-js). El Markdown y el MDX los procesa Sätteri (el procesador de Astro 7): sus plugins se escriben con su API de hast, no como plugins de rehype.
+- Cloudflare Pages en `domina-git.pages.dev`, conectado al repositorio: cada `git push` a `main` publica. `build.format: 'file'` y `trailingSlash: 'never'`; la URL canónica va sin `.html`.
+- Al compartir: `public/og.jpg` (1200×630, fuente en [`identidad/og.html`](identidad/og.html)) con etiquetas Open Graph y de X, y `apple-touch-icon.png`.
+- Accesibilidad: las 62 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 8 de diciembre de 2026.
 
 ## Identidad visual
 
-- Metáfora de **metro**: las ramas son líneas, los commits son estaciones y HEAD es "estás aquí". La portada usa el mapa como menú del curso, con las estaciones visitadas pintadas.
+- Metáfora de **metro**: las ramas son líneas, los commits son estaciones y HEAD es "estás aquí". La portada sigue a domina-js: el menú de la línea a la izquierda, la presentación del curso y las tres líneas (Git, GitHub y GitHub Actions) como estaciones en vertical. Sin andén en la portada.
 - Tipografía: **VT323** en títulos, etiquetas y botones, e **IBM Plex Mono** en el texto.
 - Fondo **"mapa en el andén"**: casi negro, líneas de barrido sutiles, luz ámbar arriba y un mapa de metro fantasma al ~5 %. En las portadas el mapa es más visible.
 - La paleta **Grafito** está en [`identidad/paleta.md`](identidad/paleta.md).
@@ -69,6 +84,8 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas. El temario com
 
 ## Orden de construcción
 
-1. Recorrido vertical interno: el motor, el visualizador y la lección "Crear y cambiar de rama" con sus ejercicios.
-2. El bloque Git completo, con toda la infraestructura y al menos un escenario por sección.
-3. Lanzamiento, con GitHub y Actions como "próximamente".
+1. ✔ Recorrido vertical interno: el motor, el visualizador y la lección "Crear y cambiar de rama" con sus ejercicios.
+2. ✔ El bloque Git completo, con toda la infraestructura y al menos un escenario por sección.
+3. ✔ Lanzamiento, con GitHub y Actions como "próximamente".
+4. El bloque GitHub (secciones 8 a 15).
+5. El bloque GitHub Actions (secciones 16 a 21) y el proyecto continuo.

@@ -2,9 +2,10 @@
 // Recuadro de nota: un consejo o una aclaración que no debe perderse en el texto.
 interface Props { titulo?: string; tipo?: 'consejo' | 'cuidado' }
 const { titulo, tipo = 'consejo' } = Astro.props;
+const id = `nota-${Math.random().toString(36).slice(2, 9)}`;
 ---
-<aside class:list={['nota', `nota-${tipo}`]}>
-  <p class="nota-titulo">{titulo ?? (tipo === 'cuidado' ? 'Cuidado' : 'Consejo')}</p>
+<aside class:list={['nota', `nota-${tipo}`]} aria-labelledby={id}>
+  <p class="nota-titulo" id={id}>{titulo ?? (tipo === 'cuidado' ? 'Cuidado' : 'Consejo')}</p>
   <div class="nota-cuerpo"><slot /></div>
 </aside>
 

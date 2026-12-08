@@ -246,9 +246,9 @@ export function dibujarAreas(repo: Repo): string {
 
   const vacio = (t: string) => `<li class="a-vacio">${t}</li>`;
   return `<div class="areas">
-    <section class="area area-trabajo"><h4>Directorio de trabajo</h4><ul>${enTrabajo.join('') || vacio('sin archivos')}</ul></section>
-    <section class="area area-staging"><h4>Staging</h4><ul>${enIndice.join('') || vacio('nada preparado')}</ul></section>
-    <section class="area area-repo"><h4>Repositorio</h4>
+    <section class="area area-trabajo"><p class="area-titulo">Directorio de trabajo</p><ul>${enTrabajo.join('') || vacio('sin archivos')}</ul></section>
+    <section class="area area-staging"><p class="area-titulo">Staging</p><ul>${enIndice.join('') || vacio('nada preparado')}</ul></section>
+    <section class="area area-repo"><p class="area-titulo">Repositorio</p>
       ${headId ? `<p class="a-ref"><b>${esc(ref)}</b> → ${headId}</p>` : ''}
       ${repo.fusion ? `<p class="a-fusion">Fusión a medias con <b>${esc(repo.fusion.rama)}</b></p>` : ''}
       ${repo.bisect ? `<p class="a-bisect">Bisección en curso${repo.bisect.malo && repo.bisect.buenos.length ? ': prueba este commit y márcalo' : ''}</p>` : ''}
