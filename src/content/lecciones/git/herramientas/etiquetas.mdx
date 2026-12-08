@@ -1,0 +1,115 @@
+---
+titulo: 'Etiquetas: git tag'
+bloque: git
+seccion: herramientas
+tema: etiquetas
+minutos: 9
+resumen: 'Marcar commits importantes, como versiones publicadas, con git tag: etiquetas ligeras y anotadas, listarlas, usarlas como nombre de commit y borrarlas.'
+intro: 'Publicaste la primera versión del recetario y quieres poder volver a ella dentro de un año sin buscar hashes. Una <b>etiqueta</b> es un cartel fijo pegado a un commit: a diferencia de una rama, no se mueve nunca.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Fíjate en el cartel <b>◆</b> color hueso: cuando haces commits nuevos, la rama avanza y la etiqueta se queda en su estación.'
+comandos:
+  - comando: git tag <nombre>
+    que: 'Crea una etiqueta ligera en el commit actual.'
+    antidoto: '<code>git tag -d &lt;nombre&gt;</code> la borra.'
+  - comando: git tag -a <nombre> -m "mensaje"
+    que: 'Crea una etiqueta anotada: guarda autor, fecha y mensaje. Es la recomendada para versiones.'
+  - comando: git tag <nombre> <commit>
+    que: 'Etiqueta un commit anterior.'
+  - comando: git tag
+    que: 'Lista las etiquetas.'
+  - comando: git show <etiqueta>
+    que: 'Muestra la etiqueta (si es anotada) y su commit.'
+sintomas:
+  - sintoma: '«fatal: la etiqueta ya existe»'
+    solucion: 'Los nombres de etiqueta son únicos. Si de verdad quieres moverla, bórrala con <code>git tag -d</code> y créala de nuevo (solo si aún no la compartiste).'
+  - sintoma: 'Creé etiquetas pero no aparecen en GitHub'
+    solucion: '<code>git push</code> no sube etiquetas por defecto. Lo verás en el bloque de GitHub: <code>git push origin &lt;etiqueta&gt;</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-etiquetas"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+  ]}
+  inicio="Dos commits. El recetario ya está listo para publicarse por primera vez."
+  pasos={[
+    { cmd: 'git tag -a v1.0 -m "Primera versión publicada"', texto: 'Una etiqueta anotada en el commit actual: aparece el cartel <b>◆ v1.0</b>.' },
+    { cmd: 'echo "Lomo saltado" > lomo.html', texto: 'Sigues trabajando…' },
+    { cmd: 'git add .', texto: '…preparas…' },
+    { cmd: 'git commit -m "Añade la receta de lomo saltado"', texto: '…y confirmas. <code>main</code> avanza; <code>v1.0</code> se queda donde estaba.' },
+    { cmd: 'git tag v0.1 HEAD~2', texto: 'También puedes etiquetar un commit antiguo, como el primero.' },
+    { cmd: 'git log --oneline', texto: 'El log muestra las etiquetas junto a sus commits.' },
+    { cmd: 'git switch --detach v1.0', texto: 'Y sirven como nombre de commit: aquí vuelves a ver el recetario tal como se publicó.' },
+  ]}
+/>
+
+## Rama y etiqueta: la diferencia
+
+Las dos son nombres que apuntan a un commit. Pero:
+
+- Una **rama avanza** con cada commit que haces en ella.
+- Una **etiqueta no se mueve**: marca un momento para siempre.
+
+Por eso se usan para versiones: `v1.0`, `v1.1`, `v2.0`. Además, un commit con etiqueta nunca queda huérfano, aunque ninguna rama llegue a él.
+
+## Ligeras y anotadas
+
+<Terminal codigo={`
+$ git tag v0.1
+$ git tag -a v1.0 -m "Primera versión publicada"
+$ git tag
+v0.1
+v1.0
+$ git show v1.0
+tag v1.0
+Tagger: Ana García <ana@ejemplo.com>
+
+Primera versión publicada
+
+commit 353c5e1… (tag: v1.0)
+…
+`} />
+
+- **Ligera**: solo un nombre para el commit, como una rama que no se mueve.
+- **Anotada** (`-a`): un objeto propio con autor, fecha y mensaje. Es la que conviene para versiones publicadas; GitHub la usa para sus *releases*.
+
+Sin `-m`, `git tag -a` abre el editor para que escribas el mensaje.
+
+<Nota titulo="Nombres de versión">
+
+La convención más extendida es el **versionado semántico**: `vMAYOR.MENOR.PARCHE`. Sube el PARCHE con arreglos, el MENOR con novedades que no rompen nada y el MAYOR con cambios que rompen lo anterior. Lo verás de nuevo con las *releases* en el bloque de GitHub.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="herramientas-tag-mueve"
+    pregunta="Etiquetas un commit con <code>v1.0</code> y después haces tres commits más en <code>main</code>. ¿Dónde está <code>v1.0</code>?"
+    opciones={['En el mismo commit de antes', 'En el último commit', 'En el primer commit del repositorio', 'Desaparece']}
+    correcta={0}
+    explicacion="Las etiquetas no se mueven: es justo lo que las distingue de las ramas."
+  />
+  <Opciones
+    id="herramientas-tag-anotada"
+    pregunta="¿Qué guarda una etiqueta anotada que no guarda una ligera?"
+    opciones={['Autor, fecha y un mensaje', 'Una copia de los archivos', 'Los commits posteriores', 'Nada: son iguales']}
+    correcta={0}
+    explicacion="La anotada es un objeto propio con sus datos; la ligera es solo un nombre."
+  />
+  <EscribeComando
+    id="herramientas-tag-crear"
+    enunciado="Crea una etiqueta anotada <code>v2.0</code> con el mensaje <code>Segunda versión</code> en el commit actual."
+    respuestas={['git tag -a v2.0 -m "Segunda versión"', "git tag -a v2.0 -m 'Segunda versión'", 'git tag v2.0 -a -m "Segunda versión"', 'git tag -am "Segunda versión" v2.0']}
+    pista="<code>git tag</code> con <code>-a</code>, el nombre y <code>-m</code> con el mensaje."
+    explicacion="<code>-a</code> la hace anotada y <code>-m</code> le da el mensaje sin abrir el editor."
+  />
+</Ejercicios>
