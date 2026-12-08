@@ -1,0 +1,128 @@
+---
+titulo: 'stash: guardar cambios para después'
+bloque: git
+seccion: herramientas
+tema: stash
+minutos: 11
+resumen: 'Apartar cambios a medias sin hacer un commit con git stash, para cambiar de rama o atender algo urgente, y recuperarlos después con pop o apply.'
+intro: 'Estás a mitad de la página de postres y te piden arreglar algo urgente en <code>main</code>. Tus cambios no están listos para un commit, y Git no te deja cambiar de rama si chocan. <code>git stash</code> los guarda en un cajón aparte y te deja la carpeta limpia.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Mira el <b>directorio de trabajo</b> quedar limpio con <code>git stash</code>, y el cajón <code>stash@{0}</code> aparecer en el área del repositorio. El mapa de commits no cambia.'
+comandos:
+  - comando: git stash
+    que: 'Guarda los cambios de los archivos con seguimiento (preparados o no) y deja la carpeta como en el último commit.'
+    antidoto: '<code>git stash pop</code> los devuelve.'
+  - comando: git stash push -m "mensaje"
+    que: 'Lo mismo, con una descripción para reconocerlo en la lista.'
+  - comando: git stash -u
+    que: 'Incluye también los archivos sin seguimiento (nuevos).'
+  - comando: git stash list
+    que: 'Lista lo guardado: <code>stash@{0}</code> es lo más reciente.'
+  - comando: git stash pop
+    que: 'Aplica el último guardado y lo quita de la lista.'
+  - comando: git stash apply stash@{n}
+    que: 'Aplica ese guardado pero lo deja en la lista.'
+  - comando: git stash drop stash@{n}
+    que: 'Borra ese guardado sin aplicarlo.'
+sintomas:
+  - sintoma: 'Hice <code>git stash</code> y mi archivo nuevo sigue ahí'
+    solucion: 'Sin <code>-u</code>, los archivos sin seguimiento no se guardan. Usa <code>git stash -u</code>, o haz <code>git add</code> del archivo antes.'
+  - sintoma: '<code>git stash pop</code> dio un conflicto'
+    solucion: 'Resuélvelo como cualquier conflicto (editar y <code>git add</code>). Con conflicto, el guardado <b>no</b> se borra de la lista: cuando termines, quítalo con <code>git stash drop</code>.'
+  - sintoma: 'Borré un stash con <code>drop</code> y lo necesitaba'
+    solucion: 'Git muestra su hash al borrarlo (<code>Descartado refs/stash@{0} (abc1234…)</code>). Con ese hash, <code>git stash apply abc1234</code> lo recupera mientras no se haya limpiado.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-stash"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'echo "Tres leches" > postres.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git switch -c postres', 'echo "Tres leches y suspiro" > postres.html', 'git commit -am "Añade el suspiro limeño"',
+    'echo "Tres leches, suspiro y (a medias) mazamorra" > postres.html',
+  ]}
+  inicio="Estás en <code>postres</code> con un cambio a medias en <code>postres.html</code>. Te piden un arreglo urgente en <code>main</code>."
+  pasos={[
+    { cmd: 'git switch main # falla', texto: 'Git se niega: tu cambio en <code>postres.html</code> se perdería, porque ese archivo es distinto en <code>main</code>.' },
+    { cmd: 'git stash push -m "mazamorra a medias"', texto: 'Guardas el cambio en el cajón. La carpeta queda limpia y aparece <code>stash@{0}</code> en el repositorio.' },
+    { cmd: 'git switch main', texto: 'Ahora sí puedes cambiar de rama.' },
+    { cmd: 'echo "Recetario de la familia" > index.html', texto: 'Haces el arreglo urgente…' },
+    { cmd: 'git commit -am "Corrige el título de la portada"', texto: '…y lo confirmas en <code>main</code>.' },
+    { cmd: 'git switch postres', texto: 'Vuelves a tu rama.' },
+    { cmd: 'git stash pop', texto: '<code>pop</code> devuelve tu cambio a <code>postres.html</code> y lo quita del cajón. Sigues donde lo dejaste.' },
+  ]}
+/>
+
+## Guardar y recuperar
+
+<Terminal codigo={`
+$ git stash
+Directorio de trabajo y estado de índice guardados WIP on postres: 7b3f0e2 Añade el suspiro limeño
+$ git status
+En la rama postres
+nada para hacer commit, el árbol de trabajo está limpio
+$ git stash pop
+En la rama postres
+Cambios no rastreados para el commit:
+	modificados:     postres.html
+
+Descartado refs/stash@{0} (b51e6a4…)
+`} />
+
+El stash es una **pila**: lo último que guardas es `stash@{0}`, y lo anterior pasa a `stash@{1}`. `pop` toma el de arriba.
+
+## Varios guardados
+
+<Terminal codigo={`
+$ git stash list
+stash@{0}: On postres: mazamorra a medias
+stash@{1}: WIP on main: 9d1a188 Primera versión del recetario
+$ git stash apply stash@{1}
+$ git stash drop stash@{1}
+`} />
+
+Ponles un mensaje con `-m`: dentro de una semana, «WIP on main» no te dirá nada.
+
+## Lo que stash guarda (y lo que no)
+
+- **Sí**: cambios en archivos con seguimiento, estén preparados o no.
+- **No, salvo con `-u`**: archivos nuevos sin seguimiento.
+- **Nunca**: archivos ignorados por `.gitignore` (salvo con `-a`, casi nunca necesario).
+
+Al recuperar, lo que estaba preparado vuelve **sin preparar** (excepto los archivos nuevos). Si quieres el staging exactamente como estaba, usa `git stash pop --index`.
+
+<Nota titulo="Stash es para un rato, no para siempre">
+
+Los guardados no tienen rama ni aparecen en `git log`, y es fácil olvidarlos. Para trabajo que vas a dejar varios días, mejor un commit en una rama propia (aunque sea «WIP»): lo verás en el mapa y no se pierde entre otros guardados.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="herramientas-stash-que"
+    pregunta="Después de <code>git stash</code>, ¿cómo queda tu directorio de trabajo?"
+    opciones={['Como en el último commit: los cambios quedan guardados aparte', 'Igual que antes', 'Vacío, sin archivos', 'Con un commit nuevo']}
+    correcta={0}
+    explicacion="<code>git stash</code> aparta los cambios y deja la carpeta limpia. No crea ningún commit en tu rama."
+  />
+  <Opciones
+    id="herramientas-stash-pop-apply"
+    pregunta="¿Qué diferencia hay entre <code>git stash pop</code> y <code>git stash apply</code>?"
+    opciones={['<code>pop</code> aplica y quita el guardado de la lista; <code>apply</code> lo deja', 'Ninguna', '<code>apply</code> borra los cambios', '<code>pop</code> crea un commit']}
+    correcta={0}
+    explicacion="<code>apply</code> sirve para aplicar el mismo guardado en varios sitios; luego lo borras con <code>drop</code>."
+  />
+  <EscribeComando
+    id="herramientas-stash-u"
+    enunciado="Guarda tus cambios en el stash incluyendo también los archivos nuevos sin seguimiento."
+    respuestas={['git stash -u', 'git stash push -u', 'git stash --include-untracked', 'git stash push --include-untracked']}
+    pista="<code>git stash</code> con la opción de «untracked»."
+    explicacion="<code>-u</code> (<code>--include-untracked</code>) incluye los archivos sin seguimiento."
+  />
+</Ejercicios>
