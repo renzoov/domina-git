@@ -1,0 +1,99 @@
+---
+titulo: cherry-pick
+bloque: git
+seccion: reescribir-la-historia
+tema: cherry-pick
+minutos: 9
+resumen: 'Copiar un commit concreto de otra rama a la tuya con git cherry-pick, sin traer el resto de esa rama: útil para llevar un arreglo urgente.'
+intro: 'En tu rama <code>rediseno</code> hay diez commits a medias y, entre ellos, el arreglo de un enlace roto que <code>main</code> necesita <b>hoy</b>. No puedes fusionar todo el rediseño. Con <code>git cherry-pick</code> eliges esa cereza y te la llevas sola.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El commit elegido aparece <b>copiado</b> en <code>main</code>, con un hash distinto. El original sigue en su rama, donde estaba.'
+comandos:
+  - comando: git cherry-pick <commit>
+    que: 'Aplica los cambios de ese commit sobre tu rama actual, como un commit nuevo con el mismo mensaje.'
+    antidoto: '<code>git reset --hard HEAD~1</code> si aún no lo compartiste; <code>git revert HEAD</code> si ya.'
+  - comando: git cherry-pick <a> <b>
+    que: 'Copia varios commits, en ese orden.'
+  - comando: git cherry-pick -x <commit>
+    que: 'Añade al mensaje una línea «(cherry picked from commit …)» para dejar constancia del origen.'
+sintomas:
+  - sintoma: 'El cherry-pick se detuvo con un conflicto'
+    solucion: 'Resuélvelo como siempre (editar y <code>git add</code>) y sigue con <code>git cherry-pick --continue</code>. Para cancelar: <code>git cherry-pick --abort</code>.'
+  - sintoma: 'Ahora el mismo cambio aparece dos veces en la historia'
+    solucion: 'Es lo esperado: el original en su rama y la copia en la tuya. Al fusionar esas ramas más adelante, Git suele notar que el cambio ya está y no lo duplica en los archivos.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-cherry-pick"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'echo "enlace roto" > contacto.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git switch -c rediseno', 'echo "Nuevo diseño (a medias)" > index.html', 'git commit -am "Empieza el rediseño de la portada"',
+    'echo "enlace arreglado" > contacto.html', 'git commit -am "Arregla el enlace de contacto"',
+    'echo "Nuevo diseño (casi)" > index.html', 'git commit -am "Sigue el rediseño"',
+    'git switch main',
+  ]}
+  inicio="<code>rediseno</code> tiene tres commits: dos del rediseño (sin terminar) y uno que arregla un enlace roto. Estás en <code>main</code>, que necesita el arreglo ya."
+  pasos={[
+    { cmd: 'git log --oneline rediseno', texto: 'Buscas el hash del commit del arreglo: es el del medio, <code>rediseno~1</code>.' },
+    { cmd: 'git cherry-pick rediseno~1', texto: 'Git aplica <b>solo</b> ese cambio en <code>main</code>, como un commit nuevo con el mismo mensaje. El rediseño a medias no viene.' },
+    { cmd: 'cat contacto.html', texto: 'El enlace está arreglado en <code>main</code>.' },
+    { cmd: 'cat index.html', texto: 'Y la portada sigue intacta: nada del rediseño se coló.' },
+  ]}
+/>
+
+## Cómo se usa
+
+<Terminal codigo={`
+$ git log --oneline rediseno
+8c2d1f4 (rediseno) Sigue el rediseño
+b51e6a4 Arregla el enlace de contacto
+4e8a1b2 Empieza el rediseño de la portada
+$ git switch main
+$ git cherry-pick b51e6a4
+[main 6d2f9a0] Arregla el enlace de contacto
+ 1 archivo cambiado, 1 inserción(+), 1 deleción(-)
+`} />
+
+Igual que en un rebase, el commit nuevo es una **copia**: mismo cambio, mismo mensaje, otro padre y otro hash. Por eso cherry-pick pertenece a esta sección, aunque no reescriba tu rama: crea duplicados en la historia.
+
+## Cuándo sí y cuándo no
+
+- **Sí**: llevar un arreglo puntual a otra rama (por ejemplo, a una versión ya publicada), o rescatar un buen commit de una rama que vas a abandonar.
+- **No como costumbre**: si copias muchos commits entre ramas, la historia se llena de duplicados difíciles de seguir. Para traer el trabajo de una rama completa, usa merge o rebase.
+
+<Nota titulo="Deja constancia con -x">
+
+`git cherry-pick -x b51e6a4` añade al final del mensaje `(cherry picked from commit b51e6a4…)`. En proyectos con varias versiones mantenidas a la vez, esa línea es oro para saber de dónde vino cada arreglo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="reescribir-cp-que"
+    pregunta="¿Qué hace <code>git cherry-pick b51e6a4</code> estando en <code>main</code>?"
+    opciones={['Crea en <code>main</code> un commit nuevo con los cambios de <code>b51e6a4</code>', 'Fusiona toda la rama de <code>b51e6a4</code>', 'Mueve <code>main</code> a <code>b51e6a4</code>', 'Borra <code>b51e6a4</code> de su rama']}
+    correcta={0}
+    explicacion="Copia solo ese commit. El original sigue en su rama."
+  />
+  <Opciones
+    id="reescribir-cp-hash"
+    pregunta="El commit copiado por cherry-pick, ¿tiene el mismo hash que el original?"
+    opciones={['No: tiene otro padre, así que es otro commit', 'Sí, es el mismo commit', 'Sí, salvo que uses <code>-x</code>', 'Depende de la rama']}
+    correcta={0}
+    explicacion="El hash depende del padre. Mismo cambio y mensaje, pero otro commit."
+  />
+  <EscribeComando
+    id="reescribir-cp-escribir"
+    enunciado="Trae a tu rama actual solo el commit <code>a41c9e7</code>."
+    respuestas={['git cherry-pick a41c9e7']}
+    pista="El comando cuyo nombre significa «elegir la cereza»."
+    explicacion="<code>git cherry-pick a41c9e7</code> aplica ese commit sobre tu rama actual."
+  />
+</Ejercicios>

@@ -1,0 +1,109 @@
+---
+titulo: La regla de oro
+bloque: git
+seccion: reescribir-la-historia
+tema: regla-de-oro
+minutos: 9
+resumen: 'Nunca reescribas commits que otras personas ya tienen: por qué amend, rebase y reset causan problemas con lo compartido, y qué hacer en su lugar.'
+intro: 'Amend, reset, rebase y cherry-pick tienen algo en común: crean commits nuevos que <b>reemplazan</b> a otros. Con tus commits locales, eso es ordenar tu escritorio. Con commits que ya están en manos de otras personas, es arrancarles páginas del libro que están leyendo.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'La rama <code>copia-de-ana</code> representa lo que Ana descargó. Mira qué pasa con las dos historias cuando reescribes la tuya.'
+comandos:
+  - comando: git revert <commit>
+    que: 'Deshace un commit compartido sin reescribir nada: la alternativa segura.'
+  - comando: git push --force-with-lease
+    que: 'Si de verdad tienes que subir historia reescrita (en una rama solo tuya), la forma prudente de forzar. Lo verás en el bloque de GitHub.'
+sintomas:
+  - sintoma: 'Reescribí commits que ya había subido y ahora mi rama y la de GitHub «se separaron»'
+    solucion: 'Si la rama es solo tuya, puedes forzar la subida (bloque de GitHub). Si otras personas trabajan en ella, vuelve atrás con <code>git reflog</code> y <code>git reset --hard</code> al punto anterior, y deshaz con <code>git revert</code>.'
+  - sintoma: 'Después de un pull aparecen commits duplicados con el mismo mensaje'
+    solucion: 'Alguien reescribió historia compartida y tú mezclaste la vieja con la nueva. Avisa al equipo antes de seguir: conviene decidir juntos qué versión conservar.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-regla-de-oro"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade ceviche"',
+    'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade lomo"',
+    'git branch copia-de-ana',
+  ]}
+  inicio="Ya compartiste tus tres commits. Ana los descargó y empezó a trabajar sobre ellos: <code>copia-de-ana</code> marca lo que ella tiene."
+  pasos={[
+    { cmd: 'git rebase -i HEAD~2 # plan: reword 1 Añade la receta de ceviche; reword 2 Añade la receta de lomo saltado', texto: 'Te parecen mejorables los mensajes y los reescribes con un rebase interactivo. En tu rama queda precioso…' },
+    { cmd: 'git log --oneline --all', texto: '…pero mira el mapa: ahora hay <b>dos versiones</b> de los mismos cambios. Ana tiene las viejas; tú, copias nuevas con otros hashes. Cuando ella sincronice, Git verá dos historias distintas y tendrá que mezclarlas: commits duplicados, conflictos y confusión.' },
+    { cmd: 'git reset --hard copia-de-ana', texto: 'Mejor deshacer: vuelves a la historia que todos comparten.' },
+    { cmd: 'echo "Lomo saltado (receta de la abuela)" > lomo.html', texto: 'Si algo había que corregir, la forma segura es <b>seguir adelante</b>: un cambio nuevo…' },
+    { cmd: 'git commit -am "Corrige la receta de lomo saltado"', texto: '…en un commit nuevo. La historia de Ana sigue siendo válida: cuando sincronice, solo recibirá este commit encima de lo que ya tiene.' },
+  ]}
+/>
+
+## La regla
+
+> **No reescribas commits que ya salieron de tu computadora** (o que otra persona pueda tener).
+
+«Reescribir» incluye todo lo que reemplaza commits existentes por copias:
+
+- `git commit --amend`
+- `git reset` hacia atrás (de commits ya compartidos)
+- `git rebase`, normal o interactivo
+- y, en el bloque de GitHub, `git push --force`
+
+## Por qué
+
+Un commit se identifica por su hash. Cuando reescribes, no «editas» los commits: creas otros con hashes distintos. Quien ya tenía los originales ahora tiene una historia que **ya no coincide** con la tuya, aunque el contenido sea casi el mismo. Al sincronizar, Git ve dos historias y las junta como puede: commits duplicados, conflictos que nadie entiende y, en el peor caso, trabajo que alguien sobrescribe con un `--force`.
+
+## Qué hacer en su lugar
+
+| Quieres… | En commits locales | En commits compartidos |
+|---|---|---|
+| Arreglar el último commit | `git commit --amend` | Un commit nuevo que corrija |
+| Deshacer un commit | `git reset` | `git revert` |
+| Ponerte al día con `main` | `git rebase main` | `git merge main` |
+| Ordenar commits | `git rebase -i` | Déjalos como están |
+
+<Nota titulo="La excepción: ramas solo tuyas">
+
+Si subes una rama a GitHub como copia de seguridad o para abrir un *pull request*, y **nadie más trabaja en ella**, reescribirla es habitual (por ejemplo, rebase sobre `main` antes de que la revisen). En ese caso se sube con `git push --force-with-lease`, que se niega si alguien añadió algo que no tienes. Lo verás con calma en el bloque de GitHub.
+
+</Nota>
+
+<ConIA titulo="Agentes y push --force">
+
+Un agente que «arregla» un conflicto de subida con `git push --force` puede borrar trabajo de tus compañeros en el repositorio remoto. Si usas agentes con acceso a tu repositorio:
+
+- Prohíbe o pide confirmación para `push --force` y para reescribir ramas compartidas como `main`.
+- Protege `main` en GitHub para que no acepte subidas forzadas (bloque de GitHub).
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="reescribir-oro-que"
+    pregunta="¿Qué dice la regla de oro de Git?"
+    opciones={['No reescribas commits que otras personas ya tienen', 'Nunca uses rebase', 'Haz siempre merge con <code>--no-ff</code>', 'No hagas más de un commit al día']}
+    correcta={0}
+    explicacion="Reescribir lo local está bien; lo compartido desincroniza las historias de los demás."
+  />
+  <Opciones
+    id="reescribir-oro-alternativa"
+    pregunta="Un commit que ya está en <code>main</code> en GitHub introdujo un error. ¿Qué haces?"
+    opciones={['<code>git revert</code> de ese commit', '<code>git rebase -i</code> para quitarlo', '<code>git reset --hard</code> y forzar la subida', '<code>git commit --amend</code>']}
+    correcta={0}
+    explicacion="<code>revert</code> deshace el cambio con un commit nuevo, sin tocar la historia que otros tienen."
+  />
+  <Opciones
+    id="reescribir-oro-local"
+    pregunta="¿En cuál de estos casos reescribir la historia es perfectamente razonable?"
+    opciones={['Ordenar con <code>rebase -i</code> commits que aún no subiste', 'Hacer <code>amend</code> de un commit que tu equipo ya descargó', 'Hacer rebase de <code>main</code> compartida', 'Hacer <code>reset</code> de commits publicados en una rama común']}
+    correcta={0}
+    explicacion="Mientras los commits solo estén en tu computadora, nadie más depende de ellos."
+  />
+</Ejercicios>

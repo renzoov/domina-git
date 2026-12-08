@@ -1,0 +1,132 @@
+---
+titulo: Rebase interactivo
+bloque: git
+seccion: reescribir-la-historia
+tema: rebase-interactivo
+minutos: 14
+resumen: 'Ordenar tus commits locales antes de compartirlos con git rebase -i: juntar (squash, fixup), cambiar mensajes (reword), eliminar (drop) y reordenar.'
+intro: 'Tus últimos commits cuentan la historia real: «Añade ceviche», «arregla errata», «prueba», «ahora sí»… Antes de compartirlos, puedes contarla mejor. <code>git rebase -i</code> abre una lista de tus commits y te deja decidir qué hacer con cada uno.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'La salida muestra el <b>plan</b> que se guardó en el editor. Mira cuántas estaciones quedan en <code>main</code> después, y cómo las viejas se apagan.'
+comandos:
+  - comando: git rebase -i HEAD~n
+    que: 'Abre el editor con tus últimos <i>n</i> commits para reescribirlos.'
+    antidoto: '<code>git reset --hard ORIG_HEAD</code> justo después, o buscar el punto anterior en <code>git reflog</code>.'
+  - comando: 'pick, reword, squash, fixup, drop'
+    que: 'En el editor: conservar, cambiar el mensaje, juntar con el anterior (sumando o descartando el mensaje) y eliminar.'
+  - comando: git commit --fixup <commit>
+    que: 'Crea un commit marcado para juntarse con ese otro en el próximo <code>git rebase -i --autosquash</code>.'
+sintomas:
+  - sintoma: 'Se abrió Vim y no sé salir'
+    solucion: 'Para guardar el plan: <kbd>Esc</kbd>, escribe <code>:wq</code> y <kbd>Enter</kbd>. Para cancelar sin cambios: <kbd>Esc</kbd>, <code>:q!</code> y <kbd>Enter</kbd> (el rebase no hará nada). Mejor aún: configura tu editor (<code>git config --global core.editor "code --wait"</code>).'
+  - sintoma: 'Borré una línea del plan sin querer'
+    solucion: 'Una línea borrada equivale a <code>drop</code>: ese commit desaparece de la rama. Recupéralo con <code>git reset --hard ORIG_HEAD</code> o desde el reflog.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-rebase-i"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Cevich" > ceviche.html', 'git add .', 'git commit -m "Añade ceviche"',
+    'echo "Ceviche" > ceviche.html', 'git commit -am "arregla errata"',
+    'echo "probando cosas" > prueba.txt', 'git add .', 'git commit -m "prueba"',
+    'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "lomo"',
+  ]}
+  inicio="Cuatro commits locales desordenados después del primero. Todavía no los compartiste: puedes reescribirlos."
+  pasos={[
+    { cmd: 'git log --oneline', texto: 'La historia real, con sus tropiezos.' },
+    { cmd: 'git rebase -i HEAD~4 # plan: pick 1; fixup 2; drop 3; reword 4 Añade la receta de lomo saltado', texto: 'En el editor dejas este plan: conservar el ceviche, <b>fixup</b> de la errata (se junta con el anterior y se descarta su mensaje), <b>drop</b> de la prueba y <b>reword</b> del lomo con un mensaje claro.' },
+    { cmd: 'git log --oneline', texto: 'Dos commits limpios en lugar de cuatro. Los archivos finales son los mismos (menos la prueba, que descartaste).' },
+  ]}
+/>
+
+## El editor con la lista
+
+<Terminal codigo={`
+$ git rebase -i HEAD~4
+`} />
+
+Git abre tu editor con algo así:
+
+```
+pick 353c5e1 Añade ceviche
+pick a41c9e7 arregla errata
+pick 7b3f0e2 prueba
+pick f3b9c21 lomo
+
+# Rebase 9d1a188..f3b9c21 en 9d1a188 (4 comandos)
+#
+# Comandos:
+# p, pick = usar commit
+# r, reword = usar commit, pero editar el mensaje
+# s, squash = usar commit, pero fusionarlo en el commit previo
+# f, fixup = como "squash", pero descartar el mensaje del commit
+# d, drop = eliminar commit
+```
+
+Fíjate en el orden: **el más antiguo arriba**, al revés que `git log`. Cambias la palabra de cada línea, guardas y cierras. Git ejecuta el plan de arriba hacia abajo:
+
+```
+pick 353c5e1 Añade ceviche
+fixup a41c9e7 arregla errata
+drop 7b3f0e2 prueba
+reword f3b9c21 lomo
+```
+
+Con `reword`, Git vuelve a abrir el editor para que escribas el mensaje nuevo.
+
+## Las acciones
+
+| Acción | Qué hace con el commit |
+|---|---|
+| `pick` | Lo conserva tal cual |
+| `reword` | Lo conserva, pero te deja cambiar el mensaje |
+| `squash` | Lo junta con el commit de arriba y te deja combinar los dos mensajes |
+| `fixup` | Lo junta con el de arriba y se queda con el mensaje de arriba |
+| `drop` | Lo elimina (borrar la línea hace lo mismo) |
+
+Y puedes **cambiar el orden de las líneas** para reordenar commits (pueden aparecer conflictos si un commit depende de otro).
+
+<Nota titulo="Un truco para el día a día: --fixup">
+
+Si ves que un commit de hace tres necesitaba un arreglo, haz el arreglo y confírmalo con `git commit --fixup <hash>`. Después, `git rebase -i --autosquash main` coloca solo ese commit debajo del original, marcado como `fixup`. Solo tienes que guardar.
+
+</Nota>
+
+<ConIA titulo="Ordenar commits hechos por un asistente">
+
+Los agentes de código suelen dejar muchos commits pequeños («intento 1», «corrige test», «vuelve a intentar»). Antes de abrir un *pull request*, un `git rebase -i` para juntarlos en unos pocos commits con sentido hace la revisión mucho más fácil para las personas. Revisa el resultado con `git log` y `git diff main` antes de compartir.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="reescribir-rbi-fixup"
+    pregunta="En el plan, ¿qué diferencia hay entre <code>squash</code> y <code>fixup</code>?"
+    opciones={['Los dos juntan el commit con el anterior; <code>fixup</code> descarta su mensaje', '<code>squash</code> elimina el commit', '<code>fixup</code> reordena los commits', 'Ninguna']}
+    correcta={0}
+    explicacion="<code>squash</code> te deja combinar los mensajes; <code>fixup</code> se queda con el del commit de arriba."
+  />
+  <Opciones
+    id="reescribir-rbi-orden"
+    pregunta="En la lista de <code>git rebase -i</code>, ¿dónde aparece el commit más reciente?"
+    opciones={['Abajo, al final de la lista', 'Arriba, primero', 'No aparece', 'En otra pestaña']}
+    correcta={0}
+    explicacion="La lista va del más antiguo al más nuevo, en el orden en que se volverán a aplicar."
+  />
+  <EscribeComando
+    id="reescribir-rbi-tres"
+    enunciado="Abre el rebase interactivo para reescribir tus últimos 3 commits."
+    respuestas={['git rebase -i HEAD~3', 'git rebase --interactive HEAD~3', 'git rebase -i HEAD^^^', 'git rebase -i @~3']}
+    pista="<code>git rebase</code> con la opción interactiva y un nombre relativo."
+    explicacion="<code>git rebase -i HEAD~3</code> lista los commits posteriores a <code>HEAD~3</code>: los tres últimos."
+  />
+</Ejercicios>

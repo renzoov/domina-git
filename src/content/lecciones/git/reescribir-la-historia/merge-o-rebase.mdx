@@ -1,0 +1,102 @@
+---
+titulo: Merge o rebase
+bloque: git
+seccion: reescribir-la-historia
+tema: merge-o-rebase
+minutos: 10
+resumen: 'Las dos formas de juntar el trabajo de dos ramas, lado a lado: qué historia deja cada una, sus ventajas, y una regla práctica para elegir.'
+intro: 'Con <code>merge</code> y con <code>rebase</code> terminas con el mismo contenido en tus archivos. Lo que cambia es la <b>historia</b> que queda: una con bifurcaciones y fusiones, otra en línea recta. Ninguna es «la correcta»; cada una sirve para algo.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Vas a juntar las mismas dos ramas de las dos maneras. Compara el <b>mapa</b> al final de cada una: los archivos acaban idénticos.'
+comandos:
+  - comando: git merge <rama>
+    que: 'Junta dos historias con un commit de fusión (o fast-forward). No reescribe nada.'
+  - comando: git rebase <rama>
+    que: 'Copia tus commits encima de la otra rama. Historia lineal, pero reescrita.'
+  - comando: git pull --rebase
+    que: 'Al traer cambios del remoto, hace rebase en lugar de merge (lo verás en el bloque de GitHub).'
+sintomas:
+  - sintoma: 'Mi historia está llena de «Merge branch main into …»'
+    solucion: 'Es lo que pasa al traer <code>main</code> a tu rama con merge una y otra vez. Si la rama es solo tuya, actualízala con <code>git rebase main</code> en su lugar.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-merge-o-rebase"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git switch -c postres', 'echo "Tres leches" > postres.html', 'git add .', 'git commit -m "Añade la página de postres"',
+    'git switch main', 'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+  ]}
+  inicio="Dos ramas separadas, un commit cada una. Estás en <code>main</code>. Primero las juntas con merge."
+  pasos={[
+    { cmd: 'git merge postres', texto: '<b>Merge</b>: un commit de fusión con dos padres. La historia muestra la bifurcación tal como pasó.' },
+    { cmd: 'git reset --hard HEAD~1', texto: 'Deshaces la fusión (aún no la compartiste) para probar la otra forma. El commit de fusión queda apagado.' },
+    { cmd: 'git switch postres', texto: 'Ahora, desde <code>postres</code>…' },
+    { cmd: 'git rebase main', texto: '<b>Rebase</b>: el commit de postres se copia encima de <code>main</code>. Se apaga el original.' },
+    { cmd: 'git switch main', texto: 'De vuelta en <code>main</code>…' },
+    { cmd: 'git merge postres', texto: '…fast-forward. Historia en <b>línea recta</b>. Los archivos son los mismos que con merge; cambia solo cómo se cuenta la historia.' },
+  ]}
+/>
+
+## Lado a lado
+
+<Terminal codigo={`
+# Con merge                              # Con rebase
+*   e41b7c2 Merge branch 'postres'       * 8a1f3d2 Añade la página de postres
+|\\                                       * 5a9d3f1 Añade la receta de lomo saltado
+| * 7b3f0e2 Añade la página de postres   * 9d1a188 Primera versión del recetario
+* | 5a9d3f1 Añade la receta de lomo…
+|/
+* 9d1a188 Primera versión del recetario
+`} />
+
+| | Merge | Rebase |
+|---|---|---|
+| Historia | Fiel a lo que pasó, con bifurcaciones | Lineal, como si todo hubiera sido en orden |
+| Commits existentes | No los toca | Los reemplaza por copias |
+| Conflictos | Se resuelven una vez, en la fusión | Pueden aparecer en cada commit copiado |
+| Seguro con commits compartidos | Sí | **No** (próximas lecciones) |
+| Deshacer | Un commit que puedes revertir | Hay que ir al reflog |
+
+## Una regla práctica
+
+- **Rebase para ordenar lo tuyo**: actualizar tu rama con lo último de `main` antes de compartirla, o limpiar tus commits locales.
+- **Merge para integrar lo compartido**: llevar una rama terminada a `main`, o juntar trabajo que ya está en GitHub.
+
+Muchos equipos combinan las dos: cada quien hace rebase de su rama sobre `main` mientras trabaja, y al final la rama entra a `main` con un merge (a menudo desde un *pull request*).
+
+<Nota titulo="No hay bandos">
+
+Leerás discusiones apasionadas sobre «merge contra rebase». En la práctica, lo importante es que tu equipo use el mismo criterio y que **nunca** se reescriban commits que otros ya tienen. Lo demás es gusto.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="reescribir-mor-historia"
+    pregunta="¿Qué forma de juntar ramas deja la historia en línea recta?"
+    opciones={['Rebase y luego fast-forward', 'Merge con <code>--no-ff</code>', 'Merge de tres vías', 'Las dos dejan la misma historia']}
+    correcta={0}
+    explicacion="Rebase copia tus commits encima de la otra rama; después, la fusión es un simple avance de etiqueta."
+  />
+  <Opciones
+    id="reescribir-mor-contenido"
+    pregunta="Juntas las mismas dos ramas con merge en un repositorio y con rebase en otro, sin conflictos. ¿En qué se diferencian los archivos finales?"
+    opciones={['En nada: el contenido es el mismo, cambia la historia', 'Con rebase se pierden los cambios de <code>main</code>', 'Con merge se duplican los archivos', 'Con rebase quedan marcas de conflicto']}
+    correcta={0}
+    explicacion="Las dos formas combinan los mismos cambios. Lo que difiere es cómo queda contada la historia."
+  />
+  <Opciones
+    id="reescribir-mor-cuando"
+    pregunta="Tu rama <code>buscador</code> solo está en tu computadora y <code>main</code> avanzó. Quieres ponerte al día antes de compartirla. ¿Qué es más limpio?"
+    opciones={['<code>git rebase main</code> estando en <code>buscador</code>', '<code>git merge main</code> cada día', 'Borrar la rama y empezar de nuevo', '<code>git reset --hard main</code>']}
+    correcta={0}
+    explicacion="Como nadie más tiene esos commits, reescribirlos no molesta a nadie y la historia queda ordenada."
+  />
+</Ejercicios>

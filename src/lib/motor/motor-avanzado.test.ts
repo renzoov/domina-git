@@ -212,3 +212,93 @@ test('git init conserva los archivos que ya había en la carpeta', () => {
   const r = t(repoVacio(), ['echo hola > index.html', 'git init']).repo;
   assert.equal(estadoTrabajo(r)['index.html'], 'sin-seguimiento');
 });
+
+// ---------- rebase y cherry-pick ----------
+
+const separadas = () => t(repoVacio(), [
+  'git init', 'echo base > index.html', 'git add .', 'git commit -m "Base"',
+  'git switch -c postres', 'echo flan > postres.html', 'git add .', 'git commit -m "Postres"',
+  'echo "flan y tres leches" > postres.html', 'git commit -am "Más postres"',
+  'git switch main', 'echo lomo > lomo.html', 'git add .', 'git commit -m "Lomo"',
+]).repo;
+
+test('rebase: copia los commits propios encima de la otra rama y deja los viejos huérfanos', () => {
+  const antes = separadas();
+  const viejos = [resolverCommit(antes, 'postres~1')!, resolverCommit(antes, 'postres')!];
+  const r = t(antes, ['git switch postres', 'git rebase main']);
+  assert.match(r.salida, /Rebase aplicado satisfactoriamente y actualizado refs\/heads\/postres\./);
+  const punta = resolverCommit(r.repo, 'postres')!;
+  assert.equal(r.repo.commits[punta].mensaje, 'Más postres');
+  assert.equal(resolverCommit(r.repo, 'postres~2'), resolverCommit(r.repo, 'main'));
+  assert.ok(!viejos.includes(punta));
+  const vivos = alcanzables(r.repo);
+  for (const v of viejos) assert.ok(!vivos.has(v));
+  assert.equal(r.repo.trabajo['lomo.html'], 'lomo');
+  assert.equal(r.repo.trabajo['postres.html'], 'flan y tres leches');
+  assert.match(r.repo.reflog[0].accion, /^rebase \(finish\)/);
+  // Después, main puede traerla con fast-forward
+  assert.match(t(r.repo, ['git switch main', 'git merge postres']).salida, /Fast-forward/);
+});
+
+test('rebase: con la rama ya encima no hace nada; con <base> <rama> cambia antes', () => {
+  const r = t(separadas(), ['git rebase main postres']);
+  assert.equal(r.repo.head.tipo === 'rama' && r.repo.head.rama, 'postres');
+  assert.match(ejecutar(r.repo, 'git rebase main').salida, /La rama actual postres está actualizada\./);
+});
+
+test('rebase: se niega con cambios sin confirmar y no simula conflictos', () => {
+  const sucio = ejecutar(t(separadas(), ['git switch postres']).repo, 'echo x >> postres.html').repo;
+  assert.equal(ejecutar(sucio, 'git rebase main').error, true);
+  const choque = t(repoVacio(), [
+    'git init', 'echo a > t.txt', 'git add .', 'git commit -m "A"',
+    'git switch -c otra', 'echo b > t.txt', 'git commit -am "B"',
+    'git switch main', 'echo c > t.txt', 'git commit -am "C"', 'git switch otra',
+  ]).repo;
+  const r = ejecutar(choque, 'git rebase main');
+  assert.equal(r.error, true);
+  assert.equal(resolverCommit(r.repo, 'otra'), resolverCommit(choque, 'otra'));
+  assert.equal(Object.keys(r.repo.commits).length, Object.keys(choque.commits).length);
+});
+
+test('rebase -i: plan con reword, squash, fixup y drop', () => {
+  const r0 = t(repoVacio(), [
+    'git init', 'echo base > index.html', 'git add .', 'git commit -m "Base"',
+    'echo ceviche > ceviche.html', 'git add .', 'git commit -m "Añade ceviche"',
+    'echo "ceviche clásico" > ceviche.html', 'git commit -am "Arregla ceviche"',
+    'echo prueba > prueba.txt', 'git add .', 'git commit -m "Prueba temporal"',
+    'echo lomo > lomo.html', 'git add .', 'git commit -m "lomo"',
+  ]).repo;
+  assert.equal(ejecutar(r0, 'git rebase -i HEAD~4').error, true); // sin plan no hay editor
+  const r = ejecutar(r0, 'git rebase -i HEAD~4 # plan: pick 1; fixup 2; drop 3; reword 4 Añade la receta de lomo saltado');
+  assert.equal(r.error, false, r.salida);
+  assert.match(r.salida, /^# Plan guardado en el editor:\npick \w+ Añade ceviche\nfixup \w+ Arregla ceviche\ndrop/);
+  const msgs = ejecutar(r.repo, 'git log --oneline').salida.split('\n').map((l) => l.replace(/^\w+ (\(.*?\) )?/, ''));
+  assert.deepEqual(msgs, ['Añade la receta de lomo saltado', 'Añade ceviche', 'Base']);
+  assert.equal(r.repo.trabajo['ceviche.html'], 'ceviche clásico');
+  assert.ok(!('prueba.txt' in r.repo.trabajo));
+  // squash junta mensajes
+  const s = ejecutar(r0, 'git rebase -i HEAD~3 # plan: pick 1; squash 2; pick 3');
+  const c = s.repo.commits[resolverCommit(s.repo, 'HEAD~1')!];
+  assert.equal(c.mensaje, 'Arregla ceviche\n\nPrueba temporal');
+  // un pick sin cambios conserva el mismo commit
+  const igual = ejecutar(r0, 'git rebase -i HEAD~2 # plan: pick 1; pick 2');
+  assert.equal(resolverCommit(igual.repo, 'HEAD'), resolverCommit(r0, 'HEAD'));
+});
+
+test('cherry-pick: copia un commit de otra rama sobre la actual', () => {
+  const antes = separadas();
+  const id = resolverCommit(antes, 'postres~1')!;
+  const r = ejecutar(antes, `git cherry-pick ${id}`);
+  assert.equal(r.error, false, r.salida);
+  assert.match(r.salida, /^\[main \w+\] Postres$/);
+  const nuevo = resolverCommit(r.repo, 'HEAD')!;
+  assert.notEqual(nuevo, id);
+  assert.equal(r.repo.trabajo['postres.html'], 'flan');
+  assert.equal(r.repo.commits[nuevo].padres.length, 1);
+  assert.equal(ejecutar(r.repo, `git cherry-pick ${id}`).error, true); // ya está aplicado: quedaría vacío
+});
+
+test('los comentarios de shell se ignoran, salvo dentro de comillas', () => {
+  const r = t(repoVacio(), ['git init', 'echo "# título" > notas.md # crea el archivo']);
+  assert.equal(r.repo.trabajo['notas.md'], '# título');
+});

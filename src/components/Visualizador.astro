@@ -18,7 +18,8 @@ if (errores.length) {
   // Un comando que falla sin estar marcado como fallo intencional es un error al escribir la lección
   throw new Error(`Visualizador «${id}»: falló «${errores[0].cmd}»: ${errores[0].salida}`);
 }
-const datos = calculados.map((p) => ({ ...p, cmd: p.cmd?.replace(/\s*# falla\s*$/, '') ?? null }));
+// «# falla» y «# plan: …» son notas para el motor: no se muestran en el comando
+const datos = calculados.map((p) => ({ ...p, cmd: p.cmd?.replace(/\s*# falla\s*$/, '').replace(/\s+#\s*plan:.*$/, '') ?? null }));
 const total = datos.length;
 const primero = datos[0];
 ---

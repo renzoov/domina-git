@@ -224,6 +224,8 @@ export function separar(linea: string): string[] {
     if (comilla) {
       if (ch === comilla) comilla = null;
       else actual += ch;
+    } else if (ch === '#' && !hay && !actual) {
+      break; // comentario de shell: el resto de la línea no cuenta
     } else if (ch === '"' || ch === "'") {
       comilla = ch; hay = true;
     } else if (/\s/.test(ch)) {
@@ -242,6 +244,9 @@ const falla = (repo: Repo, salida: string): Resultado => ({ repo, salida, error:
 /** Ejecuta una línea sobre una copia del repositorio. Nunca modifica el original. */
 export function ejecutar(original: Repo, linea: string): Resultado {
   const repo = clonar(original);
+  // «# plan: …» al final de git rebase -i: lo que la persona escribiría en el editor
+  const [antesDelPlan, plan] = linea.split(/\s+#\s*plan:\s*/);
+  linea = antesDelPlan;
   const p = separar(linea);
   if (p.length === 0) return ok(repo);
 
@@ -283,6 +288,8 @@ export function ejecutar(original: Repo, linea: string): Resultado {
     case 'revert': return revert(repo, args);
     case 'reflog': return ok(repo, repo.reflog.map((e, i) => `${e.id} HEAD@{${i}}: ${e.accion}`).join('\n'));
     case 'merge': return merge(repo, args);
+    case 'rebase': return rebase(repo, args, plan ?? null);
+    case 'cherry-pick': return cherryPick(repo, args);
     default: return falla(repo, `git ${sub ?? ''}: comando aún no simulado en este visualizador`);
   }
 }
@@ -855,6 +862,149 @@ function merge(repo: Repo, args: string[]): Resultado {
   const id = nuevoCommit(repo, [actual, otro], msj, resultado);
   avanzarHead(repo, id, `merge ${ref}: Merge made by the 'ort' strategy.`);
   return ok(repo, `Merge hecho por la estrategia 'ort'.`);
+}
+
+// ---------- copiar commits: cherry-pick y rebase ----------
+
+/**
+ * Aplica sobre un árbol los cambios que introdujo un commit (respecto de su primer padre).
+ * Devuelve null si choca con lo que ya hay: ese archivo cambió también en el árbol de destino.
+ */
+function aplicarCambios(repo: Repo, id: string, sobre: Archivos): Archivos | null {
+  const c = repo.commits[id];
+  const padre = c.padres[0] ? repo.commits[c.padres[0]].arbol : {};
+  const r = { ...sobre };
+  for (const n of Object.keys(diferencias(padre, c.arbol))) {
+    if (r[n] === c.arbol[n]) continue; // el cambio ya estaba
+    if (r[n] !== padre[n]) return null;
+    if (n in c.arbol) r[n] = c.arbol[n]; else delete r[n];
+  }
+  return r;
+}
+
+const nombreDeHead = (repo: Repo) => (repo.head.tipo === 'rama' ? repo.head.rama : 'HEAD desacoplado');
+
+function cherryPick(repo: Repo, args: string[]): Resultado {
+  const refs = args.filter((a) => !a.startsWith('-'));
+  if (!refs.length) return falla(repo, 'uso: git cherry-pick [<opciones>] <commit>...');
+  if (repo.fusion) return falla(repo, 'error: hay una fusión a medias. Termínala o cancélala antes.');
+  if (!commitDeHead(repo)) return falla(repo, 'fatal: tu rama actual no tiene commits todavía');
+  if (!iguales(repo.indice, arbolDeHead(repo))) return falla(repo, 'error: tus cambios locales serían sobrescritos por cherry-pick.\nayuda: confirma tus cambios o guárdalos en un stash para continuar.\nfatal: cherry-pick falló');
+  const salidas: string[] = [];
+  for (const ref of refs) {
+    const id = resolverCommit(repo, ref);
+    if (!id) return falla(repo, `fatal: argumento ambiguo '${ref}': revisión desconocida`);
+    const c = repo.commits[id];
+    if (c.padres.length > 1) return falla(repo, `error: el commit ${id} es una fusión pero no se dio la opción -m.`);
+    const arbol = aplicarCambios(repo, id, arbolDeHead(repo));
+    if (!arbol) return falla(repo, `error: no se pudo aplicar ${id}... ${c.mensaje}\n(este visualizador no simula conflictos de cherry-pick)`);
+    if (iguales(arbol, arbolDeHead(repo))) return falla(repo, `En la rama ${nombreDeHead(repo)}\nEl cherry-pick anterior ahora está vacío, posiblemente debido a la resolución de conflictos.`);
+    const m = actualizarArbol(repo, arbol, 'al hacer cherry-pick');
+    if (m) return m;
+    const nid = nuevoCommit(repo, [commitDeHead(repo)!], c.mensaje, arbol);
+    avanzarHead(repo, nid, `cherry-pick: ${c.mensaje}`);
+    salidas.push(`[${nombreDeHead(repo)} ${nid}] ${c.mensaje}`);
+  }
+  return ok(repo, salidas.join('\n'));
+}
+
+interface PasoPlan { accion: 'pick' | 'reword' | 'squash' | 'fixup' | 'drop'; id: string; mensaje?: string }
+
+/** «pick 1; squash 3; reword 2 Mensaje nuevo; drop 4»: los números son la posición en la lista */
+function leerPlan(texto: string, lista: string[]): PasoPlan[] | string {
+  const pasos: PasoPlan[] = [];
+  const alias: Record<string, PasoPlan['accion']> = { p: 'pick', r: 'reword', s: 'squash', f: 'fixup', d: 'drop' };
+  for (const parte of texto.split(';').map((x) => x.trim()).filter(Boolean)) {
+    const m = parte.match(/^(\w+)\s+(\d+)(?:\s+(.+))?$/);
+    if (!m) return `línea del plan no válida: ${parte}`;
+    const accion = (alias[m[1]] ?? m[1]) as PasoPlan['accion'];
+    if (!['pick', 'reword', 'squash', 'fixup', 'drop'].includes(accion)) return `acción desconocida: ${m[1]}`;
+    const id = lista[Number(m[2]) - 1];
+    if (!id) return `no hay commit número ${m[2]} en la lista`;
+    pasos.push({ accion, id, mensaje: m[3] });
+  }
+  return pasos;
+}
+
+function rebase(repo: Repo, args: string[], plan: string | null): Resultado {
+  if (args.includes('--abort') || args.includes('--continue')) return falla(repo, 'fatal: no hay un rebase en progreso');
+  if (repo.fusion) return falla(repo, 'error: hay una fusión a medias. Termínala o cancélala antes.');
+  const interactivo = args.includes('-i') || args.includes('--interactive');
+  const refs = args.filter((a) => !a.startsWith('-'));
+  if (!refs.length) return falla(repo, 'uso: git rebase [-i] <rama-base> [<rama>]');
+  if (refs[1]) {
+    const r = cambiar(repo, [refs[1]]);
+    if (r.error) return r;
+    repo = r.repo;
+  }
+  if (repo.head.tipo !== 'rama') return falla(repo, 'fatal: este visualizador solo simula rebase estando en una rama');
+  const rama = repo.head.rama;
+  const actual = commitDeHead(repo);
+  const destino = resolverCommit(repo, refs[0]);
+  if (!actual) return falla(repo, 'fatal: tu rama actual no tiene commits todavía');
+  if (!destino) return falla(repo, `fatal: upstream inválido '${refs[0]}'`);
+  const tocados = Object.keys({ ...repo.indice, ...arbolDeHead(repo) }).some((n) => repo.indice[n] !== arbolDeHead(repo)[n] || repo.trabajo[n] !== repo.indice[n]);
+  if (tocados) return falla(repo, 'error: no se puede hacer rebase: tienes cambios sin confirmar.\nerror: por favor, confírmalos o guárdalos en un stash.');
+  const respaldo = clonar(repo);
+
+  // Commits propios de la rama: alcanzables desde ella pero no desde el destino, del más viejo al más nuevo
+  const delDestino = ancestros(repo, destino);
+  const propios = [...ancestros(repo, actual)].filter((id) => !delDestino.has(id) && repo.commits[id].padres.length < 2)
+    .sort((a, b) => repo.commits[a].orden - repo.commits[b].orden);
+
+  if (!interactivo && ancestros(repo, actual).has(destino)) return ok(repo, `La rama actual ${rama} está actualizada.`);
+
+  let pasos: PasoPlan[];
+  let mostrarPlan = '';
+  if (interactivo) {
+    if (!plan) return falla(repo, 'git rebase -i abre un editor con la lista de commits.\n(en este visualizador, escribe el plan al final: # plan: pick 1; squash 2; …)');
+    const leido = leerPlan(plan, propios);
+    if (typeof leido === 'string') return falla(repo, `error: ${leido}`);
+    pasos = leido;
+    mostrarPlan = '# Plan guardado en el editor:\n' + pasos.map((x) => `${x.accion} ${x.id} ${x.accion === 'reword' && x.mensaje ? x.mensaje : repo.commits[x.id].mensaje}`).join('\n') + '\n';
+  } else {
+    pasos = propios.map((id) => ({ accion: 'pick' as const, id }));
+  }
+
+  // Reproducir los commits encima del destino. Si un commit queda con el mismo padre y sin cambios, se reutiliza
+  let base = destino;
+  let arbol = repo.commits[destino].arbol;
+  const salidas: string[] = [];
+  const reflog: EntradaReflog[] = [{ id: destino, accion: `rebase (start): checkout ${refs[0]}` }];
+  let reescrito = false;
+  for (const paso of pasos) {
+    const c = repo.commits[paso.id];
+    if (paso.accion === 'drop') { reescrito = true; continue; }
+    const nuevoArbol = aplicarCambios(repo, paso.id, arbol);
+    if (!nuevoArbol) return falla(respaldo, `error: no se pudo aplicar ${paso.id}... ${c.mensaje}\n(este visualizador no simula conflictos durante un rebase)`);
+    if (paso.accion === 'squash' || paso.accion === 'fixup') {
+      const previo = repo.commits[base];
+      if (base === destino) return falla(respaldo, `error: no se puede hacer '${paso.accion}' sin un commit previo`);
+      const mensaje = paso.accion === 'fixup' ? previo.mensaje : (paso.mensaje ?? `${previo.mensaje}\n\n${c.mensaje}`);
+      base = nuevoCommit(repo, previo.padres, mensaje, nuevoArbol);
+      reflog.unshift({ id: base, accion: `rebase (${paso.accion}): ${mensaje.split('\n')[0]}` });
+      arbol = nuevoArbol;
+      reescrito = true;
+      continue;
+    }
+    const mensaje = paso.accion === 'reword' && paso.mensaje ? paso.mensaje : c.mensaje;
+    if (!reescrito && c.padres[0] === base && mensaje === c.mensaje) {
+      base = paso.id; // no cambia nada: git lo deja tal cual
+    } else {
+      if (iguales(nuevoArbol, arbol)) { salidas.push(`omitiendo ${paso.id}: su contenido ya está en ${refs[0]}`); continue; }
+      base = nuevoCommit(repo, [base], mensaje, nuevoArbol);
+      reescrito = true;
+      reflog.unshift({ id: base, accion: `rebase (${paso.accion}): ${mensaje}` });
+    }
+    arbol = nuevoArbol;
+  }
+
+  const m = actualizarArbol(repo, arbol, 'al hacer rebase');
+  if (m) return m;
+  repo.ramas[rama] = base;
+  repo.reflog.unshift(...reflog);
+  repo.reflog.unshift({ id: base, accion: `rebase (finish): returning to refs/heads/${rama}` });
+  return ok(repo, `${mostrarPlan}${salidas.map((x) => x + '\n').join('')}Rebase aplicado satisfactoriamente y actualizado refs/heads/${rama}.`);
 }
 
 // ---------- diferencias ----------

@@ -1,0 +1,132 @@
+---
+titulo: Rebase
+bloque: git
+seccion: reescribir-la-historia
+tema: rebase
+minutos: 13
+resumen: 'Mover tu rama para que empiece desde la punta de otra con git rebase: Git copia tus commits uno por uno encima, con hashes nuevos, y la historia queda en línea recta.'
+intro: 'Mientras trabajabas en <code>postres</code>, <code>main</code> siguió avanzando. Fusionar crearía un commit de fusión. Hay otra opción: <b>trasladar</b> tu rama para que empiece donde termina <code>main</code>, como si la hubieras empezado hoy. Eso es <code>git rebase</code>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Después del rebase, los commits de <code>postres</code> aparecen <b>encima</b> de <code>main</code> con <b>hashes nuevos</b>. Los originales no se movieron: quedan apagados, sin rama.'
+comandos:
+  - comando: git rebase <rama>
+    que: 'Copia los commits de tu rama actual encima de la punta de esa rama.'
+    antidoto: '<code>git reset --hard ORIG_HEAD</code> o <code>git reset --hard HEAD@{n}</code> buscando en el reflog dónde estabas antes.'
+  - comando: git rebase <base> <rama>
+    que: 'Lo mismo, pero primero cambia a <code>&lt;rama&gt;</code>.'
+  - comando: git rebase --continue
+    que: 'Sigue el rebase después de resolver un conflicto (y hacer <code>git add</code>).'
+  - comando: git rebase --abort
+    que: 'Cancela el rebase y deja la rama como estaba antes de empezar.'
+sintomas:
+  - sintoma: 'El rebase se detuvo con un conflicto'
+    solucion: 'Resuélvelo como en una fusión: edita el archivo, <code>git add</code> y <code>git rebase --continue</code>. Puede volver a detenerse en el siguiente commit. Si te pierdes, <code>git rebase --abort</code> lo deja todo como antes.'
+  - sintoma: 'Después del rebase, <code>git push</code> se rechaza'
+    solucion: 'Reescribiste commits que ya estaban en GitHub. Lee «La regla de oro» antes de forzar nada.'
+  - sintoma: 'Hice rebase y quiero volver atrás'
+    solucion: 'En <code>git reflog</code> busca la línea anterior a <code>rebase (start)</code> y haz <code>git reset --hard HEAD@{n}</code> con ese número.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-rebase"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git switch -c postres', 'echo "Tres leches" > postres.html', 'git add .', 'git commit -m "Añade la página de postres"',
+    'echo "Suspiro limeño" >> postres.html', 'git commit -am "Añade el suspiro limeño"',
+    'git switch main', 'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+    'git switch postres',
+  ]}
+  inicio="Las ramas se separaron: <code>postres</code> tiene dos commits y <code>main</code> uno nuevo. Estás en <code>postres</code>."
+  pasos={[
+    { cmd: 'git rebase main', texto: 'Git toma tus dos commits y los <b>vuelve a aplicar</b>, uno por uno, encima de <code>main</code>. Son copias: mismo cambio y mismo mensaje, pero otro padre y por eso otro hash. Los originales quedan apagados.' },
+    { cmd: 'git log --oneline', texto: 'La historia de <code>postres</code> es ahora una línea recta: primero lo de <code>main</code> y después lo tuyo. Y tu carpeta ya tiene el lomo saltado.' },
+    { cmd: 'git switch main', texto: 'Ahora, para llevar los postres a <code>main</code>…' },
+    { cmd: 'git merge postres', texto: '…basta un <b>fast-forward</b>: <code>main</code> está detrás de <code>postres</code> en la misma línea. Sin commit de fusión, sin bifurcaciones.' },
+  ]}
+/>
+
+## Qué hace rebase
+
+`git rebase main`, estando en `postres`, significa: «haz que `postres` parta de la punta de `main`». Git:
+
+1. Busca el **ancestro común** de las dos ramas.
+2. Toma los commits de `postres` posteriores a ese punto.
+3. Mueve temporalmente HEAD a la punta de `main`.
+4. **Vuelve a aplicar** esos commits, uno por uno, en orden.
+5. Mueve la etiqueta `postres` al último commit copiado.
+
+<Terminal codigo={`
+$ git switch postres
+$ git rebase main
+Rebase aplicado satisfactoriamente y actualizado refs/heads/postres.
+`} />
+
+## Commits nuevos, no movidos
+
+Recuerda que un commit no se puede modificar: su hash depende de su padre. Si cambia el padre, es **otro commit**. Por eso «mover» una rama con rebase en realidad **crea copias** con hashes nuevos, y los originales quedan sin rama (los ves apagados en el andén, y el reflog los recuerda un tiempo).
+
+Este detalle es la clave de todo lo que sigue en la sección: rebase **reescribe la historia**.
+
+## Si hay conflictos
+
+Como cada commit se aplica de nuevo, cada uno puede chocar con lo que trajo `main`. Rebase se detiene en el commit conflictivo:
+
+<Terminal codigo={`
+$ git rebase main
+Auto-fusionando index.html
+CONFLICTO (contenido): Conflicto de fusión en index.html
+error: no se pudo aplicar 3f2a9c1... Cambia el título
+ayuda: Resuelve todos los conflictos manualmente, márcalos como resueltos con
+ayuda: "git add/rm <archivos_en_conflicto>", luego ejecuta "git rebase --continue".
+ayuda: Puedes omitir este commit con "git rebase --skip".
+ayuda: Para abortar y regresar al estado previo al "git rebase", ejecuta "git rebase --abort".
+$ code index.html
+$ git add index.html
+$ git rebase --continue
+`} />
+
+Se resuelve igual que en una fusión: editas, `git add` y `git rebase --continue` (en lugar de `git commit`). Si hay varios commits con conflictos, se detendrá varias veces.
+
+<Nota titulo="Las marcas se invierten">
+
+Durante un rebase, en las marcas de conflicto `HEAD` es la rama **sobre la que** estás aplicando (`main`), y la otra parte es **tu** commit. Es lo contrario de lo que esperarías, porque Git está «parado» en `main` mientras reaplica lo tuyo.
+
+</Nota>
+
+<BajoElCapo titulo="ORIG_HEAD">
+
+Antes de operaciones que mueven mucho HEAD (rebase, reset, merge), Git guarda dónde estabas en `.git/ORIG_HEAD`. Justo después de un rebase, `git reset --hard ORIG_HEAD` te devuelve a la rama original. Ojo: la siguiente operación de ese tipo lo sobrescribe; el reflog dura más.
+
+</BajoElCapo>
+
+<Ejercicios>
+  <Opciones
+    id="reescribir-rebase-que"
+    pregunta="Estás en <code>postres</code> y ejecutas <code>git rebase main</code>. ¿Qué pasa con los commits de <code>postres</code>?"
+    opciones={['Se copian encima de <code>main</code> con hashes nuevos', 'Se mueven sin cambiar su hash', 'Se fusionan en un commit de fusión', 'Se borran']}
+    correcta={0}
+    explicacion="Cambia su padre, así que son commits nuevos. Los originales quedan sin rama."
+  />
+  <Opciones
+    id="reescribir-rebase-despues"
+    pregunta="Terminado el rebase de <code>postres</code> sobre <code>main</code>, haces <code>git switch main</code> y <code>git merge postres</code>. ¿Qué clase de fusión es?"
+    opciones={['Fast-forward', 'Commit de fusión', 'Conflicto seguro', 'Ninguna: falla']}
+    correcta={0}
+    explicacion="<code>postres</code> ahora parte de la punta de <code>main</code>: basta con adelantar la etiqueta."
+  />
+  <EscribeComando
+    id="reescribir-rebase-continuar"
+    enunciado="El rebase se detuvo por un conflicto. Ya editaste el archivo y le hiciste <code>git add</code>. Sigue con el rebase."
+    respuestas={['git rebase --continue']}
+    pista="<code>git rebase</code> con la opción para continuar."
+    explicacion="<code>git rebase --continue</code> crea el commit resuelto y sigue con los demás."
+  />
+</Ejercicios>
