@@ -1,0 +1,114 @@
+---
+titulo: 'Moverse: pwd, ls y cd'
+bloque: git
+seccion: terminal-minima
+tema: moverse
+minutos: 10
+resumen: Saber dónde estás con pwd, ver qué hay con ls (y los archivos ocultos con ls -a), y moverte entre carpetas con cd usando rutas relativas y absolutas.
+intro: 'En la terminal siempre estás <b>dentro de una carpeta</b>, igual que cuando tienes una ventana del explorador abierta. Git trabaja sobre la carpeta en la que estás, así que lo primero es saber dónde estás y cómo moverte.'
+comandos:
+  - comando: pwd
+    que: Muestra la ruta completa de la carpeta en la que estás.
+  - comando: ls
+    que: Lista el contenido de la carpeta actual. <code>ls -a</code> incluye los ocultos (los que empiezan con punto, como <code>.git</code>).
+  - comando: cd <carpeta>
+    que: Entra en una carpeta. <code>cd ..</code> sube un nivel y <code>cd ~</code> (o solo <code>cd</code>) vuelve a tu carpeta personal.
+    antidoto: '<code>cd -</code> te devuelve a la carpeta en la que estabas antes.'
+sintomas:
+  - sintoma: '«No existe el archivo o el directorio» al hacer <code>cd</code>'
+    solucion: 'Esa carpeta no está dentro de donde estás ahora. Usa <code>pwd</code> para ver dónde estás y <code>ls</code> para ver qué carpetas hay. Si el nombre tiene espacios, ponlo entre comillas: <code>cd "Mis proyectos"</code>.'
+  - sintoma: 'Git dice «not a git repository» (no es un repositorio git)'
+    solucion: 'Estás en una carpeta que no es tu proyecto. Muévete con <code>cd</code> a la carpeta del proyecto (la que contiene <code>.git</code>; compruébalo con <code>ls -a</code>).'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Dónde estoy: `pwd`
+
+`pwd` (de *print working directory*) muestra la carpeta actual como una **ruta**: la lista de carpetas desde la raíz del disco hasta donde estás, separadas por `/`.
+
+<Terminal codigo={`
+$ pwd
+/home/ana
+`} />
+
+En Git Bash verás algo como `/c/Users/ana`: es la carpeta `C:\Users\ana` escrita al estilo Bash, con barras normales y la unidad como `/c`.
+
+## Qué hay aquí: `ls`
+
+`ls` lista lo que contiene la carpeta actual. Con `-a` muestra también los **archivos ocultos**, los que empiezan con un punto. Te importa porque Git guarda todo su trabajo en una carpeta oculta llamada `.git`.
+
+<Terminal codigo={`
+$ ls
+Documentos  Escritorio  proyectos
+$ ls -a
+.  ..  .bashrc  Documentos  Escritorio  proyectos
+`} />
+
+`.` es la carpeta actual y `..` la carpeta de arriba. Aparecen en todas partes, y los vas a usar con `cd`.
+
+## Moverse: `cd`
+
+`cd` (de *change directory*) te mueve a otra carpeta:
+
+<Terminal codigo={`
+$ cd proyectos
+$ pwd
+/home/ana/proyectos
+$ cd ..
+$ pwd
+/home/ana
+$ cd proyectos/recetario
+$ cd ~
+$ pwd
+/home/ana
+`} />
+
+## Rutas relativas y absolutas
+
+- Una **ruta relativa** parte de donde estás: `cd proyectos/recetario` busca `proyectos` dentro de la carpeta actual.
+- Una **ruta absoluta** empieza en la raíz con `/` (o en tu carpeta personal con `~`) y funciona estés donde estés: `cd ~/proyectos/recetario`.
+
+<Nota titulo="Deja que Tab escriba por ti">
+
+Escribe `cd pro` y pulsa <kbd>Tab</kbd>: la terminal completa `proyectos/`. Si hay varias opciones, pulsa <kbd>Tab</kbd> dos veces para verlas. Así evitas errores de tipeo con nombres largos.
+
+</Nota>
+
+## Una costumbre para Git
+
+Antes de ejecutar cualquier comando de Git, asegúrate de estar en la carpeta de tu proyecto. Muchos sustos de principiante vienen de inicializar un repositorio en la carpeta equivocada (por ejemplo, en tu carpeta personal entera). Con `pwd` lo compruebas en un segundo.
+
+<Ejercicios>
+  <Opciones
+    id="terminal-moverse-oculto"
+    pregunta="Ejecutas <code>ls</code> dentro de tu proyecto y no ves la carpeta <code>.git</code>. ¿Qué significa?"
+    opciones={['Nada raro: es una carpeta oculta y <code>ls</code> no muestra las ocultas', 'Que el proyecto no usa Git', 'Que se borró el historial', 'Que estás en otra carpeta']}
+    correcta={0}
+    explicacion="Los nombres que empiezan con punto son ocultos. Para verlos usa <code>ls -a</code>."
+  />
+  <Opciones
+    id="terminal-moverse-relativa"
+    pregunta="Estás en <code>/home/ana/proyectos/recetario</code>. ¿Dónde terminas después de <code>cd ..</code>?"
+    opciones={['<code>/home/ana/proyectos</code>', '<code>/home/ana</code>', '<code>/</code>', 'En tu carpeta personal']}
+    correcta={0}
+    explicacion="<code>..</code> es la carpeta de arriba: sube exactamente un nivel."
+  />
+  <EscribeComando
+    id="terminal-moverse-entrar"
+    enunciado="Estás en tu carpeta personal. Entra en la carpeta <code>recetario</code>, que está dentro de <code>proyectos</code>, con un solo comando."
+    respuestas={['cd proyectos/recetario', 'cd ./proyectos/recetario', 'cd ~/proyectos/recetario', 'cd proyectos/recetario/']}
+    pista="<code>cd</code> acepta una ruta con varias carpetas separadas por <code>/</code>."
+    explicacion="<code>cd proyectos/recetario</code> baja dos niveles de una vez. Con <code>~/proyectos/recetario</code> funcionaría desde cualquier sitio."
+  />
+  <EscribeComando
+    id="terminal-moverse-pwd"
+    enunciado="Muestra la ruta completa de la carpeta en la que estás."
+    respuestas={['pwd']}
+    pista="Son tres letras: <i>print working directory</i>."
+    explicacion="<code>pwd</code> responde con la ruta absoluta, por ejemplo <code>/home/ana/proyectos/recetario</code>."
+  />
+</Ejercicios>

@@ -1,0 +1,95 @@
+---
+titulo: Abrir tu editor desde la terminal
+bloque: git
+seccion: terminal-minima
+tema: abrir-el-editor
+minutos: 9
+resumen: 'Abrir VS Code (u otro editor) desde la terminal con code ., elegir el editor que Git usa para los mensajes, y cómo salir de Vim o nano si Git te mete en uno sin avisar.'
+intro: 'La terminal y el editor trabajan juntos: en la terminal le das órdenes a Git, y en el editor escribes el código. Aprende a abrir uno desde la otra y a decirle a Git qué editor usar, para que nunca te atrape una pantalla extraña de la que no sabes salir.'
+comandos:
+  - comando: code .
+    que: Abre la carpeta actual en VS Code. <code>code archivo</code> abre solo ese archivo.
+  - comando: git config --global core.editor "code --wait"
+    que: Le dice a Git que use VS Code cuando necesite que escribas un mensaje (y que espere a que cierres la pestaña).
+sintomas:
+  - sintoma: 'Git abrió una pantalla rara con <code>~</code> a la izquierda y no puedo salir'
+    solucion: 'Estás en <b>Vim</b>. Pulsa <kbd>Esc</kbd>, escribe <code>:q!</code> y pulsa <kbd>Enter</kbd> para salir sin guardar (Git cancelará la operación). Para guardar y salir: <kbd>Esc</kbd>, <code>:wq</code> y <kbd>Enter</kbd>. Luego configura tu editor con <code>core.editor</code>.'
+  - sintoma: 'Escribo <code>code .</code> y la terminal dice que no encuentra <code>code</code>'
+    solucion: 'En macOS abre VS Code, pulsa <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> y ejecuta «Shell Command: Install code command in PATH». En Windows y Linux suele bastar con reiniciar la terminal después de instalar VS Code.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Abrir el proyecto en tu editor
+
+En este curso usamos **Visual Studio Code** como ejemplo porque es gratuito y muy común, pero cualquier editor sirve. Desde la carpeta de tu proyecto:
+
+<Terminal codigo={`
+$ cd ~/proyectos/recetario
+$ code .
+# Se abre VS Code con la carpeta del recetario
+$ code index.html
+# Abre solo ese archivo
+`} />
+
+El punto significa «esta carpeta», el mismo `.` que viste en `ls -a`. VS Code trae además una terminal integrada (menú **Terminal → Nueva terminal**) que se abre ya dentro de tu proyecto: es muy cómoda para seguir el curso.
+
+## El editor que usa Git
+
+Algunas operaciones de Git necesitan que escribas un texto largo: un mensaje de commit sin `-m`, una fusión, un rebase interactivo. Para eso Git abre un editor. Si no le dijiste cuál, usa el que venga por defecto en tu sistema, que muchas veces es **Vim**: potente, pero desconcertante si nunca lo viste.
+
+Dile a Git que use tu editor:
+
+<Terminal codigo={`
+$ git config --global core.editor "code --wait"
+`} />
+
+`--wait` hace que Git espere a que cierres la pestaña del mensaje antes de continuar. Sin él, Git creería que ya terminaste y seguiría con un mensaje vacío.
+
+<Nota titulo="¿Prefieres otro editor?">
+
+Para nano: `git config --global core.editor "nano"`. Para Notepad++ en Windows hay que indicar su ruta completa; en la lección de configuración verás cómo. Lo importante es que el editor «espere» hasta que cierres el archivo.
+
+</Nota>
+
+## Si caes en Vim (o en nano)
+
+Tarde o temprano te pasará en otra computadora. Que no cunda el pánico:
+
+**Vim**, que reconoces por las `~` en la columna izquierda:
+
+1. Pulsa <kbd>Esc</kbd> para salir de cualquier modo.
+2. Escribe `:wq` y <kbd>Enter</kbd> para **guardar y salir**. O `:q!` y <kbd>Enter</kbd> para **salir sin guardar** (Git cancela lo que estaba haciendo).
+3. Para escribir antes de salir, pulsa <kbd>i</kbd>, escribe el texto y vuelve al paso 1.
+
+**nano**, que muestra atajos abajo como `^X Salir`:
+
+- <kbd>Ctrl</kbd> + <kbd>O</kbd> y <kbd>Enter</kbd> guardan.
+- <kbd>Ctrl</kbd> + <kbd>X</kbd> sale.
+
+<Ejercicios>
+  <Opciones
+    id="terminal-editor-vim"
+    pregunta="Hiciste <code>git commit</code> sin <code>-m</code> y se abrió Vim. Quieres <b>cancelar</b> el commit. ¿Qué haces?"
+    opciones={['<kbd>Esc</kbd>, luego <code>:q!</code> y <kbd>Enter</kbd>', 'Cerrar la terminal con la X', '<kbd>Ctrl</kbd> + <kbd>X</kbd>', 'Escribir <code>exit</code>']}
+    correcta={0}
+    explicacion="<code>:q!</code> sale de Vim sin guardar. Como el mensaje queda vacío, Git cancela el commit y no se pierde nada."
+  />
+  <EscribeComando
+    id="terminal-editor-abrir"
+    enunciado="Abre la carpeta actual en VS Code desde la terminal."
+    respuestas={['code .', 'code ./']}
+    pista="El comando de VS Code seguido de «esta carpeta»."
+    explicacion="<code>code .</code> abre el editor con la carpeta actual como proyecto."
+  />
+  <EscribeComando
+    id="terminal-editor-config"
+    enunciado="Configura VS Code como el editor de Git, para todos tus repositorios y esperando a que cierres el archivo."
+    respuestas={['git config --global core.editor "code --wait"', "git config --global core.editor 'code --wait'"]}
+    pista="<code>git config --global</code>, la clave <code>core.editor</code> y el valor entre comillas."
+    explicacion="Con <code>core.editor</code> Git sabe qué abrir cuando necesita un texto tuyo; <code>--wait</code> lo hace esperar."
+  />
+</Ejercicios>

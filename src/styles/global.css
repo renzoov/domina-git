@@ -75,3 +75,9 @@ code, kbd, pre { font-family: var(--mono); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Teclas */
+kbd {
+  display: inline-block; min-width: 1.6em; padding: 0 6px; font-size: .85em; line-height: 1.6; text-align: center;
+  color: var(--texto); background: var(--superficie); border: 1px solid var(--borde-2); border-bottom-width: 3px; border-radius: 5px;
+}

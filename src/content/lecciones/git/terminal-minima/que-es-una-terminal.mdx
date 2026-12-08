@@ -1,0 +1,132 @@
+---
+titulo: Qué es una terminal y por qué usarla
+bloque: git
+seccion: terminal-minima
+tema: que-es-una-terminal
+minutos: 8
+resumen: Qué es una terminal, cómo abrirla en Windows, macOS y Linux, y cómo leer un comando por partes. Lo mínimo para usar Git sin miedo.
+intro: 'Git se usa sobre todo escribiendo comandos. Si nunca abriste una terminal, esta sección corta te deja listo: no hace falta saber programar, solo perderle el miedo a una ventana con texto y un cursor parpadeando. Si ya la usas a diario, puedes saltar directo a <a href="/git/primeros-commits/control-de-versiones">Primeros commits</a>.'
+comandos:
+  - comando: clear
+    que: Limpia la pantalla de la terminal. Lo que ya ejecutaste no se deshace.
+  - comando: <comando> --help
+    que: Muestra la ayuda de casi cualquier comando. En Git también sirve <code>git help &lt;comando&gt;</code>.
+sintomas:
+  - sintoma: 'Escribí un comando y la terminal dice «command not found» o «no se encontró la orden»'
+    solucion: 'Revisa cómo lo escribiste: la terminal distingue mayúsculas y minúsculas, y <code>Git</code> no es lo mismo que <code>git</code>. Si está bien escrito, ese programa no está instalado (o la terminal se abrió antes de instalarlo: ciérrala y ábrela de nuevo).'
+  - sintoma: 'La terminal se quedó «colgada» y no me deja escribir'
+    solucion: 'Algún comando sigue trabajando o espera algo. Pulsa <kbd>Ctrl</kbd> + <kbd>C</kbd> para cancelarlo. Si estás dentro de un texto con <code>:</code> abajo, pulsa <kbd>q</kbd> para salir.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import SistemaOperativo from '../../../../components/SistemaOperativo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Una conversación por escrito con tu computadora
+
+Una **terminal** es una ventana donde le das órdenes a la computadora escribiéndolas, en vez de hacer clic. Escribes un comando, pulsas <kbd>Enter</kbd>, la computadora responde con texto y vuelve a esperar tu siguiente orden. Por dentro, quien lee lo que escribes es un programa llamado **shell**. En este curso usamos **Bash**, el más común.
+
+¿Por qué aprender esto para usar Git?
+
+- **Git nació en la terminal** y ahí está completo. Las aplicaciones gráficas y los editores muestran solo una parte, y cada una a su manera.
+- **Todo lo que encuentres en internet**, en la documentación o en las respuestas de un asistente de IA, viene escrito como comandos. Si los entiendes, puedes usarlos en cualquier herramienta.
+- **Ves exactamente lo que pasa.** Git te contesta con mensajes claros, y la mayoría de los sustos se resuelven leyéndolos con calma.
+
+## Abrir la terminal
+
+<SistemaOperativo id="so-abrir-terminal">
+<div slot="windows">
+
+Usa **Git Bash**, que viene incluido al instalar Git para Windows (lo instalarás en «<a href="/git/primeros-commits/instalar-y-configurar">Instalar y configurar Git</a>»). Búscalo en el menú Inicio escribiendo «Git Bash».
+
+Windows también trae PowerShell y el Símbolo del sistema, pero sus comandos son distintos. Con Git Bash, todo lo que veas en este curso funciona igual que en macOS y Linux.
+
+</div>
+<div slot="macos">
+
+Abre la aplicación **Terminal**: pulsa <kbd>Cmd</kbd> + <kbd>Espacio</kbd>, escribe «Terminal» y pulsa <kbd>Enter</kbd>. Por defecto usa **zsh** en lugar de Bash, pero para todo lo de este curso se comportan igual.
+
+</div>
+<div slot="linux">
+
+Casi todas las distribuciones abren la terminal con <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd>, o buscándola como «Terminal» en el menú de aplicaciones. Normalmente ya usa Bash.
+
+</div>
+</SistemaOperativo>
+
+## El prompt: la terminal te espera
+
+Al abrirla verás una línea parecida a esta, con el cursor al final:
+
+```
+ana@laptop:~$
+```
+
+Es el **prompt**: te dice quién eres (`ana`), en qué computadora (`laptop`) y en qué carpeta estás (`~`, tu carpeta personal). El `$` final significa «escribe aquí». En este curso, las líneas que empiezan con `$ ` son lo que tú escribes; **el `$` no se escribe**.
+
+## Leer un comando por partes
+
+Casi todos los comandos tienen la misma forma:
+
+```
+git commit -m "Primera versión"
+│   │      │  └─ argumento: el dato con el que trabaja la opción
+│   │      └─ opción: cambia cómo se comporta (empieza con - o --)
+│   └─ subcomando: qué parte de Git quieres usar
+└─ programa
+```
+
+- Las **opciones** cortas llevan un guion y una letra (`-m`); las largas, dos guiones y una palabra (`--message`). Suelen ser equivalentes.
+- Los espacios separan las partes. Si un argumento lleva espacios, va **entre comillas**: `"Primera versión"`.
+- Mayúsculas y minúsculas importan: `git` funciona, `Git` no.
+
+<Terminal codigo={`
+$ git --version
+git version 2.52.0
+$ git help commit
+# Abre la ayuda completa de git commit. Sal con la tecla q
+$ clear
+# Limpia la pantalla
+`} />
+
+<Nota titulo="Dos atajos que te ahorran tiempo">
+
+Con la flecha <kbd>↑</kbd> recuperas los comandos que ya escribiste, para repetirlos o corregirlos. Con <kbd>Tab</kbd> la terminal completa nombres de carpetas, archivos y comandos: escribe las primeras letras y pulsa <kbd>Tab</kbd>.
+
+</Nota>
+
+## Cuando algo no responde
+
+Si un comando se queda trabajando o esperando, <kbd>Ctrl</kbd> + <kbd>C</kbd> lo cancela. Y si ves un texto largo con `:` o `(END)` abajo, estás en un **paginador**: muévete con las flechas y sal con <kbd>q</kbd>. Git lo usa para mostrar historiales largos.
+
+<Nota tipo="cuidado" titulo="Copiar y pegar">
+
+En Git Bash y en muchas terminales de Linux, <kbd>Ctrl</kbd> + <kbd>C</kbd> **no copia**: cancela. Para copiar y pegar usa <kbd>Ctrl</kbd> + <kbd>Insert</kbd> y <kbd>Shift</kbd> + <kbd>Insert</kbd>, o el clic derecho. En macOS sigue siendo <kbd>Cmd</kbd> + <kbd>C</kbd> y <kbd>Cmd</kbd> + <kbd>V</kbd>.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="terminal-que-es-prompt"
+    pregunta="En los ejemplos del curso ves <code>$ git status</code>. ¿Qué escribes tú en la terminal?"
+    opciones={['<code>git status</code>', '<code>$ git status</code>', '<code>$git status</code>', '<code>status</code>']}
+    correcta={0}
+    explicacion="El <code>$</code> representa el prompt, la marca de que la terminal espera tu orden. Ya está en pantalla: tú escribes solo el comando."
+  />
+  <Opciones
+    id="terminal-que-es-partes"
+    pregunta="En <code>git commit -m &quot;Arregla el título&quot;</code>, ¿qué es <code>-m</code>?"
+    opciones={['Una opción del subcomando <code>commit</code>', 'El nombre del programa', 'Un archivo', 'El mensaje del commit']}
+    correcta={0}
+    explicacion="Las opciones empiezan con guion y cambian el comportamiento del comando. <code>-m</code> le dice a <code>commit</code> que el mensaje viene a continuación; el mensaje en sí es el argumento entre comillas."
+  />
+  <EscribeComando
+    id="terminal-que-es-version"
+    enunciado="Comprueba qué versión de Git tienes instalada."
+    respuestas={['git --version', 'git version']}
+    pista="Es el programa <code>git</code> con una opción larga que significa «versión»."
+    explicacion="<code>git --version</code> responde algo como <code>git version 2.52.0</code>. Si dice que no encuentra <code>git</code>, todavía no está instalado."
+  />
+</Ejercicios>

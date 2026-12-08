@@ -1,0 +1,19 @@
+---
+// «Trabajar con IA»: el hilo transversal que enseña criterio para usar asistentes de código con Git.
+interface Props { titulo: string }
+const { titulo } = Astro.props;
+---
+<aside class="ia">
+  <p class="ia-cab"><span class="ia-etiqueta">Trabajar con IA</span><span class="ia-titulo">{titulo}</span></p>
+  <div class="ia-cuerpo"><slot /></div>
+</aside>
+
+<style>
+  .ia { margin: 28px 0; max-width: var(--medida); padding: 14px 16px; border-radius: 12px; border: 2px dashed color-mix(in srgb, var(--linea-4) 55%, transparent); background: color-mix(in srgb, var(--linea-4) 7%, transparent); }
+  .ia-cab { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .ia-etiqueta { font: 400 17px/1 var(--pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--hondo); background: var(--linea-4); padding: 4px 8px; border-radius: 4px; }
+  .ia-titulo { font: 400 22px/1.1 var(--pixel); color: var(--texto); }
+  .ia-cuerpo { color: var(--cuerpo); }
+  .ia-cuerpo :global(p) { margin: 0 0 8px; }
+  .ia-cuerpo :global(p:last-child) { margin-bottom: 0; }
+</style>

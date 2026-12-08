@@ -24,13 +24,12 @@ const s = b.secciones.find((x) => x.slug === d.seccion)!;
 const publicadas = new Set((await getCollection('lecciones')).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
 const idx = s.lecciones.findIndex((l) => l.slug === d.tema);
 const aqui = ruta(d.bloque, d.seccion, d.tema);
-const vecina = (l?: { slug: string; titulo: string }) => {
-  if (!l) return null;
-  const r = ruta(d.bloque, d.seccion, l.slug);
-  return publicadas.has(r) ? { ...l, ruta: r } : null;
-};
-const anterior = vecina(s.lecciones[idx - 1]);
-const siguiente = vecina(s.lecciones[idx + 1]);
+// Recorrido de todo el bloque, para pasar de una sección a la siguiente
+const recorrido = b.secciones.flatMap((sec) => sec.lecciones.map((l) => ({ ...l, seccion: sec, ruta: ruta(b.slug, sec.slug, l.slug) })));
+const pos = recorrido.findIndex((r) => r.ruta === aqui);
+const anterior = recorrido[pos - 1] && publicadas.has(recorrido[pos - 1].ruta) ? recorrido[pos - 1] : null;
+const proxima = recorrido[pos + 1] ?? null;
+const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
 ---
 <Base titulo={`${d.titulo} · domina.git`} descripcion={d.resumen} bloque={d.bloque}>
   <button slot="lado" type="button" class="abrir-menu" aria-expanded="false" aria-controls="menu-lineas" data-abrir-menu>
@@ -112,8 +111,10 @@ const siguiente = vecina(s.lecciones[idx + 1]);
       )}
 
       <nav class="vecinas" aria-label="Lecciones vecinas">
-        {anterior ? <a href={anterior.ruta} class="vecina">← {anterior.titulo}</a> : <span />}
-        {siguiente ? <a href={siguiente.ruta} class="vecina sig">{siguiente.titulo} →</a> : <span class="vecina proxima">Siguiente estación: próximamente</span>}
+        {anterior ? <a href={anterior.ruta} class="vecina"><span class="v-pre">Estación anterior</span>← {anterior.titulo}</a> : <span />}
+        {siguiente
+          ? <a href={siguiente.ruta} class="vecina sig"><span class="v-pre">{siguiente.seccion.slug !== s.slug ? `Sección ${siguiente.seccion.n} · ${siguiente.seccion.titulo}` : 'Siguiente estación'}</span>{siguiente.titulo} →</a>
+          : <span class="vecina proxima">{proxima ? `Siguiente estación: ${proxima.titulo} (próximamente)` : 'Fin de la línea'}</span>}
       </nav>
     </div>
     <aside class="lado-practica" aria-label="Ejercicios de la lección" data-lado-practica></aside>
@@ -145,7 +146,7 @@ const siguiente = vecina(s.lecciones[idx + 1]);
   if (practica && lado) {
     const origen = document.createComment('practica');
     practica.before(origen);
-    const ancho = matchMedia('(min-width: 1360px)');
+    const ancho = matchMedia('(min-width: 1440px)');
     const ubicar = () => {
       if (ancho.matches && practica.parentElement !== lado) lado.append(practica);
       else if (!ancho.matches && practica.parentElement === lado) origen.after(practica);
@@ -207,7 +208,7 @@ const siguiente = vecina(s.lecciones[idx + 1]);
 
   /* Texto a la izquierda; práctica fija a la derecha en pantallas anchas */
   .leccion {
-    display: grid; grid-template-columns: minmax(0, 860px) minmax(0, 1fr); column-gap: 40px; align-items: start;
+    display: grid; grid-template-columns: minmax(0, 900px) minmax(360px, 460px); column-gap: 40px; align-items: start;
     padding: 18px var(--margen) 80px; outline: none;
   }
   .texto { min-width: 0; }
@@ -217,7 +218,7 @@ const siguiente = vecina(s.lecciones[idx + 1]);
     position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain;
     scrollbar-width: thin; scrollbar-color: var(--borde-2) transparent;
   }
-  @media (max-width: 1359px) { .leccion { grid-template-columns: minmax(0, 1fr); } .texto { max-width: 900px; } }
+  @media (max-width: 1439px) { .leccion { grid-template-columns: minmax(0, 1fr); } .texto { max-width: 900px; } }
   .texto :global(.practica) { margin-top: 48px; }
 
   /* Cartel de andén: la línea con su bala y los tramos separados por rayas */
@@ -276,5 +277,7 @@ const siguiente = vecina(s.lecciones[idx + 1]);
 
   .vecinas { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 56px; padding-top: 20px; border-top: 2px solid var(--borde); max-width: var(--medida); }
   .vecina { font: 400 22px/1.2 var(--pixel); text-decoration: none; }
-  .vecina.sig { margin-left: auto; }
+  .vecina.sig { margin-left: auto; text-align: right; }
+  .v-pre { display: block; font: 400 13px/1.4 var(--mono); color: var(--tenue); margin-bottom: 2px; }
+  .vecina.proxima { margin-left: auto; color: var(--tenue); }
 </style>

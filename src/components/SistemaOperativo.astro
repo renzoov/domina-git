@@ -1,0 +1,63 @@
+---
+// Pestañas por sistema operativo, solo donde algo cambia (instalación, configuración, CRLF…).
+// Uso: <SistemaOperativo><div slot="windows">…</div><div slot="macos">…</div><div slot="linux">…</div></SistemaOperativo>
+interface Props { id: string }
+const { id } = Astro.props;
+const sistemas = [
+  { slug: 'windows', nombre: 'Windows' },
+  { slug: 'macos', nombre: 'macOS' },
+  { slug: 'linux', nombre: 'Linux' },
+].filter((s) => Astro.slots.has(s.slug));
+const html = await Promise.all(sistemas.map((s) => Astro.slots.render(s.slug)));
+---
+<div class="so" data-so>
+  <div class="so-pestanas" role="tablist" aria-label="Sistema operativo">
+    {sistemas.map((s, i) => (
+      <button type="button" role="tab" class="so-pestana" id={`${id}-${s.slug}-tab`} aria-controls={`${id}-${s.slug}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-so-tab={s.slug}>{s.nombre}</button>
+    ))}
+  </div>
+  {sistemas.map((s, i) => (
+    <div class="so-panel" role="tabpanel" id={`${id}-${s.slug}`} aria-labelledby={`${id}-${s.slug}-tab`} hidden={i !== 0} data-so-panel={s.slug} set:html={html[i]} />
+  ))}
+</div>
+
+<script>
+  // Recuerda el sistema elegido y lo aplica en todas las pestañas del sitio
+  const CLAVE = 'domina-git:so';
+  function elegir(so: string) {
+    document.querySelectorAll<HTMLElement>('[data-so]').forEach((caja) => {
+      if (!caja.querySelector(`[data-so-tab="${so}"]`)) return;
+      caja.querySelectorAll<HTMLButtonElement>('[data-so-tab]').forEach((b) => {
+        const si = b.dataset.soTab === so;
+        b.setAttribute('aria-selected', String(si));
+        b.tabIndex = si ? 0 : -1;
+      });
+      caja.querySelectorAll<HTMLElement>('[data-so-panel]').forEach((p) => { p.hidden = p.dataset.soPanel !== so; });
+    });
+  }
+  document.querySelectorAll<HTMLElement>('[data-so]').forEach((caja) => {
+    const tabs = [...caja.querySelectorAll<HTMLButtonElement>('[data-so-tab]')];
+    tabs.forEach((b, i) => {
+      b.addEventListener('click', () => { elegir(b.dataset.soTab!); try { localStorage.setItem(CLAVE, b.dataset.soTab!); } catch { /* sin almacenamiento */ } });
+      b.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        const otro = tabs[(i + d + tabs.length) % tabs.length];
+        otro.click(); otro.focus();
+      });
+    });
+  });
+  let guardado: string | null = null;
+  try { guardado = localStorage.getItem(CLAVE); } catch { /* sin almacenamiento */ }
+  const adivinado = /Mac/i.test(navigator.userAgent) ? 'macos' : /Linux|X11/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent) ? 'linux' : 'windows';
+  elegir(guardado ?? adivinado);
+</script>
+
+<style>
+  .so { margin: 20px 0; max-width: var(--medida); border: 2px solid var(--borde); border-radius: var(--radio); background: var(--superficie); overflow: hidden; }
+  .so-pestanas { display: flex; gap: 4px; padding: 6px; background: var(--hondo); border-bottom: 2px solid var(--borde); }
+  .so-pestana { height: 38px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: none; color: #6B7079; font: 400 21px/1 var(--pixel); cursor: pointer; }
+  .so-pestana:hover { color: var(--cuerpo); }
+  .so-pestana[aria-selected='true'] { color: var(--main); background: color-mix(in srgb, var(--main) 12%, #0B0C0E); border-color: color-mix(in srgb, var(--main) 50%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--main) 55%, transparent); }
+  .so-panel { padding: 4px 18px 14px; color: var(--cuerpo); }
+</style>

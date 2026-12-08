@@ -1,0 +1,132 @@
+---
+titulo: Crear, mover y borrar
+bloque: git
+seccion: terminal-minima
+tema: archivos-y-carpetas
+minutos: 12
+resumen: Crear carpetas con mkdir y archivos con touch y echo, ver su contenido con cat, moverlos o renombrarlos con mv, copiarlos con cp y borrarlos con rm (sin papelera).
+intro: 'Las lecciones de Git usan unos pocos comandos para crear y editar archivos sin salir de la terminal. Aquí los aprendes todos, con el recetario que vas a versionar durante el curso.'
+comandos:
+  - comando: mkdir <carpeta>
+    que: Crea una carpeta. Con <code>-p</code> crea también las carpetas intermedias.
+  - comando: touch <archivo>
+    que: Crea un archivo vacío (si ya existe, no lo cambia).
+  - comando: echo "texto" > <archivo>
+    que: Escribe el texto en el archivo, <b>reemplazando</b> lo que tuviera. Con <code>&gt;&gt;</code> lo añade al final.
+  - comando: cat <archivo>
+    que: Muestra el contenido de un archivo.
+  - comando: mv <origen> <destino>
+    que: Mueve o renombra un archivo o carpeta.
+  - comando: cp <origen> <destino>
+    que: Copia un archivo. Con <code>-r</code> copia carpetas enteras.
+  - comando: rm <archivo>
+    que: Borra un archivo <b>sin pasar por la papelera</b>. Con <code>-r</code> borra carpetas.
+sintomas:
+  - sintoma: 'Usé <code>&gt;</code> en vez de <code>&gt;&gt;</code> y perdí el contenido del archivo'
+    solucion: '<code>&gt;</code> reemplaza todo el archivo. Si ese archivo estaba confirmado en Git, recupéralo con <code>git restore &lt;archivo&gt;</code> (lo verás en «Deshacer sin miedo»). Si no, no hay vuelta atrás: otra razón para hacer commits a menudo.'
+  - sintoma: 'Borré un archivo con <code>rm</code> y no está en la papelera'
+    solucion: '<code>rm</code> no usa papelera. Si el archivo estaba confirmado en Git, <code>git restore &lt;archivo&gt;</code> lo trae de vuelta.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Carpetas: `mkdir`
+
+`mkdir` (de *make directory*) crea una carpeta. Vamos a preparar la del recetario:
+
+<Terminal codigo={`
+$ cd ~
+$ mkdir -p proyectos/recetario
+$ cd proyectos/recetario
+$ pwd
+/home/ana/proyectos/recetario
+`} />
+
+`-p` crea también `proyectos` si todavía no existía, y no protesta si ya estaba.
+
+## Archivos: `touch` y `echo`
+
+`touch index.html` crea un archivo vacío. Para crearlo **con contenido**, las lecciones usan `echo` y una **redirección**:
+
+<Terminal codigo={`
+$ echo "Recetario de la familia" > index.html
+$ cat index.html
+Recetario de la familia
+$ echo "Recetas fáciles para todos los días" >> index.html
+$ cat index.html
+Recetario de la familia
+Recetas fáciles para todos los días
+`} />
+
+- `echo` repite el texto que le das.
+- `>` manda ese texto a un archivo y **reemplaza** lo que tuviera.
+- `>>` lo **añade** al final.
+- `cat` muestra el contenido.
+
+Para escribir de verdad usarás tu editor (lo abrirás desde la terminal en la próxima lección). Pero `echo` es perfecto para los ejemplos: cada lección te muestra exactamente qué cambia.
+
+<Nota tipo="cuidado" titulo="Un solo signo de diferencia">
+
+`>` borra el contenido anterior sin preguntar. Cuando quieras añadir, revisa que escribiste `>>`.
+
+</Nota>
+
+## Mover y renombrar: `mv`
+
+`mv` hace las dos cosas: si el destino es una carpeta, mueve el archivo allí; si es un nombre nuevo, lo renombra.
+
+<Terminal codigo={`
+$ touch ceviche.htm
+$ mv ceviche.htm ceviche.html
+$ mkdir recetas
+$ mv ceviche.html recetas/
+$ ls recetas
+ceviche.html
+`} />
+
+## Copiar: `cp`
+
+<Terminal codigo={`
+$ cp recetas/ceviche.html recetas/tiradito.html
+$ cp -r recetas recetas-copia
+`} />
+
+## Borrar: `rm`
+
+<Terminal codigo={`
+$ rm recetas/tiradito.html
+$ rm -r recetas-copia
+`} />
+
+<Nota tipo="cuidado" titulo="rm no tiene papelera">
+
+Lo que borras con `rm` desaparece de verdad. Revisa el nombre dos veces, sobre todo con `rm -r`, que borra carpetas enteras con todo su contenido. La buena noticia: si el archivo estaba **guardado en Git**, se puede recuperar. Ese es uno de los superpoderes que vas a aprender.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="terminal-archivos-redireccion"
+    pregunta="<code>notas.txt</code> contiene <code>uno</code>. Ejecutas <code>echo &quot;dos&quot; &gt; notas.txt</code>. ¿Qué contiene ahora?"
+    opciones={['Solo <code>dos</code>', '<code>uno</code> y debajo <code>dos</code>', '<code>dos</code> y debajo <code>uno</code>', 'Nada: da error porque el archivo existe']}
+    correcta={0}
+    explicacion="Un solo <code>&gt;</code> reemplaza el contenido completo. Para añadir al final se usa <code>&gt;&gt;</code>."
+  />
+  <EscribeComando
+    id="terminal-archivos-renombrar"
+    enunciado="Renombra el archivo <code>postre.html</code> a <code>postres.html</code>."
+    respuestas={['mv postre.html postres.html']}
+    pista="El mismo comando que mueve archivos también los renombra."
+    explicacion="<code>mv postre.html postres.html</code>: el primero es el origen y el segundo, el nombre nuevo."
+  />
+  <EscribeComando
+    id="terminal-archivos-anadir"
+    enunciado="Añade la línea <code>Lomo saltado</code> al final de <code>index.html</code> sin borrar lo que ya tiene."
+    respuestas={['echo "Lomo saltado" >> index.html', "echo 'Lomo saltado' >> index.html"]}
+    pista="<code>echo</code> con la redirección que añade (dos signos)."
+    explicacion="<code>&gt;&gt;</code> añade el texto como una línea nueva al final del archivo."
+  />
+</Ejercicios>
