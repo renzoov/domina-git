@@ -12,11 +12,12 @@ const { intensidad = 0.07 } = Astro.props;
     <path d="M1180 -20 V300 Q1180 350 1130 350 H860 Q810 350 810 400 V960" stroke="#45C08A" />
     <path d="M-20 620 H140 Q190 620 220 650 L420 850 Q450 880 500 880 H1300" stroke="#B48CF0" />
   </g>
+  <!-- Cada estación cae justo sobre una línea (o en el cruce de dos); nunca en el punto de control de una curva -->
   <g fill="#0E0F11" stroke="#F1F2F4" stroke-width="3">
     <circle cx="120" cy="300" r="11" /><circle cx="450" cy="270" r="11" /><circle cx="710" cy="50" r="11" />
-    <circle cx="120" cy="470" r="11" /><circle cx="780" cy="500" r="11" /><circle cx="950" cy="540" r="11" />
-    <circle cx="810" cy="350" r="11" /><circle cx="340" cy="790" r="11" /><circle cx="420" cy="850" r="11" />
-    <circle cx="1180" cy="350" r="11" /><circle cx="1080" cy="750" r="11" />
+    <circle cx="300" cy="470" r="11" /><circle cx="780" cy="500" r="11" /><circle cx="900" cy="540" r="11" />
+    <circle cx="950" cy="350" r="11" /><circle cx="340" cy="790" r="11" /><circle cx="420" cy="850" r="11" />
+    <circle cx="1180" cy="300" r="11" /><circle cx="1080" cy="750" r="11" /><circle cx="810" cy="640" r="11" />
   </g>
 </svg>
 
