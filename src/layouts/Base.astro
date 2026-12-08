@@ -12,8 +12,10 @@ interface Props {
   bloque?: string;
   /** Intensidad del mapa del fondo */
   intensidad?: number;
+  /** Que los buscadores no la indexen (la página 404) */
+  noindex?: boolean;
 }
-const { titulo, descripcion, bloque, intensidad } = Astro.props;
+const { titulo, descripcion, bloque, intensidad, noindex } = Astro.props;
 const canonica = new URL(Astro.url.pathname, Astro.site);
 // Como en domina-js: con barra lateral, el logo va arriba de ella; sin barra, en la cabecera
 const conLado = Astro.slots.has('lado');
@@ -28,7 +30,7 @@ const conLado = Astro.slots.has('lado');
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{titulo}</title>
     <meta name="description" content={descripcion} />
-    <link rel="canonical" href={canonica} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonica} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#0E0F11" />
     <meta property="og:title" content={titulo} />

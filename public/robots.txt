@@ -1,0 +1,5 @@
+# domina-git: todo el sitio se puede indexar
+User-agent: *
+Allow: /
+
+Sitemap: https://domina-git.pages.dev/sitemap.xml

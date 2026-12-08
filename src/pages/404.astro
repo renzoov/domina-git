@@ -1,0 +1,55 @@
+---
+// Página para las direcciones que no existen. Cloudflare Pages la sirve sola (404.html) con el código 404.
+import Base from '../layouts/Base.astro';
+import MenuLinea from '../components/MenuLinea.astro';
+import { bloque } from '../data/temario';
+import { REPORTAR } from '../data/sitio';
+
+const git = bloque('git')!;
+---
+<Base noindex titulo="Página no encontrada · domina.git" descripcion="Esta página no existe. Vuelve al inicio o busca el tema en el temario.">
+  <MenuLinea slot="lado" b={git} />
+  <main id="contenido" class="nf" tabindex="-1">
+    <p class="num" aria-hidden="true">404</p>
+    <h1>Esta parada no existe</h1>
+    <p class="lead">Puede que la dirección tenga un error, o que la lección haya cambiado de lugar. Git tampoco la encuentra:</p>
+
+    <div class="consola" aria-label="Lo que diría la terminal">
+      <pre><code><span class="prompt">$</span> git switch <span data-ruta>esta-pagina</span>
+<span class="err">fatal: invalid reference: <span data-ruta>esta-pagina</span></span></code></pre>
+    </div>
+
+    <div class="acciones">
+      <a class="btn btn-lleno" href="/">Volver al inicio <span aria-hidden="true">→</span></a>
+      <a class="btn" href="/git">Ver el temario</a>
+    </div>
+    <p class="nota">¿Llegaste aquí desde un enlace del sitio? Es un error mío: <a href={REPORTAR} target="_blank" rel="noopener noreferrer">avísame en GitHub<span class="solo-lector"> (se abre en otra pestaña)</span></a>.</p>
+  </main>
+</Base>
+
+<script>
+  // La terminal muestra la dirección que se pidió de verdad
+  const pedida = decodeURIComponent(location.pathname.replace(/^\/+/, '')) || 'esta-pagina';
+  document.querySelectorAll('[data-ruta]').forEach((el) => { el.textContent = pedida; });
+</script>
+
+<style>
+  .nf { padding: 64px var(--margen, 48px) 80px; max-width: 760px; }
+  .num { margin: 0; font: 400 120px/1 var(--pixel); color: var(--main); text-shadow: 0 0 24px rgba(245, 165, 36, .35); }
+  h1 { margin: 12px 0 0; font-size: clamp(40px, 4vw, 60px); }
+  .lead { margin: 22px 0 18px; color: var(--cuerpo); line-height: 1.8; max-width: 56ch; }
+  .consola { border-radius: 10px; border: 1px solid var(--borde-2); background: rgba(14, 15, 17, .85); padding: 14px 18px; overflow-x: auto; }
+  .consola pre { margin: 0; }
+  .prompt { color: var(--main); }
+  .err { color: #FF8A87; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 12px;
+    font: 400 24px/1 var(--pixel); color: var(--texto); text-decoration: none !important;
+    border: 2px solid var(--borde-2); background: rgba(14, 15, 17, .6);
+  }
+  .btn:hover { border-color: var(--cuerpo); color: var(--texto); }
+  .btn-lleno { background: var(--main); border-color: var(--main); color: var(--hondo); }
+  .btn-lleno:hover { color: var(--hondo); border-color: var(--main); }
+  .nota { margin-top: 28px; color: var(--tenue); font-size: 14px; }
+</style>

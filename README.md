@@ -1,46 +1,137 @@
-# Astro Starter Kit: Basics
+# domina-git
 
-```sh
-npm create astro@latest -- --template basics
+**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene la primera parte, la **línea Git**: de tu primera terminal a cómo funciona Git por dentro. GitHub y GitHub Actions vienen después.
+
+**👉 [domina-git.pages.dev](https://domina-git.pages.dev)**
+
+![Portada de domina-git: el título «Aprende Git viendo cómo se mueve tu repositorio», las tres líneas del curso (Git, GitHub y GitHub Actions) como estaciones de metro y, a la izquierda, el temario de la línea Git](docs/capturas/portada.webp)
+
+| | |
+|---|---|
+| **8 secciones** | de «Terminal mínima» a «Por dentro de Git» |
+| **46 lecciones** | todas publicadas |
+| **8 retos** | un «Fin de línea» al cerrar cada sección |
+| **174 ejercicios** | 103 de opciones, 56 de escribir el comando y 15 misiones en un repositorio vivo |
+| **38 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
+| **6 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
+| **54 términos** | en un glosario enlazado desde las lecciones |
+
+## Qué lo hace distinto
+
+### Un andén que muestra lo que Git hace por dentro
+
+Cada comando importante trae un visualizador. A la izquierda, el grafo de commits dibujado como una línea de metro: cada rama es una vía de color, y HEAD y las etiquetas son carteles sobre las estaciones. A la derecha, las tres áreas: directorio de trabajo, staging y repositorio. Abajo, el comando con lo que responde Git y una explicación de qué cambió. Avanzas con «Siguiente» o con las flechas del teclado.
+
+![El andén de la lección «Fusionar: commit de fusión»: main y postres se separan y vuelven a unirse en un commit de fusión, con las tres áreas a la derecha y la explicación debajo](docs/capturas/anden.webp)
+
+Los andenes no son dibujos hechos a mano. Detrás hay un **motor de Git simulado** (`src/lib/motor/`), escrito en TypeScript: entiende `init`, `add`, `commit`, `switch`, `merge` con conflictos, `rebase -i`, `cherry-pick`, `reset`, `revert`, `reflog`, `stash`, `tag`, `blame`, `grep`, `bisect`, `cat-file`, alias y bastante más. Cada paso del andén es el estado real del motor después de ejecutar el comando.
+
+### Misiones en un repositorio vivo
+
+Los retos «Fin de línea» terminan con misiones: un problema, una lista de objetivos y una terminal donde escribes los comandos que quieras. El andén se vuelve a dibujar con cada comando y los objetivos se marcan solos cuando se cumplen. No hay un único camino correcto: se comprueba el resultado, no los comandos. Algunas misiones terminan con una pregunta, como «¿cuál es el hash del commit que rompió la receta?».
+
+Al compilar, cada misión se resuelve con su solución oficial, y la compilación falla si no cumple todos los objetivos.
+
+![Misión «Una rama de ida y vuelta»: los objetivos arriba, dos cumplidos; el andén con main y la rama postres; y la terminal con los comandos ejecutados](docs/capturas/mision.webp)
+
+### Escenarios para tu terminal de verdad
+
+El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](https://domina-git.pages.dev/escenarios) hay seis repositorios con un problema ya preparado, uno por sección: un primer commit sin secretos, encontrar quién cambió una receta, rescatar commits con `reflog`, terminar una fusión a medias, limpiar una rama con `rebase -i` y cazar un bug con `git bisect`. Descargas el zip, lo resuelves en tu computadora y `bash ../comprobar.sh` te dice si lo lograste, con pistas si algo falta.
+
+![Página de Escenarios: los cuatro pasos para usarlos y las tarjetas de cada escenario, con su sección, su nivel y el botón para descargar](docs/capturas/escenarios.webp)
+
+### Páginas para el camino
+
+- **[Comandos](https://domina-git.pages.dev/comandos):** todos los comandos del curso por sección, con qué hacen, cómo deshacerlos (su antídoto) y su lección.
+- **[Socorro, algo salió mal](https://domina-git.pages.dev/socorro):** los problemas de siempre («hice `git reset --hard` y perdí commits», «borré una rama con commits que no estaban fusionados», «me olvidé de añadir un archivo al último commit») y cómo salir de cada uno.
+- **[Glosario](https://domina-git.pages.dev/glosario):** cada término con su nombre en inglés y la lección donde se explica. En las lecciones, la primera aparición de cada término enlaza a su definición.
+- **[Mi progreso](https://domina-git.pages.dev/progreso):** lecciones, ejercicios y retos por sección.
+- **Un buscador** en el menú lateral (atajo `/`), con el índice de Pagefind.
+
+![Glosario: el filtro arriba, el abecedario y las tarjetas de cada término con su definición, su nombre en inglés y sus lecciones](docs/capturas/glosario.webp)
+
+## El temario de la línea Git
+
+| | Sección | Lecciones |
+|---|---|---|
+| 0 | Terminal mínima *(opcional)* | Qué es una terminal · Moverse: pwd, ls y cd · Crear, mover y borrar · Abrir tu editor desde la terminal |
+| 1 | Primeros commits | Qué es el control de versiones · Instalar y configurar Git · Tu primer repositorio · Las tres áreas · Tu primer commit · Qué es de verdad un commit · Buenos mensajes de commit · Ignorar archivos: .gitignore |
+| 2 | Ver la historia | git log y sus formatos · git show · git diff · Nombrar commits: HEAD~1 y compañía |
+| 3 | Deshacer sin miedo | git restore · Sacar del staging · Corregir el último commit · Borrar y renombrar archivos · git revert · git reset · reflog: la red de seguridad |
+| 4 | Ramas | Qué es una rama · Crear y cambiar de rama · HEAD desacoplado · Fast-forward · Commit de fusión · Conflictos de fusión · Borrar y renombrar ramas |
+| 5 | Reescribir la historia | Rebase · Merge o rebase · Rebase interactivo · cherry-pick · La regla de oro |
+| 6 | Herramientas del día a día | stash · Etiquetas · Alias · git blame · Buscar en el código y la historia · git bisect · Hooks locales · Configuración útil |
+| 7 | Por dentro de Git *(opcional)* | Objetos: blob, tree y commit · Referencias por dentro · Submódulos y worktrees |
+
+El bloque Git es 100 % local: los remotos abren el bloque GitHub. Los comandos son los modernos (`git switch` y `git restore`), y los ejemplos usan bash, con pestañas por sistema operativo solo donde algo cambia, como la instalación y la configuración.
+
+## Tu progreso, en un archivo
+
+El progreso vive solo en tu navegador (`localStorage`), sin cuentas ni servidor. En «Mi progreso» puedes **descargar una copia** en un archivo JSON, **cargarla** en otro navegador o en otra computadora, o **empezar de cero**.
+
+## Hecho con
+
+- [Astro](https://astro.build) 7 con MDX y *content collections*, procesado con Sätteri
+- Un motor de Git simulado y un dibujante de andenes propios, en TypeScript y sin dependencias
+- [Pagefind](https://pagefind.app) para el buscador
+- Sin frameworks de interfaz: componentes de Astro y TypeScript
+- Las fuentes [VT323](https://fonts.google.com/specimen/VT323) e [IBM Plex Mono](https://github.com/IBM/plex), desde Fontsource (SIL Open Font License 1.1)
+
+## Cómo correrlo
+
+Necesitas Node.js 22.23.4 o más nuevo, y Git y bash para armar los escenarios.
+
+```bash
+npm install
+npm run dev                 # servidor de desarrollo en http://localhost:4321
+npm run build               # sitio estático en ./dist, con los zips de los escenarios y el índice del buscador
+npm run preview             # sirve ./dist para revisarlo antes de publicar
+npm test                    # las pruebas del motor de Git, de los objetivos y del dibujante
+npm run escenarios:probar   # cada comprobar.sh debe fallar sin resolver y pasar con la solución
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Con `npm run dev`, el buscador y los zips de los escenarios son los de la última compilación (`dist/`), así que corre `npm run build` una vez antes.
 
-## 🚀 Project Structure
+El sitio se publica en Cloudflare Pages. `public/_headers` deja en caché por un año los archivos de `/_astro/`, que llevan un hash en el nombre. Las páginas se generan como archivos (`build.format: 'file'`) para que se sirvan sin redirección.
 
-Inside of your Astro project, you'll see the following folders and files:
+## Estructura
 
 ```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
+src/
+├── content/lecciones/git/   una lección por archivo .mdx, por sección (fin-de-linea.mdx es el reto)
+├── content.config.ts        el esquema de las lecciones: comandos, antídotos, síntomas para Socorro…
+├── data/
+│   ├── temario.ts           las tres líneas, sus secciones y lecciones, y el recorrido con los retos
+│   ├── glosario.mjs         los términos del glosario (lo carga también astro.config.mjs)
+│   ├── escenarios.ts        lee los datos de cada escenario
+│   ├── indice.ts            índice de lecciones y ejercicios, para Comandos, Socorro y Mi progreso
+│   └── sitio.ts             direcciones del sitio y de los formularios para reportar errores
+├── lib/
+│   ├── motor/               el motor de Git simulado y los objetivos de las misiones, con sus pruebas
+│   ├── visualizador/        dibuja el grafo de commits y las tres áreas
+│   └── glosario-en-lecciones.mjs   plugin que enlaza los términos del glosario en las lecciones
+├── components/              andén, terminal, recuadros (Nota, Bajo el capó, Con IA…), menú, buscador y ejercicios
+├── layouts/Base.astro       la página con su barra lateral
+├── pages/                   portada, línea, lecciones, Comandos, Socorro, Escenarios, Glosario, Mi progreso, 404 y sitemap
+├── scripts/                 andén, ejercicios, misiones y progreso
+└── styles/                  estilos compartidos, del andén y de las páginas de apoyo
+escenarios/<slug>/           guion.mjs (arma el repositorio con Git real) y comprobar.sh
+herramientas/escenarios.mjs  arma los zips de los escenarios y los prueba
+docs/                        decisiones de diseño, temario completo, identidad y capturas de este README
 ```
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
+Para agregar una lección:
 
-## 🧞 Commands
+1. Regístrala en `src/data/temario.ts`.
+2. Crea el `.mdx` en `src/content/lecciones/git/<sección>/`, con sus comandos y antídotos en el frontmatter.
+3. Si lleva un andén o una misión, `npm run build` comprueba que los comandos funcionen en el motor y que la solución cumpla los objetivos.
 
-All commands are run from the root of the project, from a terminal:
+## ¿Encontraste un error?
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+Avísame con un [Issue](https://github.com/renzoov/domina-git/issues/new/choose). Hay tres formularios en español: «Error en una lección o ejercicio», «Algo no funciona en el sitio» y «Sugerencia». Desde el sitio se llega con **«Reportar un problema»**, en el pie de todas las páginas, y con **«¿Viste un error en esta lección?»**, al final de cada lección, que abre el formulario con la página ya completada.
 
-## 👀 Want to learn more?
+## Licencia
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+- **El código** (componentes, scripts, estilos, el motor y las herramientas) usa la licencia [MIT](LICENSE).
+- **El contenido educativo** (lecciones, retos, ejercicios, escenarios, glosario y documentación) usa la licencia [CC BY 4.0](LICENSE-CONTENIDO.md). Puedes copiarlo, adaptarlo y usarlo en tus clases si das crédito a domina-git.
+- **Las fuentes** usan la SIL Open Font License 1.1.
