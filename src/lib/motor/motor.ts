@@ -15,6 +15,8 @@ export interface Commit {
   arbol: Archivos;
   /** Orden de creación, empieza en 1 */
   orden: number;
+  /** Quien lo hizo (user.name en ese momento) */
+  autor?: string;
 }
 
 export type Head = { tipo: 'rama'; rama: string } | { tipo: 'suelto'; commit: string };
@@ -303,6 +305,7 @@ export function ejecutar(original: Repo, linea: string, profundidad = 0): Result
     case 'cherry-pick': return cherryPick(repo, args);
     case 'tag': return tag(repo, args);
     case 'stash': return stash(repo, args);
+    case 'blame': return blame(repo, args);
     default: {
       // Alias: git los expande solo si no hay un comando con ese nombre
       const alias = sub ? repo.config[`alias.${sub}`] : undefined;
@@ -417,7 +420,7 @@ function add(repo: Repo, args: string[]): Resultado {
 function nuevoCommit(repo: Repo, padres: string[], mensaje: string, arbol: Archivos): string {
   repo.contador++;
   const id = hash(`${repo.contador}|${mensaje}|${padres.join(',')}|${JSON.stringify(arbol)}`);
-  repo.commits[id] = { id, padres, mensaje, arbol: { ...arbol }, orden: repo.contador };
+  repo.commits[id] = { id, padres, mensaje, arbol: { ...arbol }, orden: repo.contador, autor: repo.config['user.name'] ?? AUTOR.nombre };
   return id;
 }
 
@@ -1154,6 +1157,45 @@ function stash(repo: Repo, args: string[]): Resultado {
   }
 }
 
+// ---------- git blame ----------
+
+/** Para cada línea del archivo en HEAD, el commit que la escribió tal como está */
+function blame(repo: Repo, args: string[]): Resultado {
+  const archivo = args.filter((a) => !a.startsWith('-')).pop();
+  if (!archivo) return falla(repo, 'uso: git blame <archivo>');
+  const head = commitDeHead(repo);
+  if (!head || !(archivo in repo.commits[head].arbol)) return falla(repo, `fatal: no existe la ruta ${archivo} en HEAD`);
+  const lineas = repo.commits[head].arbol[archivo].split('\n');
+  const origen: (string | null)[] = lineas.map(() => null);
+  // mapa[k] = posición en el archivo final de la línea k de la versión que estamos mirando (-1: ya no está)
+  let mapa = lineas.map((_, i) => i);
+  let c: string | undefined = head;
+  while (c && mapa.some((x) => x >= 0)) {
+    const commit: Commit = repo.commits[c];
+    const texto = commit.arbol[archivo].split('\n');
+    const padre: string | undefined = commit.padres[0];
+    const enPadre = padre !== undefined && archivo in repo.commits[padre].arbol ? repo.commits[padre].arbol[archivo].split('\n') : null;
+    if (!enPadre) { for (const f of mapa) if (f >= 0 && origen[f] === null) origen[f] = c; break; }
+    const siguiente = new Array<number>(enPadre.length).fill(-1);
+    let i = 0, j = 0;
+    for (const l of diffLineas(enPadre, texto)) {
+      if (l[0] === ' ') { siguiente[i++] = mapa[j++]; }
+      else if (l[0] === '-') i++;
+      else { const f = mapa[j++]; if (f >= 0 && origen[f] === null) origen[f] = c; }
+    }
+    mapa = siguiente;
+    c = padre;
+  }
+  const raices = new Set(Object.values(repo.commits).filter((x) => x.padres.length === 0).map((x) => x.id));
+  const autores = origen.map((id) => repo.commits[id!].autor ?? AUTOR.nombre);
+  const ancho = Math.max(...autores.map((a) => a.length));
+  const anchoN = String(lineas.length).length;
+  return ok(repo, lineas.map((l, k) => {
+    const id = origen[k]!;
+    return `${raices.has(id) ? '^' : ''}${id}${raices.has(id) ? '' : ' '} (${autores[k].padEnd(ancho)} 2026-12-07 ${horaDe(repo.commits[id])} -0500 ${String(k + 1).padStart(anchoN)}) ${l}`;
+  }).join('\n'));
+}
+
 // ---------- diferencias ----------
 
 /** Archivos que cambian entre dos árboles */
@@ -1288,11 +1330,15 @@ function decoracion(repo: Repo, id: string): string {
 }
 
 const DIAS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-function cabeceraLarga(repo: Repo, c: Commit): string {
-  // Fecha inventada pero estable: un commit cada pocos minutos de un lunes de diciembre
+/** Fecha inventada pero estable: un commit cada pocos minutos de un lunes de diciembre */
+function horaDe(c: Commit): string {
   const min = c.orden * 7;
-  const hora = `${String(9 + Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00`;
-  const nombre = repo.config['user.name'] ?? AUTOR.nombre;
+  return `${String(9 + Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00`;
+}
+
+function cabeceraLarga(repo: Repo, c: Commit): string {
+  const hora = horaDe(c);
+  const nombre = c.autor ?? repo.config['user.name'] ?? AUTOR.nombre;
   const correo = repo.config['user.email'] ?? AUTOR.correo;
   const l = [`commit ${c.id}${decoracion(repo, c.id)}`];
   if (c.padres.length > 1) l.push(`Merge: ${c.padres.join(' ')}`);

@@ -1,0 +1,100 @@
+---
+titulo: git blame
+bloque: git
+seccion: herramientas
+tema: blame
+minutos: 8
+resumen: 'Ver, línea por línea, qué commit y qué persona escribió cada parte de un archivo con git blame, y cómo seguir el rastro hasta el porqué del cambio.'
+intro: 'Encuentras una línea rara en una receta: «Pescado fresco (o congelado)». ¿Quién la puso, cuándo y por qué? <code>git blame</code> te dice, para cada línea del archivo, el último commit que la tocó.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Dos personas (Ana y Luis) trabajan en la misma receta. En la salida de <code>git blame</code>, cada línea lleva el <b>hash</b> y el <b>autor</b> del commit que la dejó así.'
+comandos:
+  - comando: git blame <archivo>
+    que: 'Muestra cada línea con el commit, autor y fecha de su último cambio.'
+  - comando: git blame -L 10,20 <archivo>
+    que: 'Solo las líneas de la 10 a la 20.'
+  - comando: git show <hash>
+    que: 'Abre el commit que te señaló blame para leer el mensaje y el cambio completo.'
+sintomas:
+  - sintoma: 'Blame me señala un commit que solo cambió espacios o formato'
+    solucion: '<code>git blame -w</code> ignora los cambios de espacios. Para saltar commits de formato masivos, se listan en un archivo y se usa <code>--ignore-revs-file</code>.'
+  - sintoma: 'La línea viene de un archivo que se renombró'
+    solucion: 'Blame sigue los renombres. Si el código se movió de otro archivo, prueba <code>git blame -C</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-blame"
+  preparacion={[
+    'git init', 'git config user.name "Ana García"',
+    'echo "# Ceviche" > ceviche.md', 'echo "Pescado" >> ceviche.md', 'echo "Cebolla" >> ceviche.md', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'git config user.name "Luis Pérez"', 'echo "Limón" >> ceviche.md', 'git commit -am "Añade el limón, que faltaba"',
+    'echo "# Ceviche" > ceviche.md', 'echo "Pescado fresco (o congelado)" >> ceviche.md', 'echo "Cebolla" >> ceviche.md', 'echo "Limón" >> ceviche.md', 'git commit -am "Aclara que sirve pescado congelado"',
+  ]}
+  inicio="Tres commits sobre <code>ceviche.md</code>: el primero de Ana, los otros dos de Luis."
+  pasos={[
+    { cmd: 'cat ceviche.md', texto: 'La receta actual. La segunda línea te llama la atención.' },
+    { cmd: 'git blame ceviche.md', texto: 'Cada línea con su commit y autor. La línea 2 la cambió Luis en el último commit; el título y la cebolla siguen como los escribió Ana (el <code>^</code> marca el primer commit del repositorio).' },
+    { cmd: 'git show HEAD', texto: 'Con el hash que te dio blame, abres el commit: el mensaje explica el porqué. «Aclara que sirve pescado congelado».' },
+  ]}
+/>
+
+## Leer la salida
+
+<Terminal codigo={`
+$ git blame ceviche.md
+^9d1a188 (Ana García 2026-12-07 09:07:00 -0500 1) # Ceviche
+5a9d3f1  (Luis Pérez 2026-12-07 09:21:00 -0500 2) Pescado fresco (o congelado)
+^9d1a188 (Ana García 2026-12-07 09:07:00 -0500 3) Cebolla
+3c7e0b2  (Luis Pérez 2026-12-07 09:14:00 -0500 4) Limón
+`} />
+
+Cada línea: **hash** del commit, **autor**, **fecha**, **número de línea** y el **contenido**. El `^` delante del hash indica que la línea viene del primer commit.
+
+Ojo: blame muestra el **último** commit que tocó cada línea, no quien la escribió por primera vez. Si alguien solo corrigió una errata en esa línea, aparecerá esa persona.
+
+## De quién a por qué
+
+Blame es el primer paso. El siguiente es abrir el commit:
+
+<Terminal codigo={`
+$ git show 5a9d3f1
+`} />
+
+Ahí está el mensaje, y por eso importa tanto escribir buenos mensajes de commit: el «porqué» que escribes hoy es lo que alguien encontrará mañana con blame.
+
+<Nota titulo="Blame no es para culpar">
+
+El nombre («culpar») es desafortunado. Úsalo para entender el contexto de un cambio, o para saber a quién preguntar, no para señalar a nadie. Muchos editores lo muestran discretamente junto a cada línea (en VS Code, con extensiones como GitLens), y GitHub tiene un botón **Blame** en cada archivo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="herramientas-blame-que"
+    pregunta="¿Qué muestra <code>git blame receta.md</code> para cada línea?"
+    opciones={['El último commit que la cambió, con su autor y fecha', 'Todos los commits que la tocaron', 'Quién la escribió por primera vez, siempre', 'Las líneas que tienen errores']}
+    correcta={0}
+    explicacion="Blame muestra el último cambio de cada línea. Para la historia completa, sigue con <code>git log</code> y <code>git show</code>."
+  />
+  <Opciones
+    id="herramientas-blame-circunflejo"
+    pregunta="En la salida de blame, una línea empieza con <code>^9d1a188</code>. ¿Qué indica el <code>^</code>?"
+    opciones={['Que la línea viene del primer commit del repositorio', 'Que la línea tiene un conflicto', 'Que el commit es una fusión', 'Que la línea se borró']}
+    correcta={0}
+    explicacion="El <code>^</code> marca el commit límite: aquí, el commit raíz."
+  />
+  <EscribeComando
+    id="herramientas-blame-escribir"
+    enunciado="Averigua qué commit cambió por última vez cada línea de <code>index.html</code>."
+    respuestas={['git blame index.html']}
+    pista="El comando cuyo nombre significa «culpar»."
+    explicacion="<code>git blame index.html</code> anota cada línea con su commit, autor y fecha."
+  />
+</Ejercicios>

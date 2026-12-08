@@ -39,7 +39,7 @@ test('log: largo por defecto, --oneline, -n y desde una rama', () => {
   assert.equal(ejecutar(r, 'git log --oneline -2').salida.split('\n').length, 2);
   assert.match(ejecutar(r, 'git log --oneline --graph -n 1').salida, /^\* [0-9a-f]{7} \(HEAD -> main\) Tres$/);
   const conAutor = ejecutarTodo(r, ['git config --global user.name "Luis"', 'git log -1']).salida;
-  assert.match(conAutor, /Author: Luis </);
+  assert.match(conAutor, /Author: Ana García </); // el autor queda fijo en el commit, como en git
 });
 
 test('show: el commit con su diff, y commit:archivo', () => {
@@ -360,4 +360,21 @@ test('alias: se expanden con sus argumentos; los de shell y los bucles no', () =
   assert.match(ejecutar(r, 'git ultimo').salida, /^\w+ \(HEAD -> main\) Con alias$/);
   assert.equal(ejecutar(t(r, ['git config alias.x "!echo hola"']).repo, 'git x').error, true);
   assert.equal(ejecutar(t(r, ['git config alias.a b', 'git config alias.b a']).repo, 'git a').error, true);
+});
+
+test('blame: cada línea con el commit y la persona que la escribió', () => {
+  const r = t(repoVacio(), [
+    'git init', 'git config user.name "Ana García"', 'echo "# Ceviche" > ceviche.md', 'echo "Pescado" >> ceviche.md', 'git add .', 'git commit -m "Receta"',
+    'git config user.name "Luis Pérez"', 'echo "Limón" >> ceviche.md', 'git commit -am "Añade limón"',
+    'echo "# Ceviche" > ceviche.md', 'echo "Pescado fresco" >> ceviche.md', 'echo "Limón" >> ceviche.md', 'git commit -am "Pescado fresco"',
+  ]).repo;
+  const [l1, l2, l3] = ejecutar(r, 'git blame ceviche.md').salida.split('\n');
+  const id = (ref: string) => resolverCommit(r, ref)!;
+  assert.ok(l1.startsWith(`^${id('HEAD~2')} (Ana García`), l1);
+  assert.match(l1, /1\) # Ceviche$/);
+  assert.ok(l2.startsWith(`${id('HEAD')}  (Luis Pérez`), l2);
+  assert.ok(l3.startsWith(`${id('HEAD~1')}  (Luis Pérez`), l3);
+  assert.match(l3, /3\) Limón$/);
+  assert.equal(ejecutar(r, 'git blame nada.txt').error, true);
+  assert.match(ejecutar(r, 'git log -1 HEAD~2').salida, /Author: Ana García/);
 });
