@@ -1,0 +1,91 @@
+---
+// «Glosario»: los términos del curso, por orden alfabético, con su definición y dónde se explican.
+// Al compilar comprueba que cada lección y cada término relacionado existan.
+import Base from '../layouts/Base.astro';
+import MenuLinea from '../components/MenuLinea.astro';
+import Filtro from '../components/Filtro.astro';
+import { bloque, ruta } from '../data/temario';
+import { indiceDe } from '../data/indice';
+import { glosario, idDe } from '../data/glosario';
+import '../styles/apoyo.css';
+
+const b = bloque('git')!;
+const lecciones = new Map((await indiceDe('git')).map((e) => [e.ruta, e]));
+const ids = new Set(glosario.map((t) => idDe(t.termino)));
+const porId = new Map(glosario.map((t) => [idDe(t.termino), t]));
+
+const terminos = [...glosario]
+  .sort((a, b) => idDe(a.termino).localeCompare(idDe(b.termino), 'es'))
+  .map((t) => {
+    const id = idDe(t.termino);
+    const ver = t.ver.map((v) => {
+      const [seccion, tema] = v.split('/');
+      const r = ruta('git', seccion, tema);
+      const l = lecciones.get(r);
+      if (!l) throw new Error(`Glosario, «${t.termino}»: no existe la lección ${v}`);
+      return { ruta: r, titulo: l.titulo };
+    });
+    const rel = (t.rel ?? []).map((x) => {
+      if (!ids.has(x)) throw new Error(`Glosario, «${t.termino}»: no existe el término relacionado ${x}`);
+      return { id: x, termino: porId.get(x)!.termino };
+    });
+    return { ...t, id, letra: id[0].toUpperCase(), verL: ver, relT: rel };
+  });
+
+const letras = [...new Set(terminos.map((t) => t.letra))];
+const grupos = letras.map((letra) => ({ letra, items: terminos.filter((t) => t.letra === letra) }));
+---
+<Base titulo="Glosario de Git · domina.git" descripcion="Las palabras de Git explicadas en una o dos frases: commit, rama, HEAD, rebase, staging y todas las demás, con la lección donde se ven a fondo." bloque="git">
+  <MenuLinea slot="lado" b={b} aqui="/glosario" />
+  <main id="contenido" class="apoyo" tabindex="-1" data-pagefind-body data-pagefind-meta="seccion:Apoyo">
+    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <h1 data-pagefind-meta="title">Glosario</h1>
+    <p class="apoyo-lead">Las palabras de Git en una o dos frases, con su nombre en inglés (el que verás en la documentación y en los mensajes de error) y la lección donde se explican con calma.</p>
+    <Filtro etiqueta="Filtrar el glosario" placeholder="Filtra: HEAD, staging, fusión…" total={terminos.length} unidad={['término', 'términos']} />
+
+    <nav class="letras" aria-label="Ir a una letra">
+      {letras.map((l) => <a href={`#letra-${l}`}>{l}</a>)}
+    </nav>
+
+    {grupos.map((g) => (
+      <section class="apoyo-grupo" data-grupo aria-labelledby={`letra-${g.letra}`}>
+        <h2 id={`letra-${g.letra}`} class="letra">{g.letra}</h2>
+        <dl class="terminos">
+          {g.items.map((t) => (
+            <div class="termino" id={t.id} data-item>
+              <dt>
+                {t.termino}
+                {t.en && <span class="en" lang="en">{t.en}</span>}
+              </dt>
+              <dd set:html={t.def} />
+              {t.alias?.length ? <dd class="alias">También: {t.alias.join(', ')}</dd> : null}
+              <dd class="ver">
+                {t.verL.map((v) => <a class="apoyo-ir" href={v.ruta}>{v.titulo} →</a>)}
+              </dd>
+              {t.relT.length > 0 && (
+                <dd class="rel">Relacionado: {t.relT.map((r, i) => <>{i > 0 && ', '}<a href={`#${r.id}`}>{r.termino}</a></>)}</dd>
+              )}
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))}
+    <p class="apoyo-vacio" data-sin-resultados hidden>Ningún término coincide. Prueba con el buscador del menú: busca en todas las lecciones.</p>
+  </main>
+</Base>
+
+<style>
+  .letras { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 0; }
+  .letras a { display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--borde-2); color: var(--cuerpo); font: 400 20px/1 var(--pixel); text-decoration: none; }
+  .letras a:hover { border-color: var(--main); color: var(--texto); }
+  .letra { font-size: 40px; }
+  .terminos { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 10px; }
+  .termino { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 10px; background: rgba(91, 157, 255, .07); border: 1px solid rgba(91, 157, 255, .32); scroll-margin-top: 20px; }
+  .termino[hidden] { display: none; }
+  .termino:target { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
+  .termino dt { font-weight: 700; color: var(--texto); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .en { font-weight: 400; font-style: italic; font-size: 14px; color: var(--tenue); }
+  .termino dd { margin: 0; color: var(--cuerpo); font-size: 14px; }
+  .alias, .rel { color: var(--tenue) !important; }
+  .ver { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: auto !important; padding-top: 6px; }
+</style>
