@@ -14,6 +14,8 @@ const lecciones = defineCollection({
     tema: z.string(),
     minutos: z.number(),
     resumen: z.string(),
+    /** Reto «Fin de línea» de la sección (tema: fin-de-linea), no una lección */
+    reto: z.boolean().default(false),
     /** Párrafo inicial (HTML simple), va junto al visualizador en la primera pantalla */
     intro: z.string(),
     /** Qué mirar en el visualizador principal */

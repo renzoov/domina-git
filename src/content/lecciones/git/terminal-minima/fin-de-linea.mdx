@@ -1,0 +1,57 @@
+---
+titulo: 'Fin de línea: Terminal mínima'
+bloque: git
+seccion: terminal-minima
+tema: fin-de-linea
+reto: true
+minutos: 8
+resumen: 'Reto de la sección 0: ordenar una carpeta desde la terminal creando, moviendo y borrando archivos, en un andén donde escribes los comandos tú.'
+intro: 'Llegaste al final de la sección 0. Antes de Git, una prueba de terminal: tienes una carpeta desordenada, una lista de objetivos y una terminal. Los objetivos se marcan solos cuando la carpeta queda como piden.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Moverte por carpetas y saber dónde estás.
+- Crear, mover, renombrar y borrar archivos desde la terminal.
+
+Para repasar: [Moverse: pwd, ls y cd](/git/terminal-minima/moverse) y [Crear, mover y borrar](/git/terminal-minima/archivos-y-carpetas).
+
+En la misión, el andén solo muestra tu carpeta: todavía no hay repositorio. Entiende `ls`, `cat`, `echo`, `touch`, `mkdir`, `mv` y `rm`.
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-terminal-cd"
+    pregunta="Estás en <code>/c/Users/ana/recetario/recetas</code>. ¿A dónde te lleva <code>cd ..</code>?"
+    opciones={['A <code>/c/Users/ana/recetario</code>', 'A <code>/c/Users/ana</code>', 'A tu carpeta personal', 'A la raíz del disco']}
+    correcta={0}
+    explicacion="<code>..</code> es la carpeta de arriba: sube un solo nivel."
+  />
+  <EscribeComando
+    id="reto-terminal-mkdir"
+    enunciado="Crea una carpeta llamada <code>recetas</code>."
+    respuestas={['mkdir recetas']}
+    pista="El comando viene de <i>make directory</i>."
+    explicacion="<code>mkdir</code> crea carpetas; <code>touch</code> crea archivos vacíos."
+  />
+  <Mision
+    id="reto-terminal-mision-ordenar"
+    soloArchivos
+    titulo="Ordena la carpeta del recetario"
+    enunciado="<p>La carpeta tiene la receta de ceviche suelta, un borrador con mal nombre y un archivo temporal que sobra. Déjala así: la receta dentro de <code>recetas/</code>, el borrador renombrado y sin el temporal.</p>"
+    preparacion={['echo "Ceviche con limón" > receta-ceviche.html', 'echo "Ideas para la portada" > borador.txt', 'echo "x" > copia.tmp']}
+    objetivos={[
+      { que: 'La receta está en <code>recetas/ceviche.html</code>', comprobar: { tipo: 'archivo', nombre: 'recetas/ceviche.html', donde: 'trabajo', contiene: 'Ceviche' } },
+      { que: 'Ya no hay <code>receta-ceviche.html</code> suelto', comprobar: { tipo: 'archivo', nombre: 'receta-ceviche.html', donde: 'trabajo', existe: false } },
+      { que: 'El borrador se llama <code>borrador.txt</code> (con dos erres)', comprobar: { tipo: 'archivo', nombre: 'borrador.txt', donde: 'trabajo', contiene: 'portada' } },
+      { que: '<code>copia.tmp</code> está borrado', comprobar: { tipo: 'archivo', nombre: 'copia.tmp', donde: 'trabajo', existe: false } },
+      { que: 'Hay un <code>index.html</code> con el texto <code>Recetario</code>', comprobar: { tipo: 'archivo', nombre: 'index.html', donde: 'trabajo', contiene: 'Recetario' } },
+    ]}
+    pista="<code>mv</code> sirve para mover y para renombrar: <code>mv origen destino</code>. Para crear un archivo con texto: <code>echo &quot;Recetario&quot; &gt; index.html</code>."
+    solucion={['mkdir recetas', 'mv receta-ceviche.html recetas/ceviche.html', 'mv borador.txt borrador.txt', 'rm copia.tmp', 'echo "Recetario" > index.html']}
+    explicacion="Con <code>mkdir</code>, <code>mv</code>, <code>rm</code> y <code>echo</code> ya puedes ordenar un proyecto sin tocar el explorador de archivos. Es todo lo que necesitas de la terminal para empezar con Git."
+  />
+</Ejercicios>

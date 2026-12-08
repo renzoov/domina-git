@@ -1,0 +1,81 @@
+---
+titulo: 'Fin de línea: Deshacer sin miedo'
+bloque: git
+seccion: deshacer
+tema: fin-de-linea
+reto: true
+minutos: 15
+resumen: 'Reto de la sección 3: descartar cambios, sacar archivos del staging, corregir el último commit y rescatar commits perdidos con reflog.'
+intro: 'Llegaste al final de la sección 3. Aquí todo salió un poco mal a propósito: cambios que sobran, un mensaje con errata y commits que parecen perdidos. Arréglalo con los comandos que aprendiste.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Elegir la herramienta según dónde está el problema: directorio de trabajo, staging o un commit.
+- Corregir el último commit sin crear uno nuevo.
+- Volver atrás con `reset` y rescatar lo perdido con `reflog`.
+
+Para repasar: [git restore](/git/deshacer/descartar-cambios), [Sacar del staging](/git/deshacer/sacar-del-staging), [Corregir el último commit](/git/deshacer/corregir-el-ultimo-commit), [git reset](/git/deshacer/reset) y [reflog](/git/deshacer/reflog).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-deshacer-revert"
+    pregunta="Un commit con un error ya está compartido con tu equipo. ¿Cómo lo deshaces?"
+    opciones={['<code>git revert</code>: crea un commit nuevo que lo anula', '<code>git reset --hard HEAD~1</code>', '<code>git commit --amend</code>', 'Borrando la rama']}
+    correcta={0}
+    explicacion="<code>revert</code> no reescribe la historia: añade un commit. Es lo seguro cuando otros ya tienen el commit."
+  />
+  <EscribeComando
+    id="reto-deshacer-restore"
+    enunciado="Descarta los cambios sin preparar de <code>ceviche.html</code> y déjalo como en el último commit."
+    respuestas={['git restore ceviche.html']}
+    alternativas={[{ respuesta: 'git checkout -- ceviche.html', comentario: 'Funciona, pero hoy se usa git restore, que hace solo una cosa.' }]}
+    pista="El comando moderno para restaurar archivos."
+    explicacion="<code>git restore</code> devuelve el archivo a como está en staging (que, si no preparaste nada, es el último commit). Ojo: esos cambios se pierden."
+  />
+  <Mision
+    id="reto-deshacer-mision-ordenar"
+    titulo="Cambios que sobran y un mensaje con errata"
+    enunciado="<p>Estropeaste <code>ceviche.html</code> sin querer, preparaste <code>notas.txt</code>, que no debía ir, y el último commit dice «lomo saltdo». Deja todo bien, <b>sin perder</b> tu cambio en <code>index.html</code>.</p>"
+    preparacion={[
+      'git init', 'echo "Recetario" > index.html', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltdo"',
+      'echo "Ceviche con ???" > ceviche.html', 'echo "Recetario de la familia" > index.html', 'echo "apuntes" > notas.txt', 'git add notas.txt',
+    ]}
+    objetivos={[
+      { que: '<code>ceviche.html</code> vuelve a decir «Ceviche con limón»', comprobar: { tipo: 'archivo', nombre: 'ceviche.html', donde: 'trabajo', contiene: 'limón' } },
+      { que: 'Nada preparado: <code>notas.txt</code> salió del staging', comprobar: { tipo: 'preparado', nada: true } },
+      { que: '<code>notas.txt</code> sigue en tu carpeta', comprobar: { tipo: 'archivo', nombre: 'notas.txt', donde: 'trabajo' } },
+      { que: '<code>notas.txt</code> no se coló en el último commit', comprobar: { tipo: 'archivo', nombre: 'notas.txt', donde: 'commit', existe: false } },
+      { que: 'Conservas tu cambio en <code>index.html</code>', comprobar: { tipo: 'archivo', nombre: 'index.html', donde: 'trabajo', contiene: 'familia' } },
+      { que: 'El último commit dice «lomo saltado», bien escrito', comprobar: { tipo: 'ultimo', texto: 'lomo saltado' } },
+      { que: 'Siguen siendo 2 commits: corregiste, no añadiste', comprobar: { tipo: 'commits', exacto: 2 } },
+    ]}
+    pista="Tres problemas, tres comandos: <code>git restore</code> para el archivo estropeado, <code>git restore --staged</code> para sacar del staging y <code>git commit --amend -m &quot;…&quot;</code> para el mensaje. Haz el <i>amend</i> con el staging vacío."
+    solucion={['git restore ceviche.html', 'git restore --staged notas.txt', 'git commit --amend -m "Añade la receta de lomo saltado"']}
+    explicacion="Cada problema estaba en un sitio distinto: el directorio de trabajo, el staging y el último commit. Saber dónde está el error te dice qué comando usar."
+  />
+  <Mision
+    id="reto-deshacer-mision-reflog"
+    titulo="Rescata los postres"
+    enunciado="<p>Alguien hizo <code>git reset --hard HEAD~2</code> y los dos commits de postres desaparecieron del mapa. Tráelos de vuelta a <code>main</code>.</p>"
+    preparacion={[
+      'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'echo "Suspiro limeño" > postres.html', 'git add .', 'git commit -m "Añade el suspiro limeño"',
+      'echo "Mazamorra morada" >> postres.html', 'git commit -am "Añade la mazamorra morada"',
+      'git reset --hard HEAD~2',
+    ]}
+    objetivos={[
+      { que: '<code>main</code> vuelve a tener «Añade la mazamorra morada»', comprobar: { tipo: 'mensaje', texto: 'mazamorra', rama: 'main' } },
+      { que: '<code>postres.html</code> está en el último commit', comprobar: { tipo: 'archivo', nombre: 'postres.html', donde: 'commit', contiene: 'Mazamorra' } },
+      { que: 'Estás en la rama <code>main</code>', comprobar: { tipo: 'en-rama', rama: 'main' } },
+    ]}
+    pista="<code>git reflog</code> guarda dónde estuvo HEAD. Busca el commit de la mazamorra y vuelve a él con <code>git reset --hard</code> y su hash (o con <code>HEAD@{1}</code>)."
+    solucion={['git reflog', 'git reset --hard HEAD@{1}']}
+    explicacion="Los commits nunca se borraron: solo quedaron sin rama que los alcanzara. El reflog recuerda dónde estaban, y <code>reset</code> mueve <code>main</code> de vuelta."
+  />
+</Ejercicios>

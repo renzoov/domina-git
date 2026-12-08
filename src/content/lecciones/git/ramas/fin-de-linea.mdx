@@ -1,0 +1,74 @@
+---
+titulo: 'Fin de línea: Ramas'
+bloque: git
+seccion: ramas
+tema: fin-de-linea
+reto: true
+minutos: 15
+resumen: 'Reto de la sección 4: trabajar en una rama, fusionarla, resolver un conflicto y limpiar las ramas que ya no sirven.'
+intro: 'Llegaste al final de la sección 4. Dos misiones con ramas: una con el recorrido completo de una rama de trabajo, y otra con un conflicto que tendrás que resolver tú.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Crear ramas, cambiar entre ellas y hacer commits en cada una.
+- Fusionar: cuándo es *fast-forward* y cuándo hace falta un commit de fusión.
+- Resolver un conflicto a mano y terminar la fusión.
+
+Para repasar: [Crear y cambiar de rama](/git/ramas/crear-y-cambiar), [Fast-forward](/git/ramas/fast-forward), [Commit de fusión](/git/ramas/commit-de-fusion), [Conflictos](/git/ramas/conflictos) y [Borrar y renombrar ramas](/git/ramas/borrar-y-renombrar-ramas).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-ramas-ff"
+    pregunta="Creas <code>postres</code> desde <code>main</code>, haces dos commits en ella y vuelves a <code>main</code>, que no cambió. ¿Qué hace <code>git merge postres</code>?"
+    opciones={['Un fast-forward: <code>main</code> avanza hasta <code>postres</code>', 'Un commit de fusión', 'Un conflicto', 'Nada: ya está actualizado']}
+    correcta={0}
+    explicacion="Si <code>main</code> no avanzó, basta con mover la etiqueta: no hace falta un commit de fusión."
+  />
+  <EscribeComando
+    id="reto-ramas-crear"
+    enunciado="Crea la rama <code>bebidas</code> y cámbiate a ella con un solo comando."
+    respuestas={['git switch -c bebidas']}
+    alternativas={[{ respuesta: 'git checkout -b bebidas', comentario: 'Funciona; hoy se prefiere git switch -c, que solo cambia de rama.' }]}
+    pista="<code>git switch</code> con la opción de crear."
+    explicacion="<code>-c</code> (de <i>create</i>) crea la rama y te cambia a ella."
+  />
+  <Mision
+    id="reto-ramas-mision-postres"
+    titulo="Una rama de ida y vuelta"
+    enunciado="<p>Quieres añadir los postres sin tocar <code>main</code> mientras trabajas. Hazlo en una rama <code>postres</code>, llévalo a <code>main</code> y borra la rama cuando ya no la necesites.</p>"
+    preparacion={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"']}
+    objetivos={[
+      { que: '<code>main</code> tiene un <code>postres.html</code> con el «Suspiro limeño»', comprobar: { tipo: 'archivo', nombre: 'postres.html', donde: 'commit', rama: 'main', contiene: 'Suspiro' } },
+      { que: 'Hubo una rama <code>postres</code> con su commit, y ya está borrada', comprobar: { tipo: 'rama', nombre: 'postres', existe: false } },
+      { que: 'Estás en <code>main</code>', comprobar: { tipo: 'en-rama', rama: 'main' } },
+      { que: 'No queda nada pendiente', comprobar: { tipo: 'limpio', sinNuevos: true } },
+    ]}
+    pista="El orden: <code>git switch -c postres</code>, crear el archivo y hacer commit, <code>git switch main</code>, <code>git merge postres</code> y <code>git branch -d postres</code>."
+    solucion={['git switch -c postres', 'echo "Suspiro limeño" > postres.html', 'git add .', 'git commit -m "Añade el suspiro limeño"', 'git switch main', 'git merge postres', 'git branch -d postres']}
+    explicacion="Borrar la rama no borra sus commits: ya son parte de <code>main</code>. <code>git branch -d</code> solo deja borrar ramas fusionadas, así que no puedes perder trabajo por accidente."
+  />
+  <Mision
+    id="reto-ramas-mision-conflicto"
+    titulo="Un conflicto en el ceviche"
+    enunciado="<p>En <code>main</code> le añadiste cebolla al ceviche; en la rama <code>picante</code>, ají. Fusiona <code>picante</code> en <code>main</code> y resuelve el conflicto quedándote con <b>los dos</b> ingredientes.</p>"
+    preparacion={[
+      'git init', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+      'git switch -c picante', 'echo "Ceviche con limón y ají" > ceviche.html', 'git commit -am "Añade ají al ceviche"',
+      'git switch main', 'echo "Ceviche con limón y cebolla" > ceviche.html', 'git commit -am "Añade cebolla al ceviche"',
+    ]}
+    objetivos={[
+      { que: '<code>picante</code> está fusionada en <code>main</code>', comprobar: { tipo: 'fusionada', rama: 'picante', en: 'main' } },
+      { que: 'El ceviche de <code>main</code> lleva cebolla <b>y</b> ají', comprobar: { tipo: 'archivo', nombre: 'ceviche.html', donde: 'commit', rama: 'main', contiene: ['cebolla', 'ají'] } },
+      { que: 'No quedan marcas de conflicto (<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>)', comprobar: { tipo: 'archivo', nombre: 'ceviche.html', donde: 'commit', rama: 'main', noContiene: '<<<<<<<' } },
+      { que: 'La fusión está terminada', comprobar: { tipo: 'limpio' } },
+    ]}
+    pista="Después del <code>git merge picante</code>, mira el archivo con <code>cat ceviche.html</code>. Escríbelo resuelto con <code>echo &quot;…&quot; &gt; ceviche.html</code>, prepáralo con <code>git add</code> y termina con <code>git commit -m &quot;…&quot;</code>."
+    solucion={['git merge picante # falla', 'cat ceviche.html', 'echo "Ceviche con limón, cebolla y ají" > ceviche.html', 'git add ceviche.html', 'git commit -m "Fusiona picante: cebolla y ají"']}
+    explicacion="Un conflicto no es un error: Git te pide que decidas. Editas el archivo como debe quedar, lo marcas como resuelto con <code>git add</code> y el commit cierra la fusión."
+  />
+</Ejercicios>

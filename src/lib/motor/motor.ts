@@ -880,7 +880,10 @@ function merge(repo: Repo, args: string[]): Resultado {
   if (args.includes('--continue')) return commit(repo, ['--no-edit']);
   if (repo.fusion) return falla(repo, 'error: No has concluido la fusión (existe MERGE_HEAD).\nayuda: Por favor, realiza un commit con los cambios antes de fusionar.\nfatal: Saliendo por una fusión no concluida.');
   const sinFf = args.includes('--no-ff');
-  const ref = args.find((a) => !a.startsWith('-'));
+  // -m "mensaje": el mensaje del commit de fusión; no es la rama a fusionar
+  const im = args.indexOf('-m');
+  const propio = im >= 0 ? args[im + 1] : undefined;
+  const ref = args.find((a, i) => !a.startsWith('-') && !(im >= 0 && i === im + 1));
   if (!ref) return falla(repo, 'fatal: no se especificó ningún commit para fusionar');
   const otro = resolverCommit(repo, ref);
   if (!otro) return falla(repo, `merge: ${ref} - no es algo que podamos fusionar`);
@@ -922,7 +925,7 @@ function merge(repo: Repo, args: string[]): Resultado {
     repo.fusion = { commit: otro, rama: ref, conflictos };
     return falla(repo, `${conflictos.map((n) => `Auto-fusionando ${n}\nCONFLICTO (contenido): Conflicto de fusión en ${n}`).join('\n')}\nFusión automática falló; arregla los conflictos y luego realiza un commit con el resultado.`);
   }
-  const msj = mensajeFusion(repo, ref);
+  const msj = propio ?? mensajeFusion(repo, ref);
   const id = nuevoCommit(repo, [actual, otro], msj, resultado);
   avanzarHead(repo, id, `merge ${ref}: Merge made by the 'ort' strategy.`);
   return ok(repo, `Merge hecho por la estrategia 'ort'.`);
@@ -1427,7 +1430,7 @@ function lsTree(repo: Repo, args: string[]): Resultado {
 // ---------- diferencias ----------
 
 /** Archivos que cambian entre dos árboles */
-function diferencias(a: Archivos, b: Archivos): Record<string, true> {
+export function diferencias(a: Archivos, b: Archivos): Record<string, true> {
   const r: Record<string, true> = {};
   for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[n] !== b[n]) r[n] = true;
   return r;

@@ -1,0 +1,62 @@
+/* El andén: marco, mapa de commits y las tres áreas. Lo comparten el visualizador y las misiones. */
+.viz {
+  background: var(--superficie); border: 2px solid var(--borde); border-radius: var(--radio);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35); margin: 28px 0; overflow: hidden;
+}
+.v-barra { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; border-bottom: 2px solid var(--borde); }
+.v-titulo, .v-contador { font: 400 20px/1 var(--pixel); color: var(--tenue); letter-spacing: .05em; }
+.v-cuerpo { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.v-grafo { padding: 14px 18px; border-right: 2px solid var(--borde); overflow-x: auto; display: flex; align-items: center; }
+.grafo { display: block; width: 100%; max-width: var(--ancho, 100%); height: auto; margin: 0 auto; }
+.g-via { stroke-width: 10; stroke-linecap: round; transition: d .35s ease; }
+/* Commits que ninguna rama alcanza (tras reset, amend o borrar una rama): siguen ahí, apagados */
+.g-via.es-huerfano { stroke-dasharray: 2 14; opacity: .55; }
+.g-estacion.es-huerfano { opacity: .4; }
+.es-fusion .g-punto { stroke-width: 6; }
+.g-punto { fill: #fff; stroke: var(--hondo); stroke-width: 4; }
+.g-aro { fill: none; stroke: var(--head); stroke-width: 4; }
+.es-nuevo .g-punto { animation: estacion-nueva .6s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes estacion-nueva { from { transform: scale(.2); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+.g-hash { font: 400 12px var(--mono); fill: var(--tenue); }
+.g-vacio { font: 400 24px var(--pixel); fill: var(--cuerpo); }
+.g-rama { font: 400 19px var(--pixel); fill: var(--hondo); }
+.g-head-texto { fill: #fff; }
+.g-cartel.con-head rect { stroke: var(--head); stroke-width: 2.5; }
+
+.v-areas { padding: 12px 16px; }
+.areas { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+/* Cada área con su color: verde = trabajo, violeta = staging, turquesa = repositorio */
+.area {
+  --c: var(--tenue);
+  background: color-mix(in srgb, var(--c) 9%, var(--hondo));
+  border: 1px solid color-mix(in srgb, var(--c) 38%, transparent);
+  border-radius: 8px; padding: 8px 12px;
+}
+.area-trabajo { --c: var(--area-trabajo); }
+.area-staging { --c: var(--area-staging); }
+.area-repo { --c: var(--area-repo); }
+.area h4 { font-size: 19px; color: var(--c); letter-spacing: .04em; margin-bottom: 4px; }
+.area ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.area .a-archivo { border-color: color-mix(in srgb, var(--c) 40%, var(--borde-2)); }
+.a-ref { margin: 0 0 4px; color: var(--cuerpo); }
+.a-ref b { color: var(--texto); font-weight: 600; }
+.a-archivo { display: inline-flex; align-items: center; gap: 6px; background: var(--superficie); border: 1px solid var(--borde-2); border-radius: 6px; padding: 1px 8px; color: var(--texto); }
+.a-marca { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--borde); color: var(--cuerpo); }
+.a-sin-seguimiento .a-marca, .a-i-nuevo .a-marca { background: rgba(69, 192, 138, .2); color: #8FE0BC; }
+.a-modificado .a-marca, .a-i-modificado .a-marca { background: rgba(245, 165, 36, .2); color: var(--codigo); }
+.a-eliminado .a-marca, .a-i-eliminado .a-marca { background: rgba(242, 95, 92, .2); color: #FFA9A7; }
+.a-ignorado { opacity: .55; }
+.a-ignorado .a-marca { background: var(--borde); color: var(--tenue); }
+.a-conflicto { border-color: var(--head) !important; }
+.a-conflicto .a-marca { background: rgba(242, 95, 92, .25); color: #FFA9A7; }
+.a-fusion { margin: 0 0 6px; font-size: 12px; color: #FFA9A7; }
+.a-bisect { margin: 0 0 6px; font-size: 12px; color: #FFC7B0; }
+.a-stash { margin: 0 0 6px; font-size: 12px; color: var(--cuerpo); }
+.a-stash span { display: inline-block; margin: 2px 4px 0 0; padding: 1px 6px; border-radius: 5px; background: rgba(180, 140, 240, .18); color: #D7C2FA; }
+.a-fusion b { color: var(--texto); }
+.a-vacio { color: var(--tenue); font-style: italic; }
+
+@media (max-width: 860px) {
+  .v-cuerpo { grid-template-columns: 1fr; }
+  .v-grafo { border-right: 0; border-bottom: 2px solid var(--borde); }
+}

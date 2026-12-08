@@ -1,0 +1,79 @@
+---
+titulo: 'Fin de línea: Reescribir la historia'
+bloque: git
+seccion: reescribir-la-historia
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 5: poner una rama al día con rebase para tener una historia lineal, y traer un solo commit de otra rama con cherry-pick.'
+intro: 'Llegaste al final de la sección 5. Dos misiones para reescribir con cuidado: una rama que se quedó atrás y un arreglo que necesitas sin traer todo lo demás.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Rebase: mover tus commits encima de la punta de otra rama.
+- Cherry-pick: copiar un commit concreto.
+- La regla de oro: no reescribir commits que otros ya tienen.
+
+Para repasar: [Rebase](/git/reescribir-la-historia/rebase), [Merge o rebase](/git/reescribir-la-historia/merge-o-rebase), [cherry-pick](/git/reescribir-la-historia/cherry-pick) y [La regla de oro](/git/reescribir-la-historia/regla-de-oro).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-reescribir-regla"
+    pregunta="Tu rama <code>postres</code> ya está en GitHub y tu compañera trabaja sobre ella. ¿Puedes hacerle rebase?"
+    opciones={['Mejor no: los commits cambian de hash y le rompes la historia', 'Sí, siempre que no haya conflictos', 'Sí: rebase no cambia los commits', 'Solo con <code>--continue</code>']}
+    correcta={0}
+    explicacion="La regla de oro: no reescribas commits que otros ya tienen. Para ramas compartidas, mejor un merge."
+  />
+  <EscribeComando
+    id="reto-reescribir-rebase"
+    enunciado="Estás en la rama <code>postres</code>. Ponla encima de la punta de <code>main</code> con rebase."
+    respuestas={['git rebase main']}
+    pista="<code>git rebase</code> y la rama sobre la que quieres quedar."
+    explicacion="Tus commits de <code>postres</code> se copian, uno por uno, encima del último commit de <code>main</code>."
+  />
+  <Mision
+    id="reto-reescribir-mision-rebase"
+    titulo="Una rama que se quedó atrás"
+    enunciado="<p>Mientras hacías los postres, <code>main</code> recibió la receta de causa. Pon <code>postres</code> al día <b>sin</b> commit de fusión y luego llévala a <code>main</code>, para que la historia quede en una sola línea.</p>"
+    preparacion={[
+      'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git switch -c postres', 'echo "Suspiro limeño" > postres.html', 'git add .', 'git commit -m "Añade el suspiro limeño"',
+      'echo "Mazamorra morada" >> postres.html', 'git commit -am "Añade la mazamorra morada"',
+      'git switch main', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+    ]}
+    objetivos={[
+      { que: '<code>postres</code> está encima de la causa: tiene el último commit de <code>main</code>', comprobar: { tipo: 'contiene', rama: 'postres', sobre: 'main' } },
+      { que: '<code>main</code> tiene los postres', comprobar: { tipo: 'mensaje', texto: 'mazamorra', rama: 'main' } },
+      { que: 'Historia lineal: ningún commit de fusión en <code>main</code>', comprobar: { tipo: 'lineal', rama: 'main' } },
+      { que: 'Estás en <code>main</code>', comprobar: { tipo: 'en-rama', rama: 'main' } },
+    ]}
+    pista="Primero <code>git switch postres</code> y <code>git rebase main</code>. Después vuelve a <code>main</code> y fusiona: será un fast-forward."
+    solucion={['git switch postres', 'git rebase main', 'git switch main', 'git merge postres']}
+    explicacion="Rebase más fast-forward da una historia en línea recta. Fíjate en el mapa: los commits de postres cambiaron de hash al moverse."
+  />
+  <Mision
+    id="reto-reescribir-mision-cherry"
+    titulo="Solo el arreglo, por favor"
+    enunciado="<p>En la rama <code>experimento</code> hay una receta a medio probar y, en medio, un commit que corrige una errata en <code>index.html</code>. Trae a <code>main</code> <b>solo</b> la corrección.</p>"
+    preparacion={[
+      'git init', 'echo "Recetrio" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git switch -c experimento', 'echo "Pizza de lomo" > pizza.html', 'git add .', 'git commit -m "Prueba una pizza de lomo"',
+      'echo "Recetario" > index.html', 'git commit -am "Corrige la errata del título"',
+      'echo "con queso" >> pizza.html', 'git commit -am "Añade queso a la pizza"',
+      'git switch main',
+    ]}
+    objetivos={[
+      { que: '<code>main</code> tiene el título corregido («Recetario»)', comprobar: { tipo: 'archivo', nombre: 'index.html', donde: 'commit', rama: 'main', contiene: 'Recetario' } },
+      { que: '<code>main</code> no tiene <code>pizza.html</code>', comprobar: { tipo: 'archivo', nombre: 'pizza.html', donde: 'commit', rama: 'main', existe: false } },
+      { que: 'El experimento sigue intacto en su rama', comprobar: { tipo: 'commits', rama: 'experimento', exacto: 4 } },
+    ]}
+    pista="Busca el hash de «Corrige la errata del título» con <code>git log --oneline experimento</code> y cópialo con <code>git cherry-pick &lt;hash&gt;</code> estando en <code>main</code>."
+    solucion={['git log --oneline experimento', 'git cherry-pick experimento~1']}
+    explicacion="<code>cherry-pick</code> copia un commit: los cambios de ese commit, no la rama entera. El commit nuevo en <code>main</code> tiene otro hash."
+  />
+</Ejercicios>

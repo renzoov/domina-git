@@ -1,0 +1,71 @@
+---
+titulo: 'Fin de línea: Ver la historia'
+bloque: git
+seccion: ver-la-historia
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 2: investigar un repositorio con git log, git show y git diff hasta encontrar el commit que buscas.'
+intro: 'Llegaste al final de la sección 2. Ahora eres detective: tienes un recetario con historia y preguntas que solo se responden mirándola. Explora con los comandos que quieras y escribe tu respuesta.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Leer la historia con `git log` y sus formatos.
+- Abrir un commit con `git show` y comparar con `git diff`.
+- Nombrar commits sin copiar hashes: `HEAD~2`, `main~1`…
+
+Para repasar: [git log](/git/ver-la-historia/git-log), [git show](/git/ver-la-historia/git-show), [git diff](/git/ver-la-historia/git-diff) y [Nombrar commits](/git/ver-la-historia/nombrar-commits).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-historia-tilde"
+    pregunta="En una historia sin ramas, ¿qué commit es <code>HEAD~2</code>?"
+    opciones={['El que está dos commits antes del actual', 'El segundo commit del repositorio', 'El commit actual, dos veces', 'El penúltimo commit']}
+    correcta={0}
+    explicacion="<code>~2</code> retrocede dos pasos desde HEAD siguiendo a los padres. El penúltimo es <code>HEAD~1</code>."
+  />
+  <EscribeComando
+    id="reto-historia-diff-staged"
+    enunciado="Muestra las diferencias de lo que ya preparaste con <code>git add</code> y todavía no confirmaste."
+    respuestas={['git diff --staged', 'git diff --cached']}
+    pista="<code>git diff</code> a secas compara el directorio de trabajo con staging. Necesitas una opción."
+    explicacion="<code>--staged</code> (o <code>--cached</code>) compara staging con el último commit: lo que entraría en el próximo."
+  />
+  <Mision
+    id="reto-historia-mision-quien"
+    titulo="¿Quién añadió el ají de gallina?"
+    enunciado="<p>El recetario tiene varios commits. Encuentra el commit que añadió el archivo <code>aji.html</code> y escribe su hash.</p>"
+    preparacion={[
+      'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión"',
+      'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+      'echo "Ají de gallina" > aji.html', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Mejora la portada"',
+      'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+      'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+    ]}
+    objetivos={[]}
+    respuesta={{ pregunta: 'Escribe el hash del commit que añadió <code>aji.html</code>', hashDe: 'HEAD~2' }}
+    pista="El mensaje no siempre dice la verdad. Abre los commits con <code>git show</code> (por ejemplo <code>git show HEAD~1</code>) y mira qué archivos cambiaron. También sirve <code>git log --oneline -- aji.html</code>."
+    solucion={['git log --oneline', 'git show HEAD~2']}
+    explicacion="El commit se llama «Mejora la portada», pero también añadió <code>aji.html</code>. Por eso conviene un commit por idea: el mensaje te habría llevado directo."
+  />
+  <Mision
+    id="reto-historia-mision-diff"
+    titulo="¿Qué cambió en el ceviche?"
+    enunciado="<p>Alguien cambió <code>ceviche.html</code> entre el primer commit que lo tiene y el último. Compara las dos versiones y responde: ¿qué ingrediente <b>se quitó</b>?</p>"
+    preparacion={[
+      'git init', 'echo "Ceviche" > ceviche.html', 'echo "Pescado" >> ceviche.html', 'echo "Limón" >> ceviche.html', 'echo "Camote" >> ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+      'echo "Recetario" > index.html', 'git add .', 'git commit -m "Añade la portada"',
+      'echo "Ceviche" > ceviche.html', 'echo "Pescado" >> ceviche.html', 'echo "Limón" >> ceviche.html', 'echo "Choclo" >> ceviche.html', 'git commit -am "Ajusta el ceviche"',
+    ]}
+    objetivos={[]}
+    respuesta={{ pregunta: 'Escribe el ingrediente que se quitó', aceptadas: ['camote', 'el camote'] }}
+    pista="<code>git diff HEAD~2 HEAD</code> compara dos commits. Las líneas que empiezan con <code>-</code> son las que se quitaron."
+    solucion={['git diff HEAD~2 HEAD']}
+    explicacion="En el diff, <code>-Camote</code> se quitó y <code>+Choclo</code> se añadió. <code>git diff</code> entre dos commits te cuenta todo lo que cambió de uno a otro."
+  />
+</Ejercicios>

@@ -3,7 +3,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import MenuLinea from '../components/MenuLinea.astro';
-import { BLOQUES, ruta, type Bloque } from '../data/temario';
+import { BLOQUES, ruta, SLUG_RETO, TITULO_RETO, type Bloque } from '../data/temario';
 
 export function getStaticPaths() {
   return BLOQUES.filter((b) => b.disponible).map((b) => ({ params: { bloque: b.slug }, props: { b } }));
@@ -50,6 +50,9 @@ const primera = b.secciones.flatMap((s) => s.lecciones.map((l) => ruta(b.slug, s
                     : <span class="l-prox"><span class="l-n">{k + 1}</span>{l.titulo}</span>}
                 </li>
               ))}
+              {publicadas.has(ruta(b.slug, s.slug, SLUG_RETO)) && (
+                <li><a href={ruta(b.slug, s.slug, SLUG_RETO)} class="l-reto"><span class="l-n">◆</span>{TITULO_RETO}</a></li>
+              )}
             </ol>
           </li>
         );
@@ -96,5 +99,7 @@ const primera = b.secciones.flatMap((s) => s.lecciones.map((l) => ruta(b.slug, s
   .s-lecciones a { color: var(--cuerpo); text-decoration: none !important; }
   .s-lecciones a:hover { color: var(--texto); background: var(--superficie); }
   .l-prox { color: var(--tenue); opacity: .75; }
+  .s-lecciones a.l-reto { color: var(--codigo); font-style: italic; }
+  .l-reto .l-n { color: var(--codigo); font-size: 13px; }
   .l-n { flex: none; width: 18px; text-align: right; font: 400 16px/1.25 var(--pixel); color: var(--tenue); }
 </style>

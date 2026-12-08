@@ -99,3 +99,21 @@ export const BLOQUES: Bloque[] = [
 export const bloque = (slug: string) => BLOQUES.find((b) => b.slug === slug);
 export const seccion = (b: string, s: string) => bloque(b)?.secciones.find((x) => x.slug === s);
 export const ruta = (b: string, s: string, l: string) => `/${b}/${s}/${l}`;
+
+// ── Fin de línea ──
+// Cada sección puede cerrar con un reto en /<bloque>/<seccion>/fin-de-linea. No es una lección del
+// temario: va después de la última y solo aparece si existe su archivo (una lección con reto: true).
+export const SLUG_RETO = 'fin-de-linea';
+export const TITULO_RETO = 'Fin de línea';
+
+export interface Parada { slug: string; titulo: string; seccion: Seccion; ruta: string; reto: boolean }
+
+/** Todas las paradas de la línea en orden: las lecciones de cada sección y, si existe, su reto al final */
+export function paradas(b: Bloque, retos: Set<string>): Parada[] {
+  return b.secciones.flatMap((sec) => [
+    ...sec.lecciones.map((l) => ({ ...l, seccion: sec, ruta: ruta(b.slug, sec.slug, l.slug), reto: false })),
+    ...(retos.has(ruta(b.slug, sec.slug, SLUG_RETO))
+      ? [{ slug: SLUG_RETO, titulo: `${TITULO_RETO}: ${sec.titulo}`, seccion: sec, ruta: ruta(b.slug, sec.slug, SLUG_RETO), reto: true }]
+      : []),
+  ]);
+}

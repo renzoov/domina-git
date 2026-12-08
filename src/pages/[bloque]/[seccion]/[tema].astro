@@ -3,14 +3,15 @@ import { getCollection, render, type CollectionEntry } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
 import MenuLinea from '../../../components/MenuLinea.astro';
 import { reportarLeccion } from '../../../data/sitio';
-import { BLOQUES, bloque as buscarBloque, ruta } from '../../../data/temario';
+import { BLOQUES, bloque as buscarBloque, paradas, ruta, SLUG_RETO, TITULO_RETO } from '../../../data/temario';
 
 export async function getStaticPaths() {
   const lecciones = await getCollection('lecciones');
   return lecciones.map((leccion) => {
     const b = buscarBloque(leccion.data.bloque);
     const s = b?.secciones.find((x) => x.slug === leccion.data.seccion);
-    if (!s?.lecciones.some((l) => l.slug === leccion.data.tema)) {
+    const esReto = leccion.data.reto && leccion.data.tema === SLUG_RETO;
+    if (!s || (!esReto && !s.lecciones.some((l) => l.slug === leccion.data.tema))) {
       throw new Error(`La lección ${leccion.id} no está en src/data/temario.ts (${leccion.data.bloque}/${leccion.data.seccion}/${leccion.data.tema})`);
     }
     return { params: { bloque: leccion.data.bloque, seccion: leccion.data.seccion, tema: leccion.data.tema }, props: { leccion } };
@@ -23,11 +24,13 @@ const d = leccion.data;
 const { Content } = await render(leccion);
 const b = BLOQUES.find((x) => x.slug === d.bloque)!;
 const s = b.secciones.find((x) => x.slug === d.seccion)!;
-const publicadas = new Set((await getCollection('lecciones')).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+const todas = await getCollection('lecciones');
+const publicadas = new Set(todas.map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+const retos = new Set(todas.filter((l) => l.data.reto).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
 const idx = s.lecciones.findIndex((l) => l.slug === d.tema);
 const aqui = ruta(d.bloque, d.seccion, d.tema);
-// Recorrido de todo el bloque, para pasar de una sección a la siguiente
-const recorrido = b.secciones.flatMap((sec) => sec.lecciones.map((l) => ({ ...l, seccion: sec, ruta: ruta(b.slug, sec.slug, l.slug) })));
+// Recorrido de todo el bloque (con los retos), para pasar de una sección a la siguiente
+const recorrido = paradas(b, retos);
 const pos = recorrido.findIndex((r) => r.ruta === aqui);
 const anterior = recorrido[pos - 1] && publicadas.has(recorrido[pos - 1].ruta) ? recorrido[pos - 1] : null;
 const proxima = recorrido[pos + 1] ?? null;
@@ -37,12 +40,14 @@ const urlReporte = reportarLeccion(aqui, d.titulo);
 <Base titulo={`${d.titulo} · domina.git`} descripcion={d.resumen} bloque={d.bloque}>
   <MenuLinea slot="lado" b={b} seccion={s.slug} aqui={aqui} />
 
-  <main id="contenido" class="leccion" data-ruta={aqui} tabindex="-1">
+  <main id="contenido" class:list={['leccion', { 'es-reto': d.reto }]} data-ruta={aqui} tabindex="-1">
     <div class="texto">
       <p class="cartel" style={`--color:${b.color}`}>
         <span class="c-linea"><span class="c-bala" aria-hidden="true">{BLOQUES.indexOf(b) + 1}</span>Línea {b.titulo}</span>
         <span class="c-tramo">{s.titulo}</span>
-        <span class="c-tramo">Estación {idx + 1}<span class="c-de">/{s.lecciones.length}</span></span>
+        {d.reto
+          ? <span class="c-tramo c-reto">{TITULO_RETO}</span>
+          : <span class="c-tramo">Estación {idx + 1}<span class="c-de">/{s.lecciones.length}</span></span>}
         <span class="c-tramo c-min"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.5V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>{d.minutos} min</span>
       </p>
       <h1>{d.titulo}</h1>
@@ -101,7 +106,7 @@ const urlReporte = reportarLeccion(aqui, d.titulo);
         {siguiente ? (
           <a href={siguiente.ruta} class="vecina sig" rel="next">
             <span class="v-texto">
-              <span class="v-pre">{siguiente.seccion.slug !== s.slug ? `Transbordo · Sección ${siguiente.seccion.n}` : 'Próxima estación'}</span>
+              <span class="v-pre">{siguiente.seccion.slug !== s.slug ? `Transbordo · Sección ${siguiente.seccion.n}` : siguiente.reto ? 'Reto de la sección' : 'Próxima estación'}</span>
               <span class="v-titulo">{siguiente.titulo}</span>
             </span>
             <span class="v-flecha" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -121,7 +126,7 @@ const urlReporte = reportarLeccion(aqui, d.titulo);
         ¿Viste un error en esta lección? <a href={urlReporte} target="_blank" rel="noopener noreferrer">Avísame en GitHub<span class="solo-lector"> (se abre en otra pestaña)</span></a> y lo corrijo.
       </p>
     </div>
-    <aside class="lado-practica" aria-label="Ejercicios de la lección" data-lado-practica></aside>
+    {!d.reto && <aside class="lado-practica" aria-label="Ejercicios de la lección" data-lado-practica></aside>}
   </main>
   <script is:inline>
     // En línea (no diferido): se ejecuta antes del primer pintado, así nada salta al cargar.
@@ -197,6 +202,9 @@ const urlReporte = reportarLeccion(aqui, d.titulo);
     .c-min { display: none; }
   }
   .c-min { color: var(--tenue); }
+  .c-reto { color: var(--codigo); }
+  /* El reto no tiene columna de práctica: las misiones necesitan ancho */
+  .leccion.es-reto { grid-template-columns: minmax(0, 960px); }
   .c-min svg { width: 15px; height: 15px; }
   h1 { font-size: clamp(44px, 6vw, 64px); margin: 8px 0 10px; }
   .intro { font-size: 16px; color: var(--cuerpo); max-width: var(--medida); margin: 0; }

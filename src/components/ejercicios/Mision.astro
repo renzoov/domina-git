@@ -1,0 +1,160 @@
+---
+// «Misión en el andén»: un repositorio simulado con su mapa, una terminal donde el alumno escribe
+// comandos de verdad y una lista de objetivos que se marcan solos al cumplirse.
+// Al compilar se comprueba que la solución propuesta cumple todos los objetivos.
+import { ejecutar, repoVacio, resolverCommit, type Repo } from '../../lib/motor/motor';
+import { evaluar, type Objetivo } from '../../lib/motor/objetivos';
+import { dibujarAreas, dibujarGrafo } from '../../lib/visualizador/dibujar';
+import '../../styles/anden.css';
+
+interface Props {
+  id: string;
+  titulo: string;
+  /** Qué pasa y qué hay que conseguir (HTML simple) */
+  enunciado: string;
+  /** Comandos que arman el punto de partida */
+  preparacion?: string[];
+  objetivos: Objetivo[];
+  /** Además de cumplir los objetivos, responder una pregunta (por ejemplo, el hash de un commit) */
+  /** hashDe: el hash de esa referencia; salidaDe: la salida de ese comando, ejecutado sobre el punto de partida */
+  respuesta?: { pregunta: string; hashDe?: string; salidaDe?: string; aceptadas?: string[] };
+  pista: string;
+  /** Una forma de resolverla: se ejecuta al compilar para comprobar la misión */
+  solucion: string[];
+  explicacion: string;
+  /** Sin Git todavía: solo se ve el directorio de trabajo (sección 0) */
+  soloArchivos?: boolean;
+}
+const { id, titulo, enunciado, preparacion = [], objetivos, respuesta, pista, solucion, explicacion, soloArchivos = false } = Astro.props;
+
+let inicial: Repo = repoVacio();
+for (const linea of preparacion) {
+  const r = ejecutar(inicial, linea);
+  if (r.error) throw new Error(`Misión «${id}»: falló la preparación «${linea}»: ${r.salida}`);
+  inicial = r.repo;
+}
+let final = inicial;
+for (const linea of solucion) {
+  const r = ejecutar(final, linea);
+  if (r.error && !linea.includes('# falla')) throw new Error(`Misión «${id}»: falló la solución en «${linea}»: ${r.salida}`);
+  final = r.repo;
+}
+const alFinal = evaluar(final, objetivos);
+if (alFinal.some((ok) => !ok)) {
+  throw new Error(`Misión «${id}»: la solución no cumple «${objetivos[alFinal.indexOf(false)].que}»`);
+}
+if (evaluar(inicial, objetivos).every(Boolean) && !respuesta) throw new Error(`Misión «${id}»: ya está cumplida al empezar`);
+const aceptadas = [...(respuesta?.aceptadas ?? [])];
+if (respuesta?.hashDe) {
+  const h = resolverCommit(inicial, respuesta.hashDe);
+  if (!h) throw new Error(`Misión «${id}»: no existe ${respuesta.hashDe}`);
+  aceptadas.push(h);
+}
+if (respuesta?.salidaDe) {
+  const r = ejecutar(inicial, respuesta.salidaDe);
+  if (r.error || !r.salida.trim()) throw new Error(`Misión «${id}»: «${respuesta.salidaDe}» no da una respuesta: ${r.salida}`);
+  aceptadas.push(r.salida.trim());
+}
+if (respuesta && !aceptadas.length) throw new Error(`Misión «${id}»: la pregunta no tiene respuestas aceptadas`);
+const esHash = aceptadas.length > 0 && aceptadas.every((a) => /^[0-9a-f]{7}$/.test(a));
+const datos = JSON.stringify({ inicial, objetivos: objetivos.map((o) => o.comprobar), aceptadas, hash: esHash }).replace(/</g, '\\u003c');
+const limpia = (l: string) => l.replace(/\s*# falla\s*$/, '');
+---
+<section class="ejercicio mision" id={`ej-${id}`} data-ejercicio={id} data-tipo="mision">
+  <p class="ej-tipo">Misión · en el andén</p>
+  <p class="ej-pregunta">{titulo}</p>
+  <div class="m-enunciado" set:html={enunciado} />
+
+  <ul class="m-objetivos" aria-label="Objetivos" data-objetivos>
+    {objetivos.map((o) => (
+      <li><span class="m-check" aria-hidden="true"></span><span set:html={o.que} /><span class="solo-lector" data-estado> (pendiente)</span></li>
+    ))}
+    {respuesta && <li data-objetivo-respuesta><span class="m-check" aria-hidden="true"></span><span set:html={respuesta.pregunta} /><span class="solo-lector" data-estado> (pendiente)</span></li>}
+  </ul>
+
+  <div class:list={['viz m-anden', { 'solo-archivos': soloArchivos }]}>
+    <div class="v-cuerpo">
+      <div class="v-grafo" data-grafo set:html={dibujarGrafo(inicial)} />
+      <div class="v-areas" data-areas set:html={dibujarAreas(inicial)} />
+    </div>
+    <div class="m-consola">
+      <div class="m-log" data-log role="log" aria-live="polite" aria-label="Salida de la terminal">
+        <p class="m-ayuda">Escribe comandos como en tu terminal. <code>clear</code> limpia la pantalla; las flechas ↑ ↓ recorren lo que ya escribiste.</p>
+      </div>
+      <form class="m-form" data-form>
+        <label class="solo-lector" for={`m-${id}`}>Comando</label>
+        <span class="m-prompt" aria-hidden="true">$</span>
+        <input id={`m-${id}`} name="comando" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder={soloArchivos ? 'ls, mkdir, mv…' : 'git …'} />
+        <button type="submit" class="ej-comprobar">Ejecutar</button>
+      </form>
+    </div>
+  </div>
+
+  {respuesta && (
+    <form class="ej-form m-respuesta" data-respuesta>
+      <label class="solo-lector" for={`r-${id}`}>Tu respuesta</label>
+      <span class="ej-prompt" aria-hidden="true">›</span>
+      <input id={`r-${id}`} name="respuesta" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder={esHash ? 'el hash, por ejemplo 3c7e0b2' : 'tu respuesta'} required />
+      <button type="submit" class="ej-comprobar">Responder</button>
+    </form>
+  )}
+  <p class="m-aviso" data-aviso aria-live="polite"></p>
+
+  <div class="m-acciones">
+    <button type="button" class="ej-pista-btn" data-reiniciar>Empezar de nuevo</button>
+    <button type="button" class="ej-pista-btn" data-pista-btn>Ver una pista</button>
+    <button type="button" class="ej-pista-btn" data-solucion-btn>Ver una solución</button>
+  </div>
+  <p class="ej-pista" data-pista hidden set:html={pista} />
+  <div class="m-solucion" data-solucion hidden>
+    <p>Una forma de resolverla (hay otras):</p>
+    <pre>{solucion.map((l) => `$ ${limpia(l)}`).join('\n')}</pre>
+  </div>
+  <div class="ej-resultado" data-resultado aria-live="polite" hidden>
+    <p class="ej-veredicto" data-veredicto></p>
+    <p data-explicacion set:html={explicacion} />
+  </div>
+  <script type="application/json" data-mision set:html={datos} />
+</section>
+
+<script>
+  import { iniciarMisiones } from '../../scripts/mision';
+  iniciarMisiones();
+</script>
+
+<style is:global>
+  .mision .m-enunciado { color: var(--cuerpo); }
+  .mision .m-enunciado p { margin: 0 0 8px; }
+  .m-objetivos { list-style: none; margin: 10px 0 0; padding: 10px 14px; display: grid; gap: 6px; background: rgba(245, 165, 36, .06); border: 1px solid rgba(245, 165, 36, .3); border-radius: 8px; }
+  .m-objetivos li { display: flex; gap: 10px; align-items: flex-start; color: var(--cuerpo); font-size: 14px; }
+  .m-check { flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--borde-2); display: grid; place-items: center; }
+  .m-objetivos li.ok { color: var(--texto); }
+  .m-objetivos li.ok .m-check { background: var(--linea-3); border-color: var(--linea-3); }
+  .m-objetivos li.ok .m-check::after { content: ''; width: 5px; height: 9px; margin-top: -2px; border: solid var(--hondo); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .viz.m-anden { margin: 14px 0 0; box-shadow: none; }
+  /* Sin Git: solo la carpeta, sin mapa ni marcas de seguimiento */
+  .solo-archivos .v-cuerpo { grid-template-columns: 1fr; }
+  .solo-archivos .v-grafo, .solo-archivos .area-staging, .solo-archivos .area-repo, .solo-archivos .a-marca { display: none; }
+  .solo-archivos .area-trabajo h4 { font-size: 0; }
+  .solo-archivos .area-trabajo h4::after { content: 'Tu carpeta'; font-size: 19px; }
+  .m-anden .v-grafo { min-height: 190px; }
+  .m-consola { border-top: 2px solid var(--borde); background: var(--hondo); }
+  .m-log { max-height: 240px; min-height: 76px; overflow-y: auto; padding: 10px 14px 4px; font-size: 13px; }
+  .m-log p { margin: 0 0 6px; }
+  .m-ayuda { color: var(--tenue); }
+  .m-cmd { color: var(--codigo); }
+  .m-cmd::before { content: '$ '; color: var(--tenue); }
+  .m-salida { margin: 0 0 8px; color: var(--cuerpo); white-space: pre-wrap; font: inherit; }
+  .m-salida.es-error { color: #FFA9A7; }
+  .m-form { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-top: 1px solid var(--borde); }
+  .m-form:focus-within { box-shadow: inset 0 0 0 2px var(--main); }
+  .m-prompt { color: var(--tenue); }
+  .m-form input { flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; color: var(--codigo); font: 400 15px var(--mono); outline: none; }
+  .m-respuesta { margin-top: 12px; }
+  .m-aviso { margin: 10px 0 0; min-height: 1.2em; font-size: 13px; color: var(--tenue); }
+  .m-aviso.mal { color: #FFA9A7; }
+  .m-aviso.bien { color: var(--linea-3); }
+  .m-acciones { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  .m-solucion p { margin: 6px 0; color: var(--cuerpo); font-size: 14px; }
+  .m-solucion pre { margin: 0; padding: 10px 14px; background: var(--fondo); border: 1px solid var(--borde); border-radius: 8px; color: var(--codigo); font-size: 13px; white-space: pre-wrap; }
+</style>

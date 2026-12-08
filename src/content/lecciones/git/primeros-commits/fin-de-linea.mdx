@@ -1,0 +1,70 @@
+---
+titulo: 'Fin de línea: Primeros commits'
+bloque: git
+seccion: primeros-commits
+tema: fin-de-linea
+reto: true
+minutos: 15
+resumen: 'Reto de la sección 1: crear un repositorio, ignorar archivos y hacer commits con solo los cambios que tocan, en un andén donde escribes los comandos tú.'
+intro: 'Llegaste al final de la sección 1. Aquí no hay pasos que seguir: tienes un andén con su terminal, una lista de objetivos y tus comandos. Los objetivos se marcan solos cuando el repositorio queda como piden.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Las tres áreas: qué hay en el directorio de trabajo, qué en staging y qué en el repositorio.
+- Preparar **solo** lo que va en cada commit, con `git add` archivo por archivo.
+- Ignorar archivos con `.gitignore` antes de que entren en un commit.
+
+Para repasar: [Las tres áreas](/git/primeros-commits/las-tres-areas), [Tu primer commit](/git/primeros-commits/tu-primer-commit), [Buenos mensajes de commit](/git/primeros-commits/buenos-mensajes) e [Ignorar archivos](/git/primeros-commits/gitignore).
+
+Las misiones usan el mismo motor que los visualizadores: entiende `git` y unos pocos comandos de archivos (`echo`, `cat`, `ls`, `touch`, `mv`, `rm`). Si te atascas, **Empezar de nuevo** deja el andén como al principio.
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-primeros-areas"
+    pregunta="Modificas <code>index.html</code>, haces <code>git add index.html</code> y luego lo vuelves a modificar. Si ahora haces <code>git commit</code>, ¿qué versión entra?"
+    opciones={['La que preparaste con <code>git add</code>', 'La última, con los dos cambios', 'Ninguna: Git avisa del conflicto', 'Las dos, en dos commits']}
+    correcta={0}
+    explicacion="El commit guarda lo que hay en staging. El segundo cambio sigue en el directorio de trabajo hasta que lo prepares."
+  />
+  <EscribeComando
+    id="reto-primeros-commit"
+    enunciado="Ya preparaste los cambios. Confírmalos con el mensaje <code>Añade la receta de causa</code>."
+    respuestas={['git commit -m "Añade la receta de causa"', "git commit -m 'Añade la receta de causa'"]}
+    pista="<code>git commit</code> con la opción del mensaje."
+    explicacion="<code>-m</code> te ahorra abrir el editor para escribir el mensaje."
+  />
+  <Mision
+    id="reto-primeros-mision-ignorar"
+    titulo="Primer commit, sin apuntes privados"
+    enunciado="<p>La carpeta del recetario ya tiene <code>index.html</code>, <code>ceviche.html</code> y un archivo <code>notas.txt</code> con apuntes que <b>no</b> quieres guardar en la historia. Crea el repositorio y haz el primer commit con todo lo demás.</p>"
+    preparacion={['echo "Recetario de la familia" > index.html', 'echo "Ceviche con limón" > ceviche.html', 'echo "Preguntarle a la abuela por el ají" > notas.txt']}
+    objetivos={[
+      { que: '<code>notas.txt</code> está ignorado por un <code>.gitignore</code>', comprobar: { tipo: 'ignorado', nombre: 'notas.txt' } },
+      { que: 'Un commit con <code>index.html</code>, <code>ceviche.html</code> y <code>.gitignore</code>', comprobar: { tipo: 'cambios', texto: '', archivos: ['index.html', 'ceviche.html', '.gitignore'] } },
+      { que: '<code>notas.txt</code> no entra en ningún commit', comprobar: { tipo: 'archivo', nombre: 'notas.txt', donde: 'commit', existe: false } },
+      { que: 'No queda nada pendiente: <code>git status</code> sale limpio', comprobar: { tipo: 'limpio', sinNuevos: true } },
+    ]}
+    pista="El <code>.gitignore</code> es un archivo de texto con un nombre por línea: puedes crearlo con <code>echo notas.txt &gt; .gitignore</code>. Hazlo <b>antes</b> de <code>git add .</code>."
+    solucion={['git init', 'echo notas.txt > .gitignore', 'git add .', 'git commit -m "Primera versión del recetario"']}
+    explicacion="Ignorar antes de preparar es la clave: si <code>notas.txt</code> hubiera entrado en un commit, el <code>.gitignore</code> ya no lo sacaría de la historia."
+  />
+  <Mision
+    id="reto-primeros-mision-separar"
+    titulo="Dos cambios, dos commits"
+    enunciado="<p>Cambiaste el título de la portada y, de paso, escribiste la receta de lomo saltado. Son dos ideas distintas: guárdalas en <b>dos commits separados</b>, uno con el mensaje <code>Añade la receta de lomo saltado</code> y otro con <code>Cambia el título de la portada</code>.</p>"
+    preparacion={['git init', 'echo "Recetario" > index.html', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"', 'echo "Recetario de la familia" > index.html', 'echo "Lomo saltado" > lomo.html']}
+    objetivos={[
+      { que: 'Un commit «Añade la receta de lomo saltado» con <b>solo</b> <code>lomo.html</code>', comprobar: { tipo: 'cambios', texto: 'lomo saltado', archivos: ['lomo.html'] } },
+      { que: 'Un commit «Cambia el título de la portada» con <b>solo</b> <code>index.html</code>', comprobar: { tipo: 'cambios', texto: 'título', archivos: ['index.html'] } },
+      { que: 'No queda nada pendiente', comprobar: { tipo: 'limpio', sinNuevos: true } },
+    ]}
+    pista="<code>git add</code> acepta un archivo concreto. Prepara uno, confirma, y luego el otro. <code>git status</code> te dice qué falta."
+    solucion={['git add lomo.html', 'git commit -m "Añade la receta de lomo saltado"', 'git add index.html', 'git commit -m "Cambia el título de la portada"']}
+    explicacion="Un commit, una idea. Si mañana quieres deshacer el cambio de título, podrás hacerlo sin perder la receta."
+  />
+</Ejercicios>

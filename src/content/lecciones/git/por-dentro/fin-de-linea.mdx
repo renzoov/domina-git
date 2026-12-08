@@ -1,0 +1,68 @@
+---
+titulo: 'Fin de línea: Por dentro de Git'
+bloque: git
+seccion: por-dentro
+tema: fin-de-linea
+reto: true
+minutos: 10
+resumen: 'Reto de la sección 7: abrir objetos con git cat-file y leer referencias en .git para responder preguntas sobre un repositorio.'
+intro: 'Llegaste al final de la línea Git. La última prueba es mirar por dentro: un repositorio y preguntas que se responden abriendo objetos y referencias.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Los tres objetos: blob, tree y commit, y cómo se enlazan.
+- Que el nombre de un objeto sale de su contenido.
+- Qué son por dentro las ramas y HEAD.
+
+Para repasar: [Objetos](/git/por-dentro/objetos) y [Referencias por dentro](/git/por-dentro/referencias).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-dentro-mismo-blob"
+    pregunta="<code>index.html</code> y <code>copia.html</code> tienen exactamente el mismo contenido. ¿Cuántos blobs guarda Git para ellos?"
+    opciones={['Uno: mismo contenido, mismo hash', 'Dos: uno por archivo', 'Ninguno hasta hacer push', 'Depende de la rama']}
+    correcta={0}
+    explicacion="El blob no guarda el nombre: el tree pone dos nombres que apuntan al mismo blob."
+  />
+  <EscribeComando
+    id="reto-dentro-cat-file"
+    enunciado="Muestra el contenido del objeto commit al que apunta <code>HEAD</code>."
+    respuestas={['git cat-file -p HEAD']}
+    pista="<code>git cat-file</code> con la opción que muestra el contenido legible."
+    explicacion="Verás el tree, el padre, el autor y el mensaje."
+  />
+  <Mision
+    id="reto-dentro-mision-blob"
+    titulo="El nombre de un archivo, por dentro"
+    enunciado="<p>Averigua el hash del <b>blob</b> de <code>recetas/ceviche.html</code> en el último commit.</p>"
+    preparacion={[
+      'git init', 'echo "Recetario" > index.html', 'echo "Ceviche con limón" > recetas/ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'echo "Lomo saltado" > recetas/lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+    ]}
+    objetivos={[]}
+    respuesta={{ pregunta: 'Escribe el hash del blob de <code>recetas/ceviche.html</code>', salidaDe: 'git hash-object recetas/ceviche.html' }}
+    pista="Sigue la cadena: <code>git cat-file -p HEAD</code> te da el tree; <code>git cat-file -p &lt;tree&gt;</code>, la carpeta <code>recetas</code>; y esa carpeta, el blob. Atajo: <code>git ls-tree HEAD:recetas</code>."
+    solucion={['git cat-file -p HEAD', 'git ls-tree HEAD:recetas']}
+    explicacion="Commit → tree raíz → tree <code>recetas</code> → blob. También <code>git hash-object recetas/ceviche.html</code> da el mismo hash, porque sale del contenido."
+  />
+  <Mision
+    id="reto-dentro-mision-ref"
+    titulo="Una rama es un archivo"
+    enunciado="<p>Sin usar <code>git log</code> ni <code>git branch</code>, averigua a qué commit apunta la rama <code>postres</code> leyendo los archivos de <code>.git</code>.</p>"
+    preparacion={[
+      'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git switch -c postres', 'echo "Suspiro limeño" > postres.html', 'git add .', 'git commit -m "Añade el suspiro limeño"',
+      'git switch main', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+    ]}
+    objetivos={[]}
+    respuesta={{ pregunta: 'Escribe el hash al que apunta <code>postres</code>', hashDe: 'postres' }}
+    pista="Las ramas viven en <code>.git/refs/heads/</code>. Prueba <code>cat .git/refs/heads/postres</code>. Y <code>cat .git/HEAD</code> te dice en qué rama estás."
+    solucion={['cat .git/HEAD', 'cat .git/refs/heads/postres']}
+    explicacion="Una rama es un archivo con un hash. Crear una rama es escribir ese archivo, y hacer un commit es reescribirlo con el hash nuevo."
+  />
+</Ejercicios>

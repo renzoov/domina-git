@@ -81,7 +81,7 @@ const { titulo = '¡A practicar!' } = Astro.props;
       anterior.hidden = activo === 0;
       siguiente.hidden = ultimo;
       siguiente.disabled = !listo;
-      aviso.textContent = n === retos.length && ultimo ? '¡Completaste todos los ejercicios de esta lección!'
+      aviso.textContent = n === retos.length && ultimo ? '¡Completaste todos los ejercicios!'
         : !listo ? 'Resuelve este ejercicio para pasar al siguiente.'
         : !ultimo ? '¡Bien! Ya puedes pasar al siguiente.' : '';
       aviso.classList.toggle('listo', listo);

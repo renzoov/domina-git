@@ -1,0 +1,80 @@
+---
+titulo: 'Fin de línea: Herramientas del día a día'
+bloque: git
+seccion: herramientas
+tema: fin-de-linea
+reto: true
+minutos: 15
+resumen: 'Reto de la sección 6: atender una urgencia con stash, marcar una versión con una etiqueta y encontrar con bisect el commit que rompió algo.'
+intro: 'Llegaste al final de la sección 6. Dos situaciones del día a día: una interrupción a mitad de trabajo y un error que nadie sabe cuándo apareció.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Guardar y recuperar trabajo a medias con `git stash`.
+- Marcar versiones con etiquetas anotadas.
+- Buscar el origen de un error con `git bisect`, `git log` o `git grep`.
+
+Para repasar: [stash](/git/herramientas/stash), [Etiquetas](/git/herramientas/etiquetas), [Buscar](/git/herramientas/buscar) y [git bisect](/git/herramientas/bisect).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-herramientas-s"
+    pregunta="Quieres saber qué commit <b>quitó</b> la palabra «oferta» del código. ¿Qué comando usas?"
+    opciones={['<code>git log -S oferta</code>', '<code>git grep oferta</code>', '<code>git log --grep oferta</code>', '<code>git blame oferta</code>']}
+    correcta={0}
+    explicacion="<code>-S</code> busca commits que cambiaron cuántas veces aparece el texto. <code>git grep</code> solo mira los archivos de ahora."
+  />
+  <EscribeComando
+    id="reto-herramientas-pop"
+    enunciado="Recupera lo último que guardaste en el stash y quítalo de la lista."
+    respuestas={['git stash pop']}
+    pista="Hay dos formas de recuperar: una deja el guardado en la lista y otra no."
+    explicacion="<code>pop</code> aplica y borra; <code>apply</code> aplica y deja el guardado."
+  />
+  <Mision
+    id="reto-herramientas-mision-urgente"
+    titulo="Una urgencia a mitad de trabajo"
+    enunciado="<p>Estás en <code>postres</code> con la mazamorra a medias, sin commit. Te piden corregir ya el título de la portada en <code>main</code> (debe decir <code>Recetario de la familia</code>) y marcar esa versión como <code>v1.0</code> con una etiqueta anotada. Luego vuelve a tus postres, sin perder nada.</p>"
+    preparacion={[
+      'git init', 'echo "Recetario" > index.html', 'echo "Suspiro" > postres.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git switch -c postres', 'echo "Suspiro y mazamorra (a medias)" > postres.html',
+    ]}
+    objetivos={[
+      { que: 'El último commit de <code>main</code> deja el título en «Recetario de la familia»', comprobar: { tipo: 'archivo', nombre: 'index.html', donde: 'commit', rama: 'main', contiene: 'familia' } },
+      { que: 'Una etiqueta anotada <code>v1.0</code> marca ese commit', comprobar: { tipo: 'tag', nombre: 'v1.0', anotada: true, en: 'main' } },
+      { que: 'Vuelves a estar en <code>postres</code>', comprobar: { tipo: 'en-rama', rama: 'postres' } },
+      { que: 'Tu mazamorra a medias sigue en <code>postres.html</code>', comprobar: { tipo: 'archivo', nombre: 'postres.html', donde: 'trabajo', contiene: 'mazamorra' } },
+      { que: 'El stash quedó vacío', comprobar: { tipo: 'stash', cantidad: 0 } },
+    ]}
+    pista="<code>git stash</code>, <code>git switch main</code>, corrige y confirma, <code>git tag -a v1.0 -m &quot;…&quot;</code>, <code>git switch postres</code> y <code>git stash pop</code>."
+    solucion={['git stash', 'git switch main', 'echo "Recetario de la familia" > index.html', 'git commit -am "Corrige el título de la portada"', 'git tag -a v1.0 -m "Primera versión publicada"', 'git switch postres', 'git stash pop']}
+    explicacion="El stash te deja cambiar de tarea sin un commit a medias, y la etiqueta deja la versión publicada marcada para siempre, aunque <code>main</code> siga avanzando."
+  />
+  <Mision
+    id="reto-herramientas-mision-bisect"
+    titulo="¿Desde cuándo falta el limón?"
+    enunciado="<p>Hoy el ceviche no lleva limón, y en el primer commit sí lo llevaba. Encuentra el commit que lo quitó (con <code>git bisect</code>, o como prefieras), escribe su hash y deja el repositorio como estaba.</p>"
+    preparacion={[
+      'git init', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+      'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+      'echo "Ají de gallina" > aji.html', 'git add .', 'git commit -m "Añade la receta de ají de gallina"',
+      'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+      'echo "Ceviche con naranja" > ceviche.html', 'git commit -am "Ordena las recetas"',
+      'echo "Suspiro limeño" > postres.html', 'git add .', 'git commit -m "Añade los postres"',
+      'echo "Recetario" > index.html', 'git add .', 'git commit -m "Añade la portada"',
+    ]}
+    objetivos={[
+      { que: 'Sin bisección en curso (terminaste con <code>git bisect reset</code>)', comprobar: { tipo: 'sin-bisect' } },
+      { que: 'Estás de vuelta en <code>main</code>', comprobar: { tipo: 'en-rama', rama: 'main' } },
+    ]}
+    respuesta={{ pregunta: 'Escribe el hash del commit que quitó el limón', hashDe: 'HEAD~2' }}
+    pista="<code>git bisect start</code>, <code>git bisect bad</code> y <code>git bisect good HEAD~6</code>. En cada parada mira <code>cat ceviche.html</code> y responde <code>good</code> o <code>bad</code>. Atajo: <code>git log -S limón</code>."
+    solucion={['git bisect start', 'git bisect bad', 'git bisect good HEAD~6', 'git bisect reset']}
+    explicacion="El culpable se llama «Ordena las recetas», pero cambió el limón por naranja. Con bisect, unas pocas pruebas bastan aunque haya cientos de commits."
+  />
+</Ejercicios>

@@ -3,11 +3,13 @@
 // sus lecciones dentro y un contador de publicadas. Va en la portada, en la página de la línea y en
 // cada lección (ahí con la sección actual desplegada y la lección marcada).
 import { getCollection } from 'astro:content';
-import { ruta, type Bloque } from '../data/temario';
+import { ruta, SLUG_RETO, TITULO_RETO, type Bloque } from '../data/temario';
 
 interface Props { b: Bloque; seccion?: string; aqui?: string }
 const { b, seccion, aqui } = Astro.props;
-const publicadas = new Set((await getCollection('lecciones')).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+const todas = await getCollection('lecciones');
+const publicadas = new Set(todas.map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+const retos = new Set(todas.filter((l) => l.data.reto).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
 const total = b.secciones.reduce((n, s) => n + s.lecciones.length, 0);
 const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => publicadas.has(ruta(b.slug, s.slug, l.slug))).length, 0);
 ---
@@ -44,6 +46,14 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
                     </li>
                   );
                 })}
+                {retos.has(ruta(b.slug, sec.slug, SLUG_RETO)) && (() => {
+                  const r = ruta(b.slug, sec.slug, SLUG_RETO);
+                  return (
+                    <li class:list={['parada', 'reto', { aqui: r === aqui }]} data-ruta={r}>
+                      <a href={r} aria-current={r === aqui ? 'page' : undefined}>{TITULO_RETO}</a>
+                    </li>
+                  );
+                })()}
               </ol>
             </details>
           </li>
@@ -143,4 +153,8 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
   .parada.aqui a { color: var(--texto); background: rgba(91, 157, 255, .14); font-weight: 600; }
   .parada.visitada:not(.aqui) a::after { content: ' ✓'; color: var(--linea-3); }
   .proxima { color: var(--tenue); opacity: .7; }
+  /* El reto cierra la sección: un rombo en vez del puntito */
+  .parada.reto { margin-top: 2px; }
+  .parada.reto::before { border-radius: 2px; transform: rotate(45deg); background: var(--color); }
+  .parada.reto a { color: var(--codigo); font-style: italic; }
 </style>
