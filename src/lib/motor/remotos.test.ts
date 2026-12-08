@@ -1,0 +1,166 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ejecutar, ejecutarTodo, repoVacio, resolverCommit, type Repo } from './motor.ts';
+
+const URL = 'https://github.com/ana/recetario.git';
+const t = (repo: Repo, lineas: string[]) => ejecutarTodo(repo, lineas).repo;
+
+/** Ana tiene un recetario con un commit, conectado a GitHub y ya subido */
+const subido = () => t(repoVacio(), [
+  `github: new ${URL}`,
+  'git init', 'echo Recetario > index.html', 'git add .', 'git commit -m "Primera versión"',
+  `git remote add origin ${URL}`, 'git push -u origin main',
+]);
+
+/** Además, Luis clonó, hizo un commit y lo subió */
+const conLuis = () => t(subido(), [
+  `luis: git clone ${URL}`, 'luis: echo Ceviche > ceviche.html', 'luis: git add .', 'luis: git commit -m "Añade el ceviche"', 'luis: git push',
+]);
+
+test('github: new crea el repositorio vacío; con --readme trae un primer commit', () => {
+  const r = ejecutar(repoVacio(), `github: new ${URL}`).repo;
+  assert.deepEqual(Object.keys(r.servidor!), ['https://github.com/ana/recetario']);
+  assert.deepEqual(r.servidor!['https://github.com/ana/recetario'].ramas, {});
+  const c = ejecutar(t(repoVacio(), [`github: new ${URL} --readme`]), `git clone ${URL}`);
+  assert.equal(c.salida, "Clonando en 'recetario'...\nhecho.");
+  assert.deepEqual(c.repo.trabajo, { 'README.md': '# recetario' });
+  assert.equal(c.repo.upstream!.main, 'origin/main');
+});
+
+test('remote add, -v, rename y remove', () => {
+  let r = t(repoVacio(), ['git init', `git remote add origin ${URL}`]);
+  assert.equal(ejecutar(r, 'git remote -v').salida, `origin\t${URL} (fetch)\norigin\t${URL} (push)`);
+  assert.match(ejecutar(r, `git remote add origin ${URL}`).salida, /ya existe/);
+  r = ejecutar(r, 'git remote rename origin github').repo;
+  assert.equal(ejecutar(r, 'git remote').salida, 'github');
+  r = ejecutar(r, 'git remote remove github').repo;
+  assert.equal(ejecutar(r, 'git remote').salida, '');
+});
+
+test('push -u: crea la rama en GitHub, la de seguimiento y el upstream', () => {
+  const r = subido();
+  const id = r.ramas.main;
+  assert.equal(r.servidor!['https://github.com/ana/recetario'].ramas.main, id);
+  assert.equal(r.seguimiento!['origin/main'], id);
+  assert.equal(r.upstream!.main, 'origin/main');
+  assert.match(ejecutar(r, 'git status').salida, /Tu rama está actualizada con 'origin\/main'\./);
+  assert.match(ejecutar(r, 'git log --oneline').salida, /\(HEAD -> main, origin\/main\)/);
+  assert.equal(resolverCommit(r, 'origin/main'), id);
+  assert.equal(resolverCommit(r, '@{u}'), id);
+});
+
+test('push sin upstream ni remoto: los mensajes de git', () => {
+  const r = t(repoVacio(), ['git init', 'echo a > a', 'git add .', 'git commit -m "a"']);
+  assert.match(ejecutar(r, 'git push').salida, /No hay un destino configurado/);
+  const r2 = t(r, [`github: new ${URL}`, `git remote add origin ${URL}`]);
+  assert.match(ejecutar(r2, 'git push').salida, /git push --set-upstream origin main/);
+  assert.match(ejecutar(t(repoVacio(), ['git init', 'echo a > a', 'git add .', 'git commit -m "a"', 'git remote add origin https://github.com/ana/nada.git']), 'git push -u origin main').salida, /Repository not found/);
+});
+
+test('adelantada: status lo dice y push avanza la rama remota', () => {
+  let r = t(subido(), ['echo Lomo > lomo.html', 'git add .', 'git commit -m "Añade el lomo"']);
+  assert.match(ejecutar(r, 'git status').salida, /adelantada a 'origin\/main' por 1 commit\./);
+  const p = ejecutar(r, 'git push');
+  assert.match(p.salida, /^To https:\/\/github\.com\/ana\/recetario\.git\n {3}[0-9a-f]{7}\.\.[0-9a-f]{7} {2}main -> main$/);
+  r = p.repo;
+  assert.equal(r.servidor!['https://github.com/ana/recetario'].ramas.main, r.ramas.main);
+  assert.equal(ejecutar(r, 'git push').salida, 'Todo actualizado');
+});
+
+test('Luis empuja; push de Ana rechazado (primero haz fetch); fetch y status divergido', () => {
+  let r = t(conLuis(), ['echo Lomo > lomo.html', 'git add .', 'git commit -m "Añade el lomo"']);
+  assert.equal(r.luis!.config['user.name'], 'Luis Pérez');
+  const p = ejecutar(r, 'git push');
+  assert.equal(p.error, true);
+  assert.match(p.salida, /! \[rechazado\] +main -> main \(primero haz fetch\)/);
+  assert.match(p.salida, /error: falló el push de algunas referencias/);
+  const f = ejecutar(r, 'git fetch');
+  assert.match(f.salida, /^Desde https:\/\/github\.com\/ana\/recetario\n {3}[0-9a-f]{7}\.\.[0-9a-f]{7} {2}main +-> origin\/main$/);
+  r = f.repo;
+  assert.match(ejecutar(r, 'git status').salida, /han divergido,\ny tienen 1 y 1 commits diferentes/);
+  assert.match(ejecutar(r, 'git branch -vv').salida, /^\* main [0-9a-f]{7} \[origin\/main: adelante 1, detrás 1\] Añade el lomo$/);
+  // Después del fetch el rechazo ya no es «primero haz fetch» sino «sin avance rápido»
+  assert.match(ejecutar(r, 'git push').salida, /\(sin avance rápido\)/);
+});
+
+test('pull sin configurar con ramas divergentes pide elegir; con rebase queda lineal y push pasa', () => {
+  const r = t(conLuis(), ['echo Lomo > lomo.html', 'git add .', 'git commit -m "Añade el lomo"']);
+  const sin = ejecutar(r, 'git pull');
+  assert.equal(sin.error, true);
+  assert.match(sin.salida, /fatal: Necesitas especificar cómo reconciliar las ramas divergentes\./);
+  const reb = ejecutar(t(r, ['git config --global pull.rebase true']), 'git pull');
+  assert.equal(reb.error, false, reb.salida);
+  const rr = reb.repo;
+  const punta = rr.commits[rr.ramas.main];
+  assert.equal(punta.mensaje, 'Añade el lomo');
+  assert.equal(rr.commits[punta.padres[0]].mensaje, 'Añade el ceviche');
+  assert.ok('ceviche.html' in rr.trabajo && 'lomo.html' in rr.trabajo);
+  const p = ejecutar(rr, 'git push');
+  assert.equal(p.error, false, p.salida);
+  assert.match(ejecutar(p.repo, 'git status').salida, /actualizada con 'origin\/main'/);
+});
+
+test('pull --no-rebase crea un commit de fusión; --ff-only se niega', () => {
+  const r = t(conLuis(), ['echo Lomo > lomo.html', 'git add .', 'git commit -m "Añade el lomo"']);
+  const m = ejecutar(r, 'git pull --no-rebase');
+  assert.equal(m.error, false, m.salida);
+  const c = m.repo.commits[m.repo.ramas.main];
+  assert.equal(c.padres.length, 2);
+  assert.equal(c.mensaje, "Merge branch 'main' of https://github.com/ana/recetario");
+  assert.match(ejecutar(r, 'git pull --ff-only').salida, /No es posible hacer fast-forward/);
+});
+
+test('pull que solo avanza (fast-forward) y autostash con cambios a medias', () => {
+  const r = conLuis();
+  assert.match(ejecutar(r, 'git status').salida, /actualizada/); // todavía no sabe nada: falta fetch
+  const ff = ejecutar(r, 'git pull');
+  assert.equal(ff.error, false, ff.salida);
+  assert.match(ff.salida, /Fast-forward/);
+  assert.ok('ceviche.html' in ff.repo.trabajo);
+  // Con un cambio a medias y rebase.autoStash, el pull con rebase lo guarda y lo vuelve a poner
+  const medias = t(conLuis(), ['echo Lomo > lomo.html', 'git add .', 'git commit -m "Lomo"', 'echo cambio >> index.html', 'git config pull.rebase true']);
+  assert.match(ejecutar(medias, 'git pull').salida, /tienes cambios sin confirmar/);
+  const auto = ejecutar(t(medias, ['git config rebase.autoStash true']), 'git pull');
+  assert.equal(auto.error, false, auto.salida);
+  assert.match(auto.repo.trabajo['index.html'], /cambio/);
+});
+
+test('ramas remotas: switch crea la local que sigue a origin/postres; push --delete y prune', () => {
+  let r = t(conLuis(), ['luis: git switch -c postres', 'luis: echo Suspiro > postres.html', 'luis: git add .', 'luis: git commit -m "Postres"', 'luis: git push -u origin postres']);
+  r = ejecutar(r, 'git fetch').repo;
+  assert.match(ejecutar(r, 'git branch -r').salida, /origin\/postres/);
+  const s = ejecutar(r, 'git switch postres');
+  assert.equal(s.error, false, s.salida);
+  assert.match(s.salida, /configurada para hacer seguimiento a 'origin\/postres'/);
+  r = t(s.repo, ['git switch main']);
+  // Luis borra la rama en GitHub; Ana todavía tiene origin/postres hasta que poda
+  r = t(r, ['luis: git push origin --delete postres']);
+  assert.ok('origin/postres' in r.seguimiento!);
+  const f = ejecutar(r, 'git fetch --prune');
+  assert.match(f.salida, /- \[eliminada\] +\(nada\) +-> origin\/postres/);
+  assert.ok(!('origin/postres' in f.repo.seguimiento!));
+  assert.match(ejecutar(f.repo, 'git branch -vv').salida, /postres [0-9a-f]{7} \[origin\/postres: desaparecido\]/);
+});
+
+test('push --force-with-lease: pasa si nadie empujó, se niega si cambió', () => {
+  let r = t(subido(), ['echo dos >> index.html', 'git commit -am "Dos"', 'git push', 'git commit --amend -m "Dos, mejor"']);
+  assert.match(ejecutar(r, 'git push').salida, /rechazado/);
+  const bien = ejecutar(r, 'git push --force-with-lease');
+  assert.equal(bien.error, false, bien.salida);
+  assert.match(bien.salida, /\(actualización forzada\)/);
+  // Si Luis empujó algo que Ana no trajo, --force-with-lease no lo pisa
+  r = t(subido(), [`luis: git clone ${URL}`, 'luis: echo L > l', 'luis: git add .', 'luis: git commit -m "L"', 'luis: git push', 'git commit --amend -m "Otro"']);
+  assert.match(ejecutar(r, 'git push --force-with-lease').salida, /información desactualizada/);
+});
+
+test('github: edit hace un commit en la web; los hashes de Luis y Ana no chocan', () => {
+  const r = t(subido(), [`github: edit ${URL} README.md "Hola" -m "Crea el README" --autor luis`]);
+  const srv = r.servidor!['https://github.com/ana/recetario'];
+  const c = srv.commits[srv.ramas.main];
+  assert.equal(c.autor, 'Luis Pérez');
+  assert.equal(c.mensaje, 'Crea el README');
+  // El mismo commit hecho por Ana y por Luis tiene otro id
+  const ana = t(subido(), ['echo x > x', 'git add .', 'git commit -m "X"']);
+  const luis = t(subido(), [`luis: git clone ${URL}`, 'luis: echo x > x', 'luis: git add .', 'luis: git commit -m "X"']);
+  assert.notEqual(ana.ramas.main, luis.luis!.ramas.main);
+});

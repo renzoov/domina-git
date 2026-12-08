@@ -59,6 +59,20 @@ export interface Repo {
   stash: Guardado[];
   /** Búsqueda binaria en curso con git bisect */
   bisect?: Biseccion | null;
+  /** GitHub: URL (sin .git) → repositorio sin directorio de trabajo. Lo comparten tu repositorio y el de Luis */
+  servidor?: Record<string, Repo>;
+  /** Remotos configurados: nombre → URL */
+  remotos?: Record<string, string>;
+  /** Ramas de seguimiento: 'origin/main' → commit. Es tu última foto del remoto, no el remoto */
+  seguimiento?: Record<string, string>;
+  /** Rama local → su rama de seguimiento ('origin/main'), su «upstream» */
+  upstream?: Record<string, string>;
+  /** Rama por defecto de cada remoto (origin/HEAD), la que deja git clone */
+  cabezas?: Record<string, string>;
+  /** El repositorio de Luis, el compañero que también empuja a GitHub */
+  luis?: Repo | null;
+  /** Se mezcla en los hashes: dos personas no generan el mismo commit aunque hagan lo mismo */
+  sal?: string;
 }
 
 /** git bisect: el commit malo, los buenos y dónde estaba HEAD al empezar */
@@ -111,7 +125,7 @@ export function ancestros(repo: Repo, id: string): Set<string> {
 /** Commits que se pueden alcanzar desde alguna rama o desde HEAD; los demás quedaron huérfanos */
 export function alcanzables(repo: Repo): Set<string> {
   const r = new Set<string>();
-  const puntas = [...Object.values(repo.ramas), ...Object.values(repo.tags ?? {}).map((t) => t.id)];
+  const puntas = [...Object.values(repo.ramas), ...Object.values(repo.tags ?? {}).map((t) => t.id), ...Object.values(repo.seguimiento ?? {})];
   const h = commitDeHead(repo);
   if (h) puntas.push(h);
   for (const p of puntas) for (const id of ancestros(repo, p)) r.add(id);
@@ -223,6 +237,17 @@ function resolverBase(repo: Repo, ref: string): string | null {
   if (rl) return repo.reflog[Number(rl[1])]?.id ?? null;
   if (ref in repo.ramas) return repo.ramas[ref];
   if (repo.tags && ref in repo.tags) return repo.tags[ref].id;
+  // Ramas de seguimiento: origin/main, remotes/origin/main, origin (su rama por defecto) y @{u}
+  const seg = repo.seguimiento ?? {};
+  const remota = ref.replace(/^(refs\/)?remotes\//, '');
+  if (remota in seg) return seg[remota];
+  if (repo.cabezas?.[ref]) return seg[`${ref}/${repo.cabezas[ref]}`] ?? null;
+  const u = /^(.*)@\{(u|upstream)\}$/.exec(ref);
+  if (u) {
+    const rama = u[1] || (repo.head.tipo === 'rama' ? repo.head.rama : '');
+    const up = repo.upstream?.[rama];
+    return up ? seg[up] ?? null : null;
+  }
   if (/^[0-9a-f]{4,}$/.test(ref)) {
     const c = Object.keys(repo.commits).filter((id) => id.startsWith(ref));
     if (c.length === 1) return c[0];
@@ -262,6 +287,9 @@ const falla = (repo: Repo, salida: string): Resultado => ({ repo, salida, error:
 /** Ejecuta una línea sobre una copia del repositorio. Nunca modifica el original. */
 export function ejecutar(original: Repo, linea: string, profundidad = 0): Resultado {
   const repo = clonar(original);
+  // «luis: …» lo hace Luis en su computadora; «github: …», alguien en la web de GitHub
+  const quien = /^(luis|github):\s*(.*)$/.exec(linea.trim());
+  if (quien) return quien[1] === 'luis' ? comoLuis(repo, quien[2]) : enGithub(repo, quien[2]);
   // «# plan: …» al final de git rebase -i: lo que la persona escribiría en el editor
   const [antesDelPlan, plan] = linea.split(/\s+#\s*plan:\s*/);
   linea = antesDelPlan;
@@ -283,12 +311,12 @@ export function ejecutar(original: Repo, linea: string, profundidad = 0): Result
 
   const [sub, ...args] = p.slice(1);
   switch (sub) {
-    case 'init': {
-      const nuevo = repoVacio();
-      nuevo.trabajo = repo.trabajo;
-      nuevo.config = repo.config;
-      return ok(nuevo, 'Inicializado repositorio Git vacío en .git/');
-    }
+    case 'init': return ok(conservando(repo, repoVacio()), 'Inicializado repositorio Git vacío en .git/');
+    case 'clone': return clone(repo, args);
+    case 'remote': return remote(repo, args);
+    case 'push': return push(repo, args);
+    case 'fetch': return fetch(repo, args);
+    case 'pull': return pull(repo, args);
     case 'config': return config(repo, args);
     case 'add': return add(repo, args);
     case 'commit': return commit(repo, args);
@@ -352,6 +380,477 @@ export function ejecutarTodo(repo: Repo, lineas: string[]): Resultado {
     if (r.error) throw new Error(`Falló «${l}»: ${r.salida}`);
   }
   return r;
+}
+
+// ---------- remotos: GitHub, Luis, clone, remote, push, fetch y pull ----------
+//
+// El servidor (URL → repositorio sin directorio de trabajo) lo comparten tu repositorio y el de Luis:
+// lo que uno empuja, el otro lo trae con fetch. Los commits viajan tal cual, con el mismo id.
+
+const LUIS = { nombre: 'Luis Pérez', correo: 'luis@ejemplo.com' };
+
+/** La URL sin «.git» al final: github.com/ana/recetario y github.com/ana/recetario.git son el mismo */
+const claveUrl = (url: string) => url.replace(/\.git$/, '').replace(/\/$/, '');
+
+function servidorDe(repo: Repo, url: string): Repo | null {
+  return repo.servidor?.[claveUrl(url)] ?? null;
+}
+
+/** Un repositorio nuevo que conserva lo que no es del repositorio: GitHub, Luis, la configuración y la sal */
+function conservando(repo: Repo, nuevo: Repo): Repo {
+  nuevo.trabajo = repo.trabajo;
+  nuevo.config = repo.config;
+  if (repo.servidor) nuevo.servidor = repo.servidor;
+  if (repo.luis) nuevo.luis = repo.luis;
+  if (repo.sal) nuevo.sal = repo.sal;
+  return nuevo;
+}
+
+/** Copia un commit y toda su historia de un repositorio a otro, y deja el contador por encima */
+function copiarHistoria(de: Repo, a: Repo, id: string) {
+  for (const x of ancestros(de, id)) a.commits[x] ??= structuredClone(de.commits[x]);
+  a.contador = Math.max(a.contador, ...Object.values(a.commits).map((c) => c.orden));
+}
+
+/** Cuántos commits tiene a que no tiene b, y al revés */
+function adelanteAtras(repo: Repo, a: string, b: string): [number, number] {
+  const da = ancestros(repo, a);
+  const db = ancestros(repo, b);
+  return [[...da].filter((x) => !db.has(x)).length, [...db].filter((x) => !da.has(x)).length];
+}
+
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+// «luis: <comando>»: lo hace Luis, en su computadora. Comparte con nosotros solo el servidor
+function comoLuis(repo: Repo, linea: string): Resultado {
+  const suyo: Repo = repo.luis ? clonar(repo.luis) : { ...repoVacio(), config: { 'user.name': LUIS.nombre, 'user.email': LUIS.correo }, sal: 'luis' };
+  suyo.servidor = repo.servidor;
+  const r = ejecutar(suyo, linea);
+  repo.servidor = r.repo.servidor;
+  const { servidor: _s, ...resto } = r.repo;
+  repo.luis = resto as Repo;
+  return { repo, salida: r.salida, error: r.error };
+}
+
+// «github: <acción>»: lo que se hace en la web de GitHub, sin terminal
+//   github: new <url> [--readme]                          crea el repositorio (con un README, si se pide)
+//   github: edit <url> <archivo> "<texto>" -m "<msj>" [--autor luis] [--rama <rama>]   edita un archivo y confirma
+function enGithub(repo: Repo, linea: string): Resultado {
+  const [accion, url, ...args] = separar(linea);
+  repo.servidor ??= {};
+  if (accion === 'new') {
+    if (!url) return falla(repo, 'github: falta la URL del repositorio');
+    if (servidorDe(repo, url)) return falla(repo, `github: el repositorio ${url} ya existe`);
+    const srv: Repo = { ...repoVacio(), sal: 'github', config: { 'user.name': repo.config['user.name'] ?? AUTOR.nombre } };
+    if (args.includes('--readme')) {
+      const nombre = claveUrl(url).split('/').pop();
+      const id = nuevoCommit(srv, [], 'Initial commit', { 'README.md': `# ${nombre}` });
+      srv.ramas[RAMA_INICIAL] = id;
+      registrarRama(srv, RAMA_INICIAL);
+    }
+    repo.servidor[claveUrl(url)] = srv;
+    return ok(repo, `Repositorio creado en GitHub: ${claveUrl(url)}`);
+  }
+  if (accion === 'edit') {
+    const srv = url ? servidorDe(repo, url) : null;
+    if (!srv) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
+    const [archivo, texto] = args.filter((a, i) => !a.startsWith('-') && !['-m', '--autor', '--rama'].includes(args[i - 1]));
+    const opcion = (o: string) => { const i = args.indexOf(o); return i >= 0 ? args[i + 1] : undefined; };
+    const rama = opcion('--rama') ?? (srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL);
+    const base = srv.ramas[rama];
+    if (!base || !archivo || texto === undefined) return falla(repo, 'github: uso: github: edit <url> <archivo> "<texto>" -m "<mensaje>"');
+    const mensaje = opcion('-m') ?? `Update ${archivo}`;
+    srv.config['user.name'] = opcion('--autor') === 'luis' ? LUIS.nombre : repo.config['user.name'] ?? AUTOR.nombre;
+    srv.contador = Math.max(srv.contador, repo.contador, repo.luis?.contador ?? 0);
+    srv.ramas[rama] = nuevoCommit(srv, [base], mensaje, { ...srv.commits[base].arbol, [archivo]: texto.endsWith('\n') ? texto.slice(0, -1) : texto });
+    return ok(repo, `Commit en GitHub (${rama}): ${mensaje}`);
+  }
+  return falla(repo, `github: acción desconocida «${accion ?? ''}»`);
+}
+
+function clone(repo: Repo, args: string[]): Resultado {
+  const [url, carpeta] = args.filter((a) => !a.startsWith('-'));
+  if (!url) return falla(repo, 'fatal: Tienes que especificar un repositorio para clonar.');
+  const nombre = carpeta ?? claveUrl(url).split('/').pop()!;
+  const srv = servidorDe(repo, url);
+  if (!srv) return falla(repo, `Clonando en '${nombre}'...\nremote: Repository not found.\nfatal: repositorio '${url}' no encontrado`);
+  const nuevo = conservando(repo, repoVacio());
+  nuevo.trabajo = {};
+  nuevo.remotos = { origin: url };
+  nuevo.seguimiento = {};
+  nuevo.upstream = {};
+  for (const [rama, id] of Object.entries(srv.ramas)) {
+    copiarHistoria(srv, nuevo, id);
+    nuevo.seguimiento[`origin/${rama}`] = id;
+  }
+  for (const [t, e] of Object.entries(srv.tags)) { copiarHistoria(srv, nuevo, e.id); nuevo.tags[t] = { ...e }; }
+  const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+  nuevo.head = { tipo: 'rama', rama: defecto };
+  const punta = srv.ramas[defecto];
+  if (!punta) return ok(nuevo, `Clonando en '${nombre}'...\nadvertencia: Pareces haber clonado un repositorio vacío.`);
+  nuevo.cabezas = { origin: defecto };
+  nuevo.ramas[defecto] = punta;
+  registrarRama(nuevo, defecto);
+  nuevo.upstream[defecto] = `origin/${defecto}`;
+  nuevo.indice = { ...srv.commits[punta].arbol };
+  nuevo.trabajo = { ...srv.commits[punta].arbol };
+  nuevo.reflog = [{ id: punta, accion: `clone: from ${url}` }];
+  return ok(nuevo, `Clonando en '${nombre}'...\nhecho.`);
+}
+
+function remote(repo: Repo, args: string[]): Resultado {
+  repo.remotos ??= {};
+  const [op, a, b] = args;
+  const nombres = Object.keys(repo.remotos).sort();
+  if (!op) return ok(repo, nombres.join('\n'));
+  if (op === '-v' || op === '--verbose') return ok(repo, nombres.flatMap((n) => [`${n}\t${repo.remotos![n]} (fetch)`, `${n}\t${repo.remotos![n]} (push)`]).join('\n'));
+  if (op === 'add') {
+    if (!a || !b) return falla(repo, 'uso: git remote add <nombre> <url>');
+    if (a in repo.remotos) return falla(repo, `error: el remoto ${a} ya existe.`);
+    repo.remotos[a] = b;
+    return ok(repo);
+  }
+  if (op === 'get-url') return a && a in repo.remotos ? ok(repo, repo.remotos[a]) : falla(repo, `error: No existe el remoto '${a ?? ''}'`);
+  if (op === 'set-url') {
+    if (!a || !(a in repo.remotos)) return falla(repo, `error: No existe el remoto '${a ?? ''}'`);
+    if (!b) return falla(repo, 'uso: git remote set-url <nombre> <url>');
+    repo.remotos[a] = b;
+    return ok(repo);
+  }
+  if (op === 'rename') {
+    if (!a || !(a in repo.remotos)) return falla(repo, `error: No existe el remoto '${a ?? ''}'`);
+    if (!b) return falla(repo, 'uso: git remote rename <viejo> <nuevo>');
+    if (b in repo.remotos) return falla(repo, `error: el remoto ${b} ya existe.`);
+    repo.remotos[b] = repo.remotos[a];
+    delete repo.remotos[a];
+    const cambiar = (k: string) => (k.startsWith(`${a}/`) ? `${b}/${k.slice(a.length + 1)}` : k);
+    repo.seguimiento = Object.fromEntries(Object.entries(repo.seguimiento ?? {}).map(([k, v]) => [cambiar(k), v]));
+    repo.upstream = Object.fromEntries(Object.entries(repo.upstream ?? {}).map(([k, v]) => [k, cambiar(v)]));
+    if (repo.cabezas?.[a]) { repo.cabezas[b] = repo.cabezas[a]; delete repo.cabezas[a]; }
+    return ok(repo);
+  }
+  if (op === 'remove' || op === 'rm') {
+    if (!a || !(a in repo.remotos)) return falla(repo, `error: No existe el remoto '${a}'`);
+    delete repo.remotos[a];
+    for (const k of Object.keys(repo.seguimiento ?? {})) if (k.startsWith(`${a}/`)) delete repo.seguimiento![k];
+    for (const [k, v] of Object.entries(repo.upstream ?? {})) if (v.startsWith(`${a}/`)) delete repo.upstream![k];
+    if (repo.cabezas) delete repo.cabezas[a];
+    return ok(repo);
+  }
+  if (op === 'prune') {
+    if (!a || !(a in repo.remotos)) return falla(repo, `error: No existe el remoto '${a ?? ''}'`);
+    const srv = servidorDe(repo, repo.remotos[a]);
+    if (!srv) return falla(repo, `fatal: repositorio '${repo.remotos[a]}' no encontrado`);
+    const podadas = podar(repo, a, srv);
+    return ok(repo, podadas.length ? `Podando ${a}\nURL: ${repo.remotos[a]}\n${podadas.map((k) => ` * [eliminada] ${k}`).join('\n')}` : '');
+  }
+  return falla(repo, `git remote ${op}: opción aún no simulada en este visualizador`);
+}
+
+/** Borra las ramas de seguimiento de un remoto cuya rama ya no existe allá. Devuelve cuáles */
+function podar(repo: Repo, remoto: string, srv: Repo): string[] {
+  const podadas: string[] = [];
+  for (const k of Object.keys(repo.seguimiento ?? {}).sort()) {
+    if (k.startsWith(`${remoto}/`) && !(k.slice(remoto.length + 1) in srv.ramas)) {
+      delete repo.seguimiento![k];
+      podadas.push(k);
+    }
+  }
+  return podadas;
+}
+
+const sinUpstream = (rama: string) => `fatal: La rama actual ${rama} no tiene una rama upstream.\nPara empujar la rama actual y configurar el remoto como upstream, usa\n\n    git push --set-upstream origin ${rama}\n`;
+
+function noEsRepositorio(repo: Repo, remoto: string): Resultado {
+  return falla(repo, `fatal: '${remoto}' no parece ser un repositorio git\nfatal: No se pudo leer del repositorio remoto.\n\nPor favor asegúrate de que tienes los permisos de acceso correctos\ny que el repositorio existe.`);
+}
+
+function push(repo: Repo, args: string[]): Resultado {
+  let fijar = false, forzar = false, conCuidado = false, borrar = false, etiquetas = false;
+  const pos: string[] = [];
+  for (const a of args) {
+    if (a === '-u' || a === '--set-upstream') fijar = true;
+    else if (a === '-f' || a === '--force') forzar = true;
+    else if (a === '--force-with-lease') conCuidado = true;
+    else if (a === '-d' || a === '--delete') borrar = true;
+    else if (a === '--tags') etiquetas = true;
+    else if (a.startsWith('-')) return falla(repo, `git push ${a}: opción aún no simulada en este visualizador`);
+    else pos.push(a);
+  }
+  const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
+  let [remoto, ...refspecs] = pos;
+  if (!remoto) {
+    if (!actual) return falla(repo, 'fatal: No estás en una rama.\nPara empujar el historial que lleva al HEAD actual, usa\n\n    git push origin HEAD:<nombre-de-la-rama-remota>\n');
+    const up = repo.upstream?.[actual];
+    if (!up) return Object.keys(repo.remotos ?? {}).length ? falla(repo, sinUpstream(actual)) : falla(repo, 'fatal: No hay un destino configurado para el push.\nEspecifica la URL desde la línea de comandos o configura un repositorio remoto usando\n\n    git remote add <nombre> <url>\n\ny luego haz push usando el nombre del remoto\n\n    git push <nombre>\n');
+    remoto = up.split('/')[0];
+    refspecs = [`${actual}:${up.slice(remoto.length + 1)}`];
+  } else if (!refspecs.length && !etiquetas) {
+    if (!actual) return falla(repo, 'fatal: No estás en una rama.');
+    const up = repo.upstream?.[actual];
+    if (fijar) refspecs = [actual];
+    else if (up && up.startsWith(`${remoto}/`)) refspecs = [`${actual}:${up.slice(remoto.length + 1)}`];
+    else return falla(repo, sinUpstream(actual));
+  }
+  const url = repo.remotos?.[remoto];
+  if (!url) return noEsRepositorio(repo, remoto);
+  const srv = servidorDe(repo, url);
+  if (!srv) return falla(repo, `remote: Repository not found.\nfatal: repositorio '${url}' no encontrado`);
+  repo.seguimiento ??= {};
+  repo.upstream ??= {};
+  const lineas: string[] = [];
+  const despues: string[] = [];
+  const rechazos: string[] = [];
+
+  if (etiquetas) refspecs.push(...Object.keys(repo.tags).filter((t) => !(t in srv.tags)));
+  for (const spec of refspecs) {
+    const [origen, destinoSpec] = spec.split(':');
+    const destino = destinoSpec ?? (origen === 'HEAD' ? actual ?? origen : origen);
+    if (borrar) {
+      if (!(origen in srv.ramas)) return falla(repo, `error: no se puede borrar '${origen}': la referencia remota no existe\nerror: falló el push de algunas referencias a '${url}'`);
+      delete srv.ramas[origen];
+      srv.ordenRamas = srv.ordenRamas.filter((r) => r !== origen);
+      delete repo.seguimiento[`${remoto}/${origen}`];
+      lineas.push(` - [eliminada]         ${origen}`);
+      continue;
+    }
+    if (origen in repo.tags && !(origen in repo.ramas)) {
+      const t = repo.tags[origen];
+      if (srv.tags[origen]?.id === t.id) continue;
+      copiarHistoria(repo, srv, t.id);
+      srv.tags[origen] = { ...t };
+      lineas.push(` * [nueva etiqueta]    ${origen} -> ${origen}`);
+      continue;
+    }
+    const local = resolverCommit(repo, origen);
+    if (!local || !(origen in repo.ramas || origen === 'HEAD')) {
+      return falla(repo, `error: src refspec ${origen} no concuerda con ninguno\nerror: falló el push de algunas referencias a '${url}'`);
+    }
+    const viejo = srv.ramas[destino];
+    const k = `${remoto}/${destino}`;
+    if (viejo === local) {
+      repo.seguimiento[k] = local;
+      if (fijar && origen in repo.ramas) repo.upstream[origen] = k;
+      continue;
+    }
+    let forzado = false;
+    if (viejo && !(viejo in repo.commits && ancestros(repo, local).has(viejo))) {
+      if (forzar || (conCuidado && repo.seguimiento[k] === viejo)) forzado = true;
+      else {
+        const motivo = conCuidado ? 'información desactualizada' : viejo in repo.commits ? 'sin avance rápido' : 'primero haz fetch';
+        lineas.push(` ! [rechazado]        ${origen} -> ${destino} (${motivo})`);
+        rechazos.push(conCuidado ? 'lease' : viejo in repo.commits ? 'ff' : 'fetch');
+        continue;
+      }
+    }
+    copiarHistoria(repo, srv, local);
+    if (!(destino in srv.ramas)) registrarRama(srv, destino);
+    srv.ramas[destino] = local;
+    if (srv.head.tipo === 'rama' && !(srv.head.rama in srv.ramas)) srv.head = { tipo: 'rama', rama: destino };
+    repo.seguimiento[k] = local;
+    if (!viejo) lineas.push(` * [nueva rama]      ${origen} -> ${destino}`);
+    else if (forzado) lineas.push(` + ${viejo}...${local} ${origen} -> ${destino} (actualización forzada)`);
+    else lineas.push(`   ${viejo}..${local}  ${origen} -> ${destino}`);
+    if (fijar && origen in repo.ramas) {
+      repo.upstream[origen] = k;
+      despues.push(`rama '${origen}' configurada para hacer seguimiento a '${k}'.`);
+    }
+  }
+  if (!lineas.length) return ok(repo, 'Todo actualizado');
+  const salida = [`To ${url}`, ...lineas];
+  if (rechazos.length) {
+    salida.push(`error: falló el push de algunas referencias a '${url}'`);
+    if (rechazos.includes('fetch')) salida.push("ayuda: Las actualizaciones fueron rechazadas porque el remoto contiene trabajo que\nayuda: no tienes localmente. Esto suele pasar cuando otro repositorio empujó\nayuda: a la misma referencia. Si quieres integrar los cambios remotos, usa\nayuda: 'git pull' antes de volver a hacer push.");
+    else if (rechazos.includes('ff')) salida.push("ayuda: Las actualizaciones fueron rechazadas porque la punta de tu rama actual está\nayuda: detrás de su contraparte remota. Si quieres integrar los cambios remotos,\nayuda: usa 'git pull' antes de volver a hacer push.");
+    else salida.push('ayuda: La rama remota cambió desde tu último fetch: alguien empujó algo que no viste.\nayuda: Trae los cambios con git fetch, revísalos y vuelve a intentarlo.');
+    return falla(repo, salida.concat(despues).join('\n'));
+  }
+  return ok(repo, salida.concat(despues).join('\n'));
+}
+
+function fetch(repo: Repo, args: string[]): Resultado {
+  const podarTambien = args.includes('--prune') || args.includes('-p') || repo.config['fetch.prune'] === 'true';
+  const pos = args.filter((a) => !a.startsWith('-'));
+  const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
+  const porDefecto = (actual && repo.upstream?.[actual]?.split('/')[0]) ?? 'origin';
+  const nombres = args.includes('--all') ? Object.keys(repo.remotos ?? {}).sort() : [pos[0] ?? porDefecto];
+  if (!nombres.length) return ok(repo);
+  repo.seguimiento ??= {};
+  const salidas: string[] = [];
+  for (const remoto of nombres) {
+    const url = repo.remotos?.[remoto];
+    if (!url) return noEsRepositorio(repo, remoto);
+    const srv = servidorDe(repo, url);
+    if (!srv) return falla(repo, `remote: Repository not found.\nfatal: repositorio '${url}' no encontrado`);
+    const lineas: string[] = [];
+    for (const rama of Object.keys(srv.ramas).sort()) {
+      const nuevo = srv.ramas[rama];
+      const k = `${remoto}/${rama}`;
+      const viejo = repo.seguimiento[k];
+      copiarHistoria(srv, repo, nuevo);
+      if (viejo === nuevo) continue;
+      repo.seguimiento[k] = nuevo;
+      if (!viejo) lineas.push(` * [nueva rama]      ${rama.padEnd(10)} -> ${k}`);
+      else if (ancestros(repo, nuevo).has(viejo)) lineas.push(`   ${viejo}..${nuevo}  ${rama.padEnd(10)} -> ${k}`);
+      else lineas.push(` + ${viejo}...${nuevo} ${rama.padEnd(10)} -> ${k}  (actualización forzada)`);
+    }
+    for (const [t, e] of Object.entries(srv.tags)) {
+      if (repo.tags[t]) continue;
+      copiarHistoria(srv, repo, e.id);
+      repo.tags[t] = { ...e };
+      lineas.push(` * [nueva etiqueta]    ${t.padEnd(10)} -> ${t}`);
+    }
+    if (podarTambien) for (const k of podar(repo, remoto, srv)) lineas.push(` - [eliminada]        (nada)     -> ${k}`);
+    if (lineas.length) salidas.push(`Desde ${claveUrl(url)}`, ...lineas);
+  }
+  return ok(repo, salidas.join('\n'));
+}
+
+/** ¿Hay cambios sin confirmar en el staging o en los archivos seguidos? */
+function hayCambios(repo: Repo): boolean {
+  const base = arbolDeHead(repo);
+  return Object.keys({ ...repo.indice, ...base }).some((n) => repo.indice[n] !== base[n] || (n in repo.indice && repo.trabajo[n] !== repo.indice[n]));
+}
+
+function pull(repo: Repo, args: string[]): Resultado {
+  let modo: 'rebase' | 'merge' | 'ff' | null = null;
+  if (args.includes('--rebase') || args.includes('-r')) modo = 'rebase';
+  else if (args.includes('--no-rebase')) modo = 'merge';
+  else if (args.includes('--ff-only')) modo = 'ff';
+  const autoStash = args.includes('--autostash') || (repo.config['rebase.autoStash'] ?? repo.config['rebase.autostash']) === 'true';
+  if (repo.head.tipo !== 'rama') return falla(repo, 'Actualmente no estás en una rama.\nPor favor especifica a qué rama quieres fusionar.');
+  const rama = repo.head.rama;
+  const pos = args.filter((a) => !a.startsWith('-'));
+  let remoto: string, deLaRama: string;
+  if (pos.length) {
+    remoto = pos[0];
+    deLaRama = pos[1] ?? (repo.upstream?.[rama]?.startsWith(`${remoto}/`) ? repo.upstream[rama].slice(remoto.length + 1) : rama);
+  } else {
+    const up = repo.upstream?.[rama];
+    if (!up) return falla(repo, `No hay información de seguimiento para la rama actual.\nPor favor especifica a qué rama quieres fusionar.\n\n    git pull <remoto> <rama>\n\nSi quieres configurar el seguimiento para esta rama, puedes hacerlo con:\n\n    git branch --set-upstream-to=origin/<rama> ${rama}\n`);
+    remoto = up.split('/')[0];
+    deLaRama = up.slice(remoto.length + 1);
+  }
+  const f = fetch(repo, [remoto]);
+  if (f.error) return f;
+  repo = f.repo;
+  const traido = f.salida ? f.salida + '\n' : '';
+  const k = `${remoto}/${deLaRama}`;
+  const destino = repo.seguimiento?.[k];
+  if (!destino) return falla(repo, `${traido}fatal: no se encontró la referencia remota ${deLaRama}`);
+  const actual = commitDeHead(repo);
+  if (!actual) {
+    const m = actualizarArbol(repo, repo.commits[destino].arbol, 'al fusionar');
+    if (m) return m;
+    avanzarHead(repo, destino, `pull: Fast-forward`);
+    return ok(repo, traido.trimEnd());
+  }
+  if (ancestros(repo, actual).has(destino)) return ok(repo, `${traido}Ya está actualizado.`);
+  const urlCorta = claveUrl(repo.remotos?.[remoto] ?? remoto);
+  if (ancestros(repo, destino).has(actual)) {
+    const r = merge(repo, [k]);
+    return { ...r, salida: traido + r.salida };
+  }
+  // Las ramas divergieron: hay que elegir cómo juntarlas
+  modo ??= repo.config['pull.rebase'] === 'true' ? 'rebase' : repo.config['pull.rebase'] === 'false' ? 'merge' : repo.config['pull.ff'] === 'only' ? 'ff' : null;
+  if (modo === null) {
+    return falla(repo, `${traido}ayuda: Tienes ramas divergentes y necesitas especificar cómo reconciliarlas.\nayuda: Puedes hacerlo ejecutando uno de los siguientes comandos antes de\nayuda: tu próximo pull:\nayuda:\nayuda:   git config pull.rebase false  # fusionar (merge)\nayuda:   git config pull.rebase true   # rebase\nayuda:   git config pull.ff only       # solo avance rápido (fast-forward)\nayuda:\nayuda: Puedes reemplazar "git config" con "git config --global" para aplicarlo\nayuda: en todos tus repositorios. También puedes pasar --rebase, --no-rebase\nayuda: o --ff-only en la línea de comandos para elegir solo esta vez.\nfatal: Necesitas especificar cómo reconciliar las ramas divergentes.`);
+  }
+  if (modo === 'ff') return falla(repo, `${traido}ayuda: Divergiste de la rama remota: no se puede avanzar rápido.\nfatal: No es posible hacer fast-forward, abortando.`);
+  if (modo === 'merge') {
+    const r = merge(repo, [k, '-m', `Merge branch '${deLaRama}' of ${urlCorta}`]);
+    return { ...r, salida: traido + r.salida };
+  }
+  // rebase, guardando antes lo que esté a medias si rebase.autoStash está activo
+  const guardar = hayCambios(repo);
+  if (guardar && !autoStash) return falla(repo, `${traido}error: no se puede hacer pull con rebase: tienes cambios sin confirmar.\nerror: por favor, confírmalos o guárdalos en un stash.`);
+  let trabajo = repo;
+  let pre = '';
+  if (guardar) {
+    const s = stash(trabajo, ['push']);
+    if (s.error) return s;
+    trabajo = s.repo;
+    pre = 'Autostash creado\n';
+  }
+  const r = rebase(trabajo, [k], null);
+  if (r.error) return { ...r, salida: traido + pre + r.salida };
+  if (!guardar) return { ...r, salida: traido + r.salida };
+  const p = stash(r.repo, ['pop']);
+  return { repo: p.repo, salida: `${traido}${pre}${r.salida}\nAutostash aplicado.`, error: p.error };
+}
+
+/** Las líneas de git status sobre la rama de seguimiento */
+function infoSeguimiento(repo: Repo): string[] {
+  if (repo.head.tipo !== 'rama') return [];
+  const up = repo.upstream?.[repo.head.rama];
+  if (!up) return [];
+  const t = repo.seguimiento?.[up];
+  if (!t) return [`Tu rama está basada en '${up}', pero upstream ha desaparecido.\n  (usa "git branch --unset-upstream" para arreglar)`];
+  const l = commitDeHead(repo);
+  if (!l) return [];
+  const [adelante, atras] = adelanteAtras(repo, l, t);
+  if (!adelante && !atras) return [`Tu rama está actualizada con '${up}'.`];
+  if (adelante && !atras) return [`Tu rama está adelantada a '${up}' por ${plural(adelante, 'commit', 'commits')}.\n  (usa "git push" para publicar tus commits locales)`];
+  if (atras && !adelante) return [`Tu rama está detrás de '${up}' por ${plural(atras, 'commit', 'commits')}, y puede ser avanzada rápido.\n  (usa "git pull" para actualizar tu rama local)`];
+  return [`Tu rama y '${up}' han divergido,\ny tienen ${adelante} y ${atras} commits diferentes cada una respectivamente.\n  (usa "git pull" si quieres integrar la rama remota con la tuya)`];
+}
+
+/** git branch -r, -a, -v, -vv y la rama de seguimiento (-u, --set-upstream-to, --unset-upstream) */
+function branchRemotas(repo: Repo, args: string[]): Resultado | null {
+  const seg = repo.seguimiento ?? {};
+  const remotas = () => [
+    ...Object.entries(repo.cabezas ?? {}).map(([r, rama]) => `${r}/HEAD -> ${r}/${rama}`),
+    ...Object.keys(seg),
+  ].sort();
+  if (args[0] === '-r' && (args[1] === '-d' || args[1] === '-D')) {
+    const k = args[2];
+    if (!k || !(k in seg)) return falla(repo, `error: rama de rastreo remoto '${k ?? ''}' no encontrada`);
+    const id = seg[k];
+    delete repo.seguimiento![k];
+    return ok(repo, `Eliminada la rama de rastreo remoto ${k} (era ${id}).`);
+  }
+  if (args.length === 1 && (args[0] === '-r' || args[0] === '--remotes')) return ok(repo, remotas().map((r) => `  ${r}`).join('\n'));
+  if (args.length === 1 && (args[0] === '-a' || args[0] === '--all')) {
+    const locales = branch(repo, []).salida;
+    return ok(repo, [locales, ...remotas().map((r) => `  remotes/${r}`)].filter(Boolean).join('\n'));
+  }
+  if (args.length === 1 && (args[0] === '-v' || args[0] === '-vv')) {
+    const doble = args[0] === '-vv';
+    const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
+    const nombres = [...repo.ordenRamas].sort();
+    const ancho = Math.max(...nombres.map((n) => n.length));
+    return ok(repo, nombres.map((n) => {
+      const id = repo.ramas[n];
+      const up = repo.upstream?.[n];
+      let marca = '';
+      if (up) {
+        const t = seg[up];
+        if (!t) marca = `[${doble ? `${up}: ` : ''}desaparecido] `;
+        else {
+          const [a, b] = adelanteAtras(repo, id, t);
+          const partes = [a ? `adelante ${a}` : '', b ? `detrás ${b}` : ''].filter(Boolean).join(', ');
+          marca = doble ? `[${up}${partes ? `: ${partes}` : ''}] ` : partes ? `[${partes}] ` : '';
+        }
+      }
+      return `${n === actual ? '*' : ' '} ${n.padEnd(ancho)} ${id} ${marca}${repo.commits[id].mensaje}`;
+    }).join('\n'));
+  }
+  const fijar = args.find((a) => a.startsWith('--set-upstream-to='))?.slice(18) ?? (args[0] === '-u' || args[0] === '--set-upstream-to' ? args[1] : undefined);
+  if (fijar !== undefined) {
+    const rama = (args[0] === '-u' || args[0] === '--set-upstream-to' ? args[2] : args[1]) ?? (repo.head.tipo === 'rama' ? repo.head.rama : undefined);
+    if (!rama || !(rama in repo.ramas)) return falla(repo, `fatal: la rama '${rama ?? 'HEAD'}' no existe`);
+    if (!(fijar in seg)) return falla(repo, `error: la petición de upstream '${fijar}' no es una rama\nayuda: Si planeas empujar una nueva rama local que seguirá a su contraparte\nayuda: remota, tal vez quieras usar "git push -u" para configurar el upstream.`);
+    repo.upstream ??= {};
+    repo.upstream[rama] = fijar;
+    return ok(repo, `rama '${rama}' configurada para hacer seguimiento a '${fijar}'.`);
+  }
+  if (args[0] === '--unset-upstream') {
+    const rama = args[1] ?? (repo.head.tipo === 'rama' ? repo.head.rama : '');
+    if (!repo.upstream?.[rama]) return falla(repo, `fatal: la rama '${rama}' no tiene información de upstream`);
+    delete repo.upstream[rama];
+    return ok(repo);
+  }
+  return null;
 }
 
 // ---------- shell ----------
@@ -457,7 +956,7 @@ function add(repo: Repo, args: string[]): Resultado {
 
 function nuevoCommit(repo: Repo, padres: string[], mensaje: string, arbol: Archivos): string {
   repo.contador++;
-  const id = hash(`${repo.contador}|${mensaje}|${padres.join(',')}|${JSON.stringify(arbol)}`);
+  const id = hash(`${repo.contador}|${mensaje}|${padres.join(',')}|${JSON.stringify(arbol)}${repo.sal ? `|${repo.sal}` : ''}`);
   repo.commits[id] = { id, padres, mensaje, arbol: { ...arbol }, orden: repo.contador, autor: repo.config['user.name'] ?? AUTOR.nombre };
   return id;
 }
@@ -540,6 +1039,10 @@ function commit(repo: Repo, args: string[]): Resultado {
 const nombreValido = (n: string) => /^(?!-)(?!.*\.\.)[A-Za-z0-9._\/-]+$/.test(n) && !n.endsWith('/') && !n.endsWith('.lock') && n !== 'HEAD';
 
 function branch(repo: Repo, args: string[]): Resultado {
+  if (args.length && args[0].startsWith('-') && !['-d', '--delete', '-D', '-m', '-M'].includes(args[0])) {
+    const r = branchRemotas(repo, args);
+    if (r) return r;
+  }
   if (args.length === 0) {
     const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
     const lineas = [...repo.ordenRamas].sort().map((r) => (r === actual ? `* ${r}` : `  ${r}`));
@@ -619,7 +1122,15 @@ function cambiar(repo: Repo, args: string[]): Resultado {
     }
     const r = crearRama(repo, nombre, resto[1]);
     if (r.error) return r;
-    return irARama(repo, nombre, `Cambiado a nueva rama '${nombre}'`);
+    // Si parte de una rama de seguimiento (origin/postres), la sigue
+    const desde = resto[1]?.replace(/^(refs\/)?remotes\//, '');
+    let aviso = '';
+    if (desde && desde in (repo.seguimiento ?? {})) {
+      repo.upstream = { ...repo.upstream, [nombre]: desde };
+      aviso = `rama '${nombre}' configurada para hacer seguimiento a '${desde}'.
+`;
+    }
+    return irARama(repo, nombre, `${aviso}Cambiado a nueva rama '${nombre}'`);
   }
   if (op === '--detach' || op === '-d') {
     const id = resolverCommit(repo, resto[0] ?? 'HEAD');
@@ -634,6 +1145,9 @@ function cambiar(repo: Repo, args: string[]): Resultado {
   if (!nombre) return falla(repo, 'fatal: falta el nombre de la rama; prueba con -c');
   if (repo.head.tipo === 'rama' && repo.head.rama === nombre) return ok(repo, `Ya en '${nombre}'`);
   if (!(nombre in repo.ramas)) {
+    // git switch postres, si solo existe origin/postres: crea la rama local y la deja siguiendo a la remota
+    const remotas = Object.keys(repo.seguimiento ?? {}).filter((k) => k.slice(k.indexOf('/') + 1) === nombre);
+    if (remotas.length === 1) return cambiar(repo, ['-c', nombre, remotas[0]]);
     const id = resolverCommit(repo, nombre);
     if (id) return falla(repo, `fatal: se esperaba una rama, se obtuvo el commit '${nombre}'\nayuda: Si quieres desacoplar HEAD en ese commit, prueba de nuevo con la opción --detach.`);
     return falla(repo, `fatal: referencia no válida: ${nombre}`);
@@ -1514,7 +2028,7 @@ function encabezadoRama(repo: Repo): string {
 }
 
 function status(repo: Repo): string {
-  const l = [encabezadoRama(repo)];
+  const l = [encabezadoRama(repo), ...infoSeguimiento(repo)];
   if (!commitDeHead(repo)) l.push('', 'No hay commits todavía');
   const prep = Object.entries(cambiosPreparados(repo));
   const trab = Object.entries(estadoTrabajo(repo));
@@ -1556,6 +2070,8 @@ function decoracion(repo: Repo, id: string): string {
   const partes = r.filter((n) => n !== actual);
   if (actual && repo.ramas[actual] === id) partes.unshift(`HEAD -> ${actual}`);
   if (repo.head.tipo === 'suelto' && repo.head.commit === id) partes.unshift('HEAD');
+  for (const k of Object.keys(repo.seguimiento ?? {}).sort()) if (repo.seguimiento![k] === id) partes.push(k);
+  for (const [r, rama] of Object.entries(repo.cabezas ?? {})) if (repo.seguimiento?.[`${r}/${rama}`] === id) partes.push(`${r}/HEAD`);
   for (const t of Object.keys(repo.tags ?? {}).sort()) if (repo.tags[t].id === id) partes.push(`tag: ${t}`);
   return partes.length ? ` (${partes.join(', ')})` : '';
 }
@@ -1608,7 +2124,7 @@ function log(repo: Repo, args: string[]): Resultado {
     else refs.push(a);
   }
   const inicios: string[] = [];
-  if (todas) inicios.push(...Object.values(repo.ramas));
+  if (todas) inicios.push(...Object.values(repo.ramas), ...Object.values(repo.seguimiento ?? {}));
   for (const r of refs) {
     const id = resolverCommit(repo, r);
     if (!id) return falla(repo, `fatal: argumento ambiguo '${r}': revisión desconocida o ruta fuera del árbol de trabajo.`);
