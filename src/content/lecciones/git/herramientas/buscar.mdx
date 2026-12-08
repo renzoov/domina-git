@@ -1,0 +1,123 @@
+---
+titulo: 'Buscar en el código y la historia'
+bloque: git
+seccion: herramientas
+tema: buscar
+minutos: 10
+resumen: 'Encontrar texto en los archivos con git grep, y commits en la historia por su mensaje (--grep), por un cambio de código (-S), por autor o por archivo.'
+intro: '¿En qué archivo se menciona el limón? ¿En qué commit desapareció? ¿Qué commits tocaron el ceviche? Git trae buscadores para el <b>código de ahora</b> y para <b>toda la historia</b>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Ninguno de estos comandos cambia el repositorio: el mapa no se mueve. Fíjate en la <b>salida</b>: <code>git grep</code> devuelve líneas de archivos; <code>git log</code> con filtros devuelve commits.'
+comandos:
+  - comando: git grep "texto"
+    que: 'Busca el texto en los archivos con seguimiento. Con <code>-n</code> muestra el número de línea; con <code>-i</code> ignora mayúsculas.'
+  - comando: git grep "texto" <commit>
+    que: 'Busca en los archivos tal como estaban en ese commit.'
+  - comando: git log --grep "texto"
+    que: 'Commits cuyo <b>mensaje</b> contiene el texto.'
+  - comando: git log -S "texto"
+    que: 'Commits que <b>añadieron o quitaron</b> ese texto del código.'
+  - comando: git log --author "nombre"
+    que: 'Commits de esa persona.'
+  - comando: git log -- <archivo>
+    que: 'Commits que cambiaron ese archivo.'
+sintomas:
+  - sintoma: '<code>git grep</code> no encuentra un archivo que sí tiene el texto'
+    solucion: 'Solo busca en archivos con seguimiento. Si el archivo es nuevo, haz <code>git add</code>, o usa <code>git grep --untracked</code>.'
+  - sintoma: '<code>git log -S</code> no muestra un commit que cambió esa línea'
+    solucion: '<code>-S</code> solo cuenta commits donde el texto aparece más o menos veces. Si solo se movió o cambió algo a su lado, prueba <code>git log -G "texto"</code>, que mira cualquier línea cambiada que lo contenga.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-buscar"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'echo "Lomo saltado con limón al final" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+    'echo "Ceviche con lima" > ceviche.html', 'git commit -am "Cambia limón por lima en el ceviche"',
+    'echo "Ají de gallina" > aji.html', 'git add .', 'git commit -m "Añade la receta de ají de gallina"',
+  ]}
+  inicio="Cinco commits de recetas. Vas a buscar el limón por todas partes."
+  pasos={[
+    { cmd: 'git grep -n limón', texto: '<code>git grep</code> busca en los archivos de ahora: solo el lomo saltado lo menciona, en la línea 1.' },
+    { cmd: 'git grep limón HEAD~3', texto: 'Con un commit al final, busca en los archivos de ese momento: antes, el ceviche también llevaba limón.' },
+    { cmd: 'git log --oneline -S limón', texto: '<code>-S</code> encuentra los commits que <b>añadieron o quitaron</b> el texto. Entre ellos, el que lo cambió por lima en el ceviche.' },
+    { cmd: 'git log --oneline --grep Añade', texto: '<code>--grep</code> filtra por el <b>mensaje</b> del commit, no por el código.' },
+    { cmd: 'git log --oneline -- ceviche.html', texto: 'Con <code>--</code> y un archivo, solo los commits que cambiaron ese archivo.' },
+  ]}
+/>
+
+## Buscar en el código: git grep
+
+Funciona como el buscador de tu editor, pero solo mira los archivos que Git sigue (nada de `node_modules` ni archivos ignorados).
+
+<Terminal codigo={`
+$ git grep -n limón
+lomo.html:1:Lomo saltado con limón al final
+$ git grep -i -c ceviche
+ceviche.html:1
+$ git grep limón HEAD~3
+HEAD~3:ceviche.html:Ceviche con limón
+`} />
+
+| Opción | Hace |
+|---|---|
+| `-n` | Muestra el número de línea |
+| `-i` | No distingue mayúsculas de minúsculas |
+| `-l` | Solo los nombres de archivo |
+| `-c` | Cuántas líneas coinciden en cada archivo |
+
+## Buscar en la historia: git log con filtros
+
+Cuatro preguntas, cuatro filtros. Todos se combinan entre sí y con `--oneline`:
+
+- **¿Qué commit habla de X?** → `git log --grep "X"` busca en el **mensaje**.
+- **¿Qué commit metió o sacó X del código?** → `git log -S "X"` busca en el **contenido** de los cambios.
+- **¿Qué hizo Luis?** → `git log --author "Luis"`.
+- **¿Quién tocó este archivo?** → `git log -- archivo`.
+
+<Terminal codigo={`
+$ git log --oneline -S limón
+4d2c9e1 Cambia limón por lima en el ceviche
+b7a01f3 Añade la receta de lomo saltado
+3c7e0b2 Añade la receta de ceviche
+`} />
+
+`-S` es el detective de la historia: «¿cuándo desapareció esta función?» se responde con `git log -S "nombreDeLaFuncion"`. Luego, `git show` al commit para ver el cambio completo.
+
+<Nota titulo="Y para una línea concreta">
+
+Si ya sabes qué línea te interesa, `git blame` (la lección anterior) te dice qué commit la dejó así. `grep` y `log -S` sirven cuando aún no sabes dónde buscar.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="herramientas-buscar-grep-log"
+    pregunta="Quieres saber en qué commit se borró la palabra <code>oferta</code> de la página. ¿Qué usas?"
+    opciones={['<code>git log -S oferta</code>', '<code>git grep oferta</code>', '<code>git log --grep oferta</code>', '<code>git blame oferta</code>']}
+    correcta={0}
+    explicacion="<code>-S</code> encuentra los commits que cambiaron cuántas veces aparece el texto: el que la borró está ahí. <code>git grep</code> solo mira los archivos de ahora, y <code>--grep</code> mira los mensajes."
+  />
+  <Opciones
+    id="herramientas-buscar-mensaje"
+    pregunta="¿Qué hace <code>git log --grep arreglo</code>?"
+    opciones={['Lista los commits cuyo mensaje contiene «arreglo»', 'Busca «arreglo» en los archivos', 'Lista los commits que cambiaron un archivo llamado arreglo', 'Lista los commits de la rama arreglo']}
+    correcta={0}
+    explicacion="<code>--grep</code> filtra por el mensaje del commit."
+  />
+  <EscribeComando
+    id="herramientas-buscar-escribir"
+    enunciado="Busca la palabra <code>precio</code> en los archivos del proyecto mostrando el número de línea."
+    respuestas={['git grep -n precio', 'git grep -n "precio"', 'git grep precio -n', 'git grep --line-number precio']}
+    pista="<code>git grep</code> con la opción que muestra números de línea."
+    explicacion="<code>-n</code> añade el número de línea a cada coincidencia."
+  />
+</Ejercicios>

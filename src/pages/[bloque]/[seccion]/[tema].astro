@@ -210,6 +210,12 @@ const urlReporte = reportarLeccion(aqui, d.titulo);
   .prosa :global(p), .prosa :global(li) { max-width: var(--medida); }
   .prosa :global(strong) { color: var(--texto); }
   .prosa :global(pre.astro-code) { background: var(--hondo) !important; border: 2px solid var(--borde); border-radius: 10px; padding: 12px 16px; overflow-x: auto; font-size: 14px; max-width: var(--medida); }
+  /* Tablas: bloque con scroll propio para no desbordar en móvil */
+  .prosa :global(table) { display: block; max-width: var(--medida); overflow-x: auto; margin: 20px 0; border-collapse: collapse; font-size: 14px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); }
+  .prosa :global(th), .prosa :global(td) { padding: 9px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--borde); }
+  .prosa :global(th) { color: var(--texto); font-weight: 600; background: var(--superficie); white-space: nowrap; }
+  .prosa :global(tr:last-child td) { border-bottom: 0; }
+  .prosa :global(td code) { white-space: nowrap; }
   .prosa :global(h2 code), .prosa :global(h3 code) { font: inherit; background: none; padding: 0; color: var(--codigo); }
 
   .ficha { margin-top: 44px; max-width: var(--medida); }

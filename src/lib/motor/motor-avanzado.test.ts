@@ -378,3 +378,90 @@ test('blame: cada línea con el commit y la persona que la escribió', () => {
   assert.equal(ejecutar(r, 'git blame nada.txt').error, true);
   assert.match(ejecutar(r, 'git log -1 HEAD~2').salida, /Author: Ana García/);
 });
+
+// ---------- buscar, bisect y referencias ----------
+
+const recetario = () => t(repoVacio(), [
+  'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión"',
+  'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade ceviche"',
+  'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade lomo"',
+  'echo "Ceviche con LIMA" > ceviche.html', 'git commit -am "Cambia limón por lima en el ceviche"',
+  'echo "Ají de gallina" > aji.html', 'git add .', 'git commit -m "Añade ají"',
+]).repo;
+
+test('git grep: en los archivos, con -n, -i, -l y en un commit', () => {
+  const r = recetario();
+  assert.equal(ejecutar(r, 'git grep Ceviche').salida, 'ceviche.html:Ceviche con LIMA');
+  assert.equal(ejecutar(r, 'git grep -n -i lima').salida, 'ceviche.html:1:Ceviche con LIMA');
+  assert.deepEqual(ejecutar(r, 'git grep -l a').salida.split('\n'), ['aji.html', 'index.html', 'lomo.html']); // «Ceviche con LIMA» no tiene «a» minúscula
+  assert.equal(ejecutar(r, 'git grep limón HEAD~2').salida, 'HEAD~2:ceviche.html:Ceviche con limón');
+  assert.equal(ejecutar(r, 'git grep pizza').salida, '');
+});
+
+test('git log: --grep, -S, --author y -- archivo', () => {
+  const r = recetario();
+  const msgs = (l: string) => ejecutar(r, l).salida.split('\n').map((x) => x.replace(/^\w+ (\(.*?\) )?/, ''));
+  assert.deepEqual(msgs('git log --oneline --grep Añade'), ['Añade ají', 'Añade lomo', 'Añade ceviche']);
+  assert.deepEqual(msgs('git log --oneline -i --grep "LIMÓN"'), ['Cambia limón por lima en el ceviche']);
+  assert.deepEqual(msgs('git log --oneline -S limón'), ['Cambia limón por lima en el ceviche', 'Añade ceviche']);
+  assert.deepEqual(msgs('git log --oneline -- ceviche.html'), ['Cambia limón por lima en el ceviche', 'Añade ceviche']);
+  assert.equal(ejecutar(r, 'git log --oneline --author Nadie').salida, '');
+});
+
+test('git bisect: encuentra el primer commit malo y vuelve con reset', () => {
+  let r = recetario();
+  const culpable = resolverCommit(r, 'HEAD~1')!;
+  let s = ejecutar(r, 'git bisect start');
+  assert.equal(s.error, false, s.salida);
+  r = t(s.repo, ['git bisect bad']).repo;
+  s = ejecutar(r, 'git bisect good HEAD~4');
+  assert.match(s.salida, /^Biseccionando: falta(n \d+ revisiones| 1 revisión) por probar/);
+  assert.equal(s.repo.head.tipo, 'suelto');
+  r = s.repo;
+  // Responder según si el ceviche lleva "LIMA" (el error que buscamos)
+  for (let i = 0; i < 5 && !/primer commit malo/.test(s.salida); i++) {
+    s = ejecutar(r, (r.trabajo['ceviche.html'] ?? '').includes('LIMA') ? 'git bisect bad' : 'git bisect good');
+    r = s.repo;
+  }
+  assert.match(s.salida, new RegExp(`^${culpable} es el primer commit malo`));
+  const fin = ejecutar(r, 'git bisect reset');
+  assert.match(fin.salida, /Cambiado a rama 'main'$/);
+  assert.equal(fin.repo.head.tipo === 'rama' && fin.repo.head.rama, 'main');
+  assert.equal(fin.repo.bisect, null);
+  assert.equal(ejecutar(recetario(), 'git bisect bad').error, true);
+});
+
+test('referencias: cat .git/HEAD, .git/refs y git rev-parse', () => {
+  let r = t(recetario(), ['git tag v1.0', 'git switch -c postres']).repo;
+  assert.equal(ejecutar(r, 'cat .git/HEAD').salida, 'ref: refs/heads/postres');
+  assert.equal(ejecutar(r, 'cat .git/refs/heads/main').salida, resolverCommit(r, 'main'));
+  assert.equal(ejecutar(r, 'cat .git/refs/tags/v1.0').salida, resolverCommit(r, 'v1.0'));
+  assert.equal(ejecutar(r, 'git rev-parse HEAD~1').salida, resolverCommit(r, 'HEAD~1'));
+  assert.equal(ejecutar(r, 'git rev-parse --abbrev-ref HEAD').salida, 'postres');
+  r = ejecutar(r, 'git switch --detach HEAD~2').repo;
+  assert.equal(ejecutar(r, 'cat .git/HEAD').salida, resolverCommit(r, 'HEAD'));
+});
+
+test('objetos: cat-file -t/-p/-s, ls-tree y hash-object', () => {
+  const r = t(repoVacio(), ['git init', 'echo "Recetario" > index.html', 'mkdir css', 'echo "body {}" > css/estilos.css', 'git add .', 'git commit -m "Primera versión"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade ceviche"']).repo;
+  assert.equal(ejecutar(r, 'git cat-file -t HEAD').salida, 'commit');
+  const commit = ejecutar(r, 'git cat-file -p HEAD').salida.split('\n');
+  assert.match(commit[0], /^tree \w{7}$/);
+  assert.equal(commit[1], `parent ${resolverCommit(r, 'HEAD~1')}`);
+  assert.equal(commit.at(-1), 'Añade ceviche');
+  const arbol = ejecutar(r, 'git cat-file -p HEAD^{tree}').salida.split('\n');
+  assert.deepEqual(arbol.map((l) => l.replace(/ \w{7}\t/, ' * ')), ['100644 blob * ceviche.html', '040000 tree * css', '100644 blob * index.html']);
+  assert.equal(ejecutar(r, 'git ls-tree HEAD').salida, arbol.join('\n'));
+  const blob = arbol[2].split(/\s/)[2];
+  assert.equal(ejecutar(r, `git cat-file -t ${blob}`).salida, 'blob');
+  assert.equal(ejecutar(r, `git cat-file -p ${blob}`).salida, 'Recetario');
+  assert.equal(ejecutar(r, 'git cat-file -s HEAD:index.html').salida, '10');
+  assert.equal(ejecutar(r, 'git hash-object index.html').salida, blob);
+  // El mismo contenido es el mismo blob, en cualquier commit
+  assert.equal(ejecutar(r, 'git rev-parse HEAD~1:index.html').error, true); // rev-parse con ruta no se simula
+  assert.equal(ejecutar(r, 'git cat-file -p HEAD~1^{tree}').salida.includes(blob), true);
+  assert.equal(ejecutar(r, 'git ls-tree HEAD:css').salida.split('	')[1], 'estilos.css');
+  assert.equal(ejecutar(r, 'git cat-file -t HEAD:css').salida, 'tree');
+  assert.equal(ejecutar(r, 'git cat-file -t nada').error, true);
+});

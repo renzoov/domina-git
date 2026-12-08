@@ -1,0 +1,122 @@
+---
+titulo: 'Configuración útil'
+bloque: git
+seccion: herramientas
+tema: configuracion-util
+minutos: 10
+resumen: 'Los tres niveles de configuración de Git (sistema, global y local), cómo ver de dónde sale cada valor y un puñado de ajustes que hacen el día a día más cómodo.'
+intro: 'Ya configuraste tu nombre, tu correo y tu editor. Git tiene cientos de opciones más; aquí van las pocas que de verdad cambian tu día a día, y cómo saber qué valor está usando Git y de dónde lo saca.'
+comandos:
+  - comando: git config --list --show-origin
+    que: 'Todos los valores y el archivo de donde sale cada uno.'
+  - comando: git config --global --edit
+    que: 'Abre tu configuración global en el editor.'
+  - comando: git config user.email "otro@correo.com"
+    que: 'Sin <code>--global</code>: cambia el valor solo para este repositorio.'
+    antidoto: '<code>git config --unset user.email</code> lo quita y vuelve a valer el global.'
+  - comando: git config --global pull.rebase true
+    que: '<code>git pull</code> hará rebase en vez de crear commits de fusión.'
+  - comando: git config --global rerere.enabled true
+    que: 'Git recuerda cómo resolviste un conflicto y lo repite si vuelve a aparecer.'
+sintomas:
+  - sintoma: 'Mis commits del trabajo salen con mi correo personal'
+    solucion: 'Dentro del repositorio del trabajo: <code>git config user.email "tu@empresa.com"</code>. El valor local gana al global.'
+  - sintoma: 'No sé por qué Git usa cierto valor'
+    solucion: '<code>git config --show-origin user.email</code> te dice en qué archivo está definido.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Tres niveles
+
+Git lee la configuración de tres sitios, y el más cercano al proyecto gana:
+
+| Nivel | Opción | Archivo | Afecta a |
+|---|---|---|---|
+| Sistema | `--system` | junto a la instalación de Git | Todos los usuarios del equipo |
+| Global | `--global` | `~/.gitconfig` | Todos **tus** repositorios |
+| Local | (ninguna) | `.git/config` | Solo **este** repositorio |
+
+El caso típico: tu correo personal en global y el del trabajo en local, dentro del repositorio del trabajo.
+
+<Terminal codigo={`
+$ git config --global user.email "ana@ejemplo.com"
+$ cd recetario-de-la-empresa
+$ git config user.email "ana.garcia@empresa.com"
+$ git config --show-origin user.email
+file:.git/config        ana.garcia@empresa.com
+`} />
+
+## Ver y editar todo
+
+<Terminal codigo={`
+$ git config --list --show-origin
+file:C:/Users/ana/.gitconfig    user.name=Ana García
+file:C:/Users/ana/.gitconfig    user.email=ana@ejemplo.com
+file:C:/Users/ana/.gitconfig    init.defaultbranch=main
+file:.git/config                core.bare=false
+$ git config --global --edit
+`} />
+
+`--edit` abre el archivo en tu editor. Es un archivo de texto sencillo, por secciones:
+
+<Terminal codigo={`
+[user]
+	name = Ana García
+	email = ana@ejemplo.com
+[init]
+	defaultBranch = main
+[alias]
+	st = status -s
+`} />
+
+## Ajustes que vale la pena activar
+
+<Terminal codigo={`
+$ git config --global pull.rebase true
+$ git config --global rebase.autoStash true
+$ git config --global fetch.prune true
+$ git config --global merge.conflictStyle zdiff3
+$ git config --global rerere.enabled true
+$ git config --global help.autocorrect prompt
+`} />
+
+- **`pull.rebase true`**: al traer cambios con `git pull`, tus commits se reaplican encima en lugar de crear un commit de fusión. Historia más limpia (lo verás con GitHub).
+- **`rebase.autoStash true`**: antes de un rebase, guarda tus cambios en el stash y los recupera al terminar.
+- **`fetch.prune true`**: al traer cambios, borra las referencias a ramas que ya no existen en el servidor.
+- **`merge.conflictStyle zdiff3`**: en un conflicto, además de «lo tuyo» y «lo suyo», muestra cómo estaba el texto **antes** de que los dos lo cambiaran. Ayuda mucho a resolver.
+- **`rerere.enabled true`**: *reuse recorded resolution*. Si resuelves un conflicto y vuelve a aparecer el mismo (por ejemplo, al repetir un rebase), Git lo resuelve igual.
+- **`help.autocorrect prompt`**: si escribes `git stauts`, te pregunta si quisiste decir `status`.
+
+<Nota titulo="Ni más ni menos">
+
+No copies configuraciones enormes de internet sin entenderlas: cada opción cambia cómo se comporta Git y luego no sabrás por qué hace lo que hace. Añade un ajuste cuando resuelva un problema que ya tuviste.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="herramientas-config-gana"
+    pregunta="Tienes <code>user.email</code> en global y otro distinto en local (en el repositorio). ¿Cuál usa Git en ese repositorio?"
+    opciones={['El local', 'El global', 'Los dos', 'Da un error']}
+    correcta={0}
+    explicacion="El nivel más cercano al proyecto gana: local sobre global, global sobre sistema."
+  />
+  <Opciones
+    id="herramientas-config-global"
+    pregunta="¿Dónde guarda Git la configuración <code>--global</code>?"
+    opciones={['En <code>~/.gitconfig</code>, en tu carpeta personal', 'En <code>.git/config</code> de cada repositorio', 'En GitHub', 'En la carpeta de instalación de Git']}
+    correcta={0}
+    explicacion="La global es tuya y sirve en todos tus repositorios; la local vive en <code>.git/config</code>."
+  />
+  <EscribeComando
+    id="herramientas-config-origen"
+    enunciado="Lista toda la configuración mostrando de qué archivo sale cada valor."
+    respuestas={['git config --list --show-origin', 'git config --show-origin --list', 'git config -l --show-origin', 'git config --show-origin -l']}
+    pista="<code>git config --list</code> con la opción que muestra el origen."
+    explicacion="<code>--show-origin</code> antepone el archivo a cada valor."
+  />
+</Ejercicios>

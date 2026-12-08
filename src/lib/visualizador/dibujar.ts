@@ -8,6 +8,8 @@ import { alcanzables, cambiosPreparados, commitDeHead, estadoTrabajo, type Repo 
 export const COLORES_LINEA = ['#F5A524', '#5B9DFF', '#45C08A', '#B48CF0', '#F25F5C', '#4FC3C8'];
 const HEAD = '#F25F5C';
 const ETIQUETA = '#E6DFC8'; // tags: carteles fijos, color hueso
+const MALO = '#FF9F7A'; // git bisect
+const BUENO = '#45C08A';
 const TENUE = '#9CA1AA';
 
 const COLX = 96;
@@ -86,6 +88,16 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
     const lista = etiquetas.get(t.id) ?? [];
     lista.push({ texto: `◆ ${nombre}`, color: ETIQUETA, head: false });
     etiquetas.set(t.id, lista);
+  }
+  // git bisect: los commits ya marcados como buenos y el malo
+  if (repo.bisect) {
+    const marcar = (id: string, texto: string, color: string) => {
+      const lista = etiquetas.get(id) ?? [];
+      lista.push({ texto, color, head: false });
+      etiquetas.set(id, lista);
+    };
+    if (repo.bisect.malo) marcar(repo.bisect.malo, '✗ malo', MALO);
+    for (const g of repo.bisect.buenos) marcar(g, '✓ bueno', BUENO);
   }
   if (repo.head.tipo === 'suelto') {
     const lista = etiquetas.get(repo.head.commit) ?? [];
@@ -239,6 +251,7 @@ export function dibujarAreas(repo: Repo): string {
     <section class="area area-repo"><h4>Repositorio</h4>
       ${headId ? `<p class="a-ref"><b>${esc(ref)}</b> → ${headId}</p>` : ''}
       ${repo.fusion ? `<p class="a-fusion">Fusión a medias con <b>${esc(repo.fusion.rama)}</b></p>` : ''}
+      ${repo.bisect ? `<p class="a-bisect">Bisección en curso${repo.bisect.malo && repo.bisect.buenos.length ? ': prueba este commit y márcalo' : ''}</p>` : ''}
       ${repo.stash?.length ? `<p class="a-stash">Stash: ${repo.stash.map((g, i) => `<span title="${esc(g.mensaje)}">stash@{${i}}</span>`).join(' ')}</p>` : ''}
       <ul>${enRepo.join('') || vacio('sin commits')}</ul></section>
   </div>`;

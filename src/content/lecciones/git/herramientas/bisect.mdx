@@ -1,0 +1,135 @@
+---
+titulo: 'git bisect: encontrar el commit que rompió algo'
+bloque: git
+seccion: herramientas
+tema: bisect
+minutos: 12
+resumen: 'Encontrar con git bisect el primer commit que introdujo un error, con una búsqueda binaria: marcas commits como buenos o malos y Git parte la historia por la mitad cada vez.'
+intro: 'Hace dos semanas el ceviche llevaba limón; hoy lleva lima y nadie sabe desde cuándo. Hay decenas de commits en medio. <code>git bisect</code> encuentra el culpable probando <b>muy pocos</b> commits: cada respuesta tuya descarta la mitad de los sospechosos.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Mira los carteles <b>✓ bueno</b> y <b>✗ malo</b> en el mapa, y cómo <b>HEAD</b> salta solo al commit del medio de los que quedan. Al final, <code>git bisect reset</code> te devuelve a tu rama.'
+comandos:
+  - comando: git bisect start
+    que: 'Empieza la búsqueda.'
+    antidoto: '<code>git bisect reset</code> la termina y vuelve a donde estabas.'
+  - comando: git bisect bad [<commit>]
+    que: 'Marca el commit (por defecto, el actual) como malo: ya tiene el error.'
+  - comando: git bisect good <commit>
+    que: 'Marca un commit como bueno: todavía no tenía el error.'
+  - comando: git bisect reset
+    que: 'Termina y vuelve a la rama en la que estabas.'
+  - comando: git bisect run <script>
+    que: 'Automatiza las respuestas con un script que termina en 0 (bueno) o distinto de 0 (malo).'
+sintomas:
+  - sintoma: 'Me equivoqué al marcar un commit'
+    solucion: 'Mira lo marcado con <code>git bisect log</code>. Guárdalo en un archivo, borra la línea equivocada y repite con <code>git bisect replay archivo</code>. O empieza de nuevo: <code>git bisect reset</code> y <code>start</code>.'
+  - sintoma: 'Un commit del medio no se puede probar (no compila por otro motivo)'
+    solucion: '<code>git bisect skip</code> lo salta y Git elige otro cercano.'
+  - sintoma: 'Terminé y estoy «en HEAD suelto»'
+    solucion: 'Olvidaste <code>git bisect reset</code>: te devuelve a tu rama.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-bisect"
+  preparacion={[
+    'git init', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+    'echo "Ají de gallina" > aji.html', 'git add .', 'git commit -m "Añade la receta de ají de gallina"',
+    'echo "Ceviche con lima" > ceviche.html', 'git commit -am "Ordena los ingredientes"',
+    'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+    'echo "Suspiro limeño" > postres.html', 'git add .', 'git commit -m "Añade los postres"',
+    'echo "Recetario" > index.html', 'git add .', 'git commit -m "Añade la portada"',
+  ]}
+  inicio="Siete commits. Hoy el ceviche dice «lima» y debería decir «limón». El primero estaba bien. ¿Quién lo cambió?"
+  pasos={[
+    { cmd: 'git bisect start', texto: 'Empiezas la búsqueda.' },
+    { cmd: 'git bisect bad', texto: 'El commit actual tiene el error: lo marcas como <b>malo</b>.' },
+    { cmd: 'git bisect good HEAD~6', texto: 'El primer commit estaba bien: <b>bueno</b>. Git salta solo al commit del medio de los sospechosos.' },
+    { cmd: 'cat ceviche.html', texto: 'Lo pruebas: aquí ya dice «lima».' },
+    { cmd: 'git bisect bad', texto: 'Es <b>malo</b>: el culpable está aquí o antes. Git salta a la mitad de lo que queda.' },
+    { cmd: 'cat ceviche.html', texto: 'Aquí todavía dice «limón».' },
+    { cmd: 'git bisect good', texto: '<b>Bueno</b>: el culpable es posterior. Otro salto.' },
+    { cmd: 'cat ceviche.html', texto: 'Todavía «limón».' },
+    { cmd: 'git bisect good', texto: 'Ya no quedan sospechosos: Git anuncia el <b>primer commit malo</b>, «Ordena los ingredientes», que cambió algo más que el orden.' },
+    { cmd: 'git bisect reset', texto: 'Terminas: vuelves a <code>main</code>, donde estabas.' },
+  ]}
+/>
+
+## La idea: partir por la mitad
+
+Si sabes que el commit 1 estaba bien y el 100 está mal, el culpable es uno entre 99. En vez de probarlos uno por uno, pruebas el 50: si está mal, el culpable está entre 2 y 50; si está bien, entre 51 y 100. Cada prueba descarta la mitad.
+
+Con 100 commits bastan unas **7 pruebas**; con 1000, unas **10**.
+
+## Una sesión completa
+
+<Terminal codigo={`
+$ git bisect start
+$ git bisect bad
+$ git bisect good a1b2c3d
+Biseccionando: faltan 2 revisiones por probar después de esta (aproximadamente 2 pasos)
+[9f3e7a1] Ordena los ingredientes
+$ git bisect bad
+Biseccionando: falta 1 revisión por probar después de esta (aproximadamente 1 paso)
+[5b1c0d2] Añade la receta de lomo saltado
+$ git bisect good
+Biseccionando: faltan 0 revisiones por probar después de esta (aproximadamente 0 pasos)
+[c9a0709] Añade la receta de ají de gallina
+$ git bisect good
+9f3e7a1 es el primer commit malo
+$ git bisect reset
+`} />
+
+En cada parada, Git cambia tus archivos a ese commit. Tú **pruebas** (abres la página, corres los tests…) y respondes `good` o `bad`. Mientras dura, estás en HEAD suelto: es normal.
+
+Para marcar el bueno puedes usar un hash, una etiqueta (`git bisect good v1.0`) o algo como `HEAD~20`. También puedes darlo todo al empezar: `git bisect start HEAD v1.0` (primero el malo, luego el bueno).
+
+## Que lo pruebe un script
+
+Si el error se puede comprobar con un comando, Git hace todo solo:
+
+<Terminal codigo={`
+$ git bisect start HEAD v1.0
+$ git bisect run npm test
+…
+9f3e7a1 es el primer commit malo
+`} />
+
+El script debe terminar con código 0 si el commit está bien y con otro número si está mal.
+
+<Nota titulo="Por qué importan los commits pequeños">
+
+Bisect te lleva hasta **un commit**. Si ese commit tiene tres líneas, el error salta a la vista; si tiene 2000 líneas mezclando diez cosas, encontrarlo sigue siendo difícil. Es otra razón para hacer commits pequeños y con un solo propósito.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="herramientas-bisect-cuantas"
+    pregunta="Entre un commit bueno y uno malo hay unos 1000 commits. ¿Cuántas pruebas necesita bisect, aproximadamente?"
+    opciones={['Unas 10', 'Unas 500', '1000', 'Unas 100']}
+    correcta={0}
+    explicacion="Cada prueba divide los sospechosos a la mitad: 1000, 500, 250… en unas 10 pruebas queda uno."
+  />
+  <Opciones
+    id="herramientas-bisect-reset"
+    pregunta="Bisect encontró al culpable. ¿Qué haces para volver a tu rama?"
+    opciones={['<code>git bisect reset</code>', '<code>git bisect good</code>', '<code>git reset --hard</code>', 'Nada: ya estás en tu rama']}
+    correcta={0}
+    explicacion="Durante la búsqueda estás en HEAD suelto. <code>git bisect reset</code> termina la sesión y te devuelve a donde estabas."
+  />
+  <EscribeComando
+    id="herramientas-bisect-good"
+    enunciado="Ya empezaste la bisección y marcaste el commit actual como malo. Marca la etiqueta <code>v1.0</code> como buena."
+    respuestas={['git bisect good v1.0']}
+    pista="<code>git bisect</code> + la palabra para «bueno» + el commit."
+    explicacion="Con un bueno y un malo, Git empieza a saltar por la mitad."
+  />
+</Ejercicios>

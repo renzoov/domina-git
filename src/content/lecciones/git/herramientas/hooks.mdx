@@ -1,0 +1,157 @@
+---
+titulo: 'Hooks locales'
+bloque: git
+seccion: herramientas
+tema: hooks
+minutos: 11
+resumen: 'Ejecutar scripts automáticamente antes o después de un commit con los hooks de Git: pre-commit para revisar el código, commit-msg para revisar el mensaje, y cómo compartirlos con tu equipo.'
+intro: 'Cada vez que haces un commit, Git puede ejecutar antes un script tuyo: revisar que no quede un <code>console.log</code>, pasar el formateador o comprobar el mensaje. Si el script falla, el commit no se hace. Estos scripts se llaman <b>hooks</b> («ganchos»).'
+comandos:
+  - comando: .git/hooks/pre-commit
+    que: 'Se ejecuta antes de crear el commit. Si termina con un código distinto de 0, el commit se cancela.'
+  - comando: .git/hooks/commit-msg
+    que: 'Recibe el archivo con el mensaje del commit; puede rechazarlo.'
+  - comando: git commit --no-verify
+    que: 'Hace el commit sin ejecutar <code>pre-commit</code> ni <code>commit-msg</code>. Úsalo con cuidado.'
+  - comando: git config core.hooksPath <carpeta>
+    que: 'Usa los hooks de esa carpeta del proyecto en lugar de <code>.git/hooks</code>. Así se comparten con el repositorio.'
+sintomas:
+  - sintoma: 'Creé el hook pero no se ejecuta'
+    solucion: 'En macOS y Linux necesita permiso de ejecución: <code>chmod +x .git/hooks/pre-commit</code>. Revisa también que el nombre sea exacto, sin <code>.sample</code> ni extensión.'
+  - sintoma: 'Mis compañeros no tienen mis hooks'
+    solucion: '<code>.git/hooks</code> no se sube con el repositorio. Guarda los hooks en una carpeta del proyecto (por ejemplo <code>.githooks/</code>) y que cada uno ejecute <code>git config core.hooksPath .githooks</code>.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import SistemaOperativo from '../../../../components/SistemaOperativo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Dónde viven
+
+Todo repositorio trae una carpeta `.git/hooks` llena de ejemplos:
+
+<Terminal codigo={`
+$ ls .git/hooks
+applypatch-msg.sample   pre-commit.sample     pre-push.sample
+commit-msg.sample       pre-merge-commit.sample  pre-rebase.sample
+post-update.sample      prepare-commit-msg.sample  update.sample
+`} />
+
+Los que terminan en `.sample` están apagados. Un hook se activa cuando existe un archivo con el nombre exacto (`pre-commit`, sin extensión) y se puede ejecutar.
+
+## Tu primer hook: pre-commit
+
+Este hook impide confirmar archivos que todavía tengan la palabra `PENDIENTE`:
+
+<Terminal codigo={`
+#!/bin/sh
+# .git/hooks/pre-commit
+if git diff --cached | grep -q "PENDIENTE"; then
+  echo "Hay un PENDIENTE en los cambios preparados. Resuélvelo antes del commit."
+  exit 1
+fi
+exit 0
+`} />
+
+La clave está en el final: **`exit 0`** deja seguir el commit; **cualquier otro número** lo cancela. `git diff --cached` muestra lo que está en staging, que es justo lo que va a entrar en el commit.
+
+Para activarlo, guárdalo como `.git/hooks/pre-commit` y dale permiso de ejecución:
+
+<SistemaOperativo id="hooks-permiso">
+<div slot="windows">
+
+En Windows, Git ejecuta los hooks con su propio intérprete (el de Git Bash): basta con que el archivo exista, empiece con `#!/bin/sh` y no tenga extensión.
+
+</div>
+<div slot="macos">
+
+Ejecuta `chmod +x .git/hooks/pre-commit` para darle permiso de ejecución.
+
+</div>
+<div slot="linux">
+
+Ejecuta `chmod +x .git/hooks/pre-commit` para darle permiso de ejecución.
+
+</div>
+</SistemaOperativo>
+
+Y a probar:
+
+<Terminal codigo={`
+$ git commit -m "Añade la receta de causa"
+Hay un PENDIENTE en los cambios preparados. Resuélvelo antes del commit.
+$ git log --oneline -1
+4d2c9e1 Cambia limón por lima en el ceviche
+`} />
+
+El commit no se hizo: el último sigue siendo el anterior.
+
+## Los hooks más usados
+
+| Hook | Cuándo se ejecuta | Para qué |
+|---|---|---|
+| `pre-commit` | Antes de crear el commit | Formatear, revisar errores, buscar secretos |
+| `commit-msg` | Después de escribir el mensaje | Exigir un formato de mensaje |
+| `pre-push` | Antes de `git push` | Pasar los tests antes de subir |
+| `post-merge` | Después de una fusión | Reinstalar dependencias si cambiaron |
+
+Un ejemplo de `commit-msg`, que rechaza mensajes de menos de 10 caracteres. Git le pasa la ruta del archivo con el mensaje en `$1`:
+
+<Terminal codigo={`
+#!/bin/sh
+# .git/hooks/commit-msg
+if [ "$(head -n 1 "$1" | wc -c)" -lt 11 ]; then
+  echo "El mensaje es muy corto: explica qué cambia el commit."
+  exit 1
+fi
+`} />
+
+## Saltarse un hook
+
+`git commit --no-verify` (o `-n`) hace el commit sin ejecutar `pre-commit` ni `commit-msg`. Sirve para una emergencia, pero si lo usas a menudo, el hook está estorbando más de lo que ayuda: arréglalo.
+
+## Compartir los hooks con tu equipo
+
+`.git/hooks` es **tuyo**: no viaja con `git push` ni con `git clone`. Para que todos usen los mismos:
+
+<Terminal codigo={`
+$ mkdir .githooks
+$ mv .git/hooks/pre-commit .githooks/
+$ git config core.hooksPath .githooks
+$ git add .githooks
+$ git commit -m "Comparte el hook de pre-commit"
+`} />
+
+Cada persona del equipo ejecuta `git config core.hooksPath .githooks` una vez después de clonar. En proyectos de JavaScript es habitual que una herramienta como **Husky** lo haga sola al instalar las dependencias.
+
+<Nota titulo="Los hooks locales son una ayuda, no una garantía">
+
+Cualquiera puede saltárselos con `--no-verify` o no configurarlos. Para reglas que se deben cumplir siempre (que pasen los tests antes de fusionar, por ejemplo), la revisión se hace en el servidor: lo verás en el bloque de **GitHub Actions**.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="herramientas-hooks-exit"
+    pregunta="Un hook <code>pre-commit</code> termina con <code>exit 1</code>. ¿Qué pasa?"
+    opciones={['El commit se cancela', 'El commit se hace con una advertencia', 'El commit se hace y luego se deshace', 'Git borra los cambios preparados']}
+    correcta={0}
+    explicacion="Cualquier código de salida distinto de 0 cancela el commit. Tus cambios siguen preparados, como estaban."
+  />
+  <Opciones
+    id="herramientas-hooks-compartir"
+    pregunta="Creaste un hook en <code>.git/hooks/pre-commit</code> e hiciste <code>git push</code>. ¿Lo tiene tu equipo?"
+    opciones={['No: la carpeta <code>.git</code> no se sube', 'Sí, en cuanto hagan <code>git pull</code>', 'Sí, pero desactivado', 'Solo quien tenga permisos de administrador']}
+    correcta={0}
+    explicacion="Para compartirlos, guárdalos en una carpeta del proyecto y usa <code>core.hooksPath</code>."
+  />
+  <EscribeComando
+    id="herramientas-hooks-noverify"
+    enunciado="Haz un commit con el mensaje <code>Arreglo urgente</code> sin ejecutar los hooks."
+    respuestas={['git commit --no-verify -m "Arreglo urgente"', 'git commit -m "Arreglo urgente" --no-verify', 'git commit -n -m "Arreglo urgente"', 'git commit -m "Arreglo urgente" -n', "git commit --no-verify -m 'Arreglo urgente'", "git commit -m 'Arreglo urgente' --no-verify"]}
+    pista="<code>git commit</code> con la opción que se salta la verificación."
+    explicacion="<code>--no-verify</code> (o <code>-n</code>) no ejecuta <code>pre-commit</code> ni <code>commit-msg</code>."
+  />
+</Ejercicios>

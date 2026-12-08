@@ -57,7 +57,12 @@ export interface Repo {
   tags: Record<string, Etiqueta>;
   /** Pila de stash, el más reciente primero */
   stash: Guardado[];
+  /** Búsqueda binaria en curso con git bisect */
+  bisect?: Biseccion | null;
 }
+
+/** git bisect: el commit malo, los buenos y dónde estaba HEAD al empezar */
+export interface Biseccion { malo: string | null; buenos: string[]; inicio: Head }
 
 export interface Resultado {
   repo: Repo;
@@ -306,6 +311,25 @@ export function ejecutar(original: Repo, linea: string, profundidad = 0): Result
     case 'tag': return tag(repo, args);
     case 'stash': return stash(repo, args);
     case 'blame': return blame(repo, args);
+    case 'grep': return grep(repo, args);
+    case 'cat-file': return catFile(repo, args);
+    case 'ls-tree': return lsTree(repo, args);
+    case 'hash-object': {
+      const archivo = args.find((a) => !a.startsWith('-'));
+      if (!archivo || !(archivo in repo.trabajo)) return falla(repo, `fatal: no se pudo abrir '${archivo ?? ''}' para leer`);
+      return ok(repo, idBlob(repo.trabajo[archivo]));
+    }
+    case 'bisect': return bisect(repo, args);
+    case 'rev-parse': {
+      const salidas: string[] = [];
+      for (const a of args.filter((x) => !x.startsWith('-'))) {
+        if (args.includes('--abbrev-ref') && a === 'HEAD') { salidas.push(repo.head.tipo === 'rama' ? repo.head.rama : 'HEAD'); continue; }
+        const id = resolverCommit(repo, a);
+        if (!id) return falla(repo, `fatal: argumento ambiguo '${a}': revisión desconocida o ruta fuera del árbol de trabajo.`);
+        salidas.push(id);
+      }
+      return ok(repo, salidas.join('\n'));
+    }
     default: {
       // Alias: git los expande solo si no hay un comando con ese nombre
       const alias = sub ? repo.config[`alias.${sub}`] : undefined;
@@ -356,10 +380,24 @@ function borrarArchivo(repo: Repo, args: string[]): Resultado {
 function cat(repo: Repo, args: string[]): Resultado {
   const r: string[] = [];
   for (const a of args) {
+    const interno = leerGit(repo, a);
+    if (interno !== null) { r.push(interno); continue; }
     if (!(a in repo.trabajo)) return falla(repo, noExiste('cat', a));
     r.push(repo.trabajo[a]);
   }
   return ok(repo, r.join('\n'));
+}
+
+/** Los pocos archivos de .git que el temario abre: HEAD y las referencias */
+function leerGit(repo: Repo, ruta: string): string | null {
+  const r = ruta.replace(/^\.\//, '');
+  if (r === '.git/HEAD') return repo.head.tipo === 'rama' ? `ref: refs/heads/${repo.head.rama}` : repo.head.commit;
+  const m = /^\.git\/refs\/(heads|tags)\/(.+)$/.exec(r);
+  if (m) {
+    const id = m[1] === 'heads' ? repo.ramas[m[2]] : repo.tags?.[m[2]]?.id;
+    return id ?? null;
+  }
+  return null;
 }
 
 function moverArchivo(repo: Repo, de?: string, a?: string): Resultado {
@@ -1196,6 +1234,196 @@ function blame(repo: Repo, args: string[]): Resultado {
   }).join('\n'));
 }
 
+// ---------- git grep ----------
+
+/** Busca texto en los archivos con seguimiento (o en los de un commit) */
+function grep(repo: Repo, args: string[]): Resultado {
+  let numeros = false, sinMayus = false, contar = false, soloNombres = false;
+  const resto: string[] = [];
+  for (const a of args) {
+    if (a === '-n' || a === '--line-number') numeros = true;
+    else if (a === '-i' || a === '--ignore-case') sinMayus = true;
+    else if (a === '-c' || a === '--count') contar = true;
+    else if (a === '-l' || a === '--files-with-matches') soloNombres = true;
+    else if (a === '--') continue;
+    else if (a.startsWith('-')) return falla(repo, `git grep ${a}: opción aún no simulada en este visualizador`);
+    else resto.push(a);
+  }
+  const [aguja, ...otros] = resto;
+  if (aguja === undefined) return falla(repo, 'uso: git grep [<opciones>] <texto> [<commit>] [-- <ruta>...]');
+  let prefijo = '';
+  let archivos: Archivos;
+  const ref = otros[0] && resolverCommit(repo, otros[0]) ? otros.shift()! : null;
+  if (ref) { prefijo = `${ref}:`; archivos = repo.commits[resolverCommit(repo, ref)!].arbol; }
+  else {
+    archivos = {};
+    for (const n of new Set([...Object.keys(repo.indice), ...Object.keys(arbolDeHead(repo))])) if (n in repo.trabajo) archivos[n] = repo.trabajo[n];
+  }
+  const dentro = (n: string) => !otros.length || otros.some((r) => n === r || n.startsWith(r.replace(/\/?$/, '/')));
+  const casa = (l: string) => (sinMayus ? l.toLowerCase().includes(aguja.toLowerCase()) : l.includes(aguja));
+  const r: string[] = [];
+  for (const n of Object.keys(archivos).sort()) {
+    if (!dentro(n)) continue;
+    const lineas = archivos[n].split('\n');
+    const hits = lineas.map((l, i) => [l, i + 1] as const).filter(([l]) => casa(l));
+    if (!hits.length) continue;
+    if (soloNombres) r.push(`${prefijo}${n}`);
+    else if (contar) r.push(`${prefijo}${n}:${hits.length}`);
+    else for (const [l, i] of hits) r.push(`${prefijo}${n}:${numeros ? `${i}:` : ''}${l}`);
+  }
+  return ok(repo, r.join('\n'));
+}
+
+// ---------- git bisect ----------
+
+function bisect(repo: Repo, args: string[]): Resultado {
+  const [sub, ...resto] = args;
+  const b = repo.bisect ?? null;
+  if (sub === 'start') {
+    if (!commitDeHead(repo)) return falla(repo, 'fatal: no hay commits todavía');
+    repo.bisect = { malo: null, buenos: [], inicio: structuredClone(repo.head) };
+    const [malo, ...buenos] = resto;
+    if (malo) { const r = bisect(repo, ['bad', malo]); if (r.error) return r; repo = r.repo; }
+    for (const g of buenos) { const r = bisect(repo, ['good', g]); if (r.error || !repo.bisect) return r; repo = r.repo; }
+    return siguientePaso(repo, 'estado: esperando commits buenos y malos');
+  }
+  if (sub === 'reset') {
+    if (!b) return ok(repo, 'No estamos biseccionando.');
+    repo.bisect = null;
+    if (b.inicio.tipo === 'rama') {
+      const destino = b.inicio.rama;
+      const m = actualizarArbol(repo, repo.commits[repo.ramas[destino]].arbol, 'al cambiar de rama');
+      if (m) return m;
+      const desde = commitDeHead(repo)!;
+      repo.head = { tipo: 'rama', rama: destino };
+      repo.reflog.unshift({ id: repo.ramas[destino], accion: `checkout: moving from ${desde} to ${destino}` });
+      return ok(repo, `La posición previa de HEAD era ${desde} ${repo.commits[desde].mensaje}\nCambiado a rama '${destino}'`);
+    }
+    return irACommit(repo, b.inicio.commit, b.inicio.commit);
+  }
+  if (sub === 'bad' || sub === 'new' || sub === 'good' || sub === 'old') {
+    if (!b) return falla(repo, 'Primero tienes que empezar con "git bisect start"');
+    const id = resolverCommit(repo, resto[0] ?? 'HEAD');
+    if (!id) return falla(repo, `fatal: argumento ambiguo '${resto[0]}': revisión desconocida`);
+    if (sub === 'bad' || sub === 'new') b.malo = id; else if (!b.buenos.includes(id)) b.buenos.push(id);
+    return siguientePaso(repo, '');
+  }
+  if (sub === 'log') {
+    if (!b) return falla(repo, 'No estamos biseccionando.');
+    return ok(repo, [...b.buenos.map((g) => `# good: [${g}] ${repo.commits[g].mensaje}\ngit bisect good ${g}`), b.malo ? `# bad: [${b.malo}] ${repo.commits[b.malo].mensaje}\ngit bisect bad ${b.malo}` : ''].filter(Boolean).join('\n'));
+  }
+  return falla(repo, `git bisect ${sub ?? ''}: subcomando aún no simulado en este visualizador`);
+}
+
+/** Con un malo y al menos un bueno, salta al commit del medio o anuncia el culpable */
+function siguientePaso(repo: Repo, sinDatos: string): Resultado {
+  const b = repo.bisect!;
+  if (!b.malo || !b.buenos.length) {
+    const falta = !b.malo ? 'malo' : 'bueno';
+    return ok(repo, sinDatos || `estado: esperando un commit ${falta}`);
+  }
+  const buenos = new Set<string>();
+  for (const g of b.buenos) for (const x of ancestros(repo, g)) buenos.add(x);
+  if (buenos.has(b.malo)) return falla(repo, 'Algunos commits buenos no son ancestros del malo.\nRevisa: ¿marcaste al revés algún good o bad?');
+  const candidatos = [...ancestros(repo, b.malo)].filter((x) => !buenos.has(x)).sort((x, y) => repo.commits[x].orden - repo.commits[y].orden);
+  if (candidatos.length === 1) {
+    const c = repo.commits[b.malo];
+    return ok(repo, `${b.malo} es el primer commit malo\ncommit ${b.malo}\nAuthor: ${c.autor ?? AUTOR.nombre}\n\n    ${c.mensaje}`);
+  }
+  // El del medio entre los candidatos (sin contar el malo, que ya sabemos que falla)
+  const resto = candidatos.filter((x) => x !== b.malo);
+  const medio = resto[Math.floor((resto.length - 1) / 2)];
+  const m = actualizarArbol(repo, repo.commits[medio].arbol, 'al cambiar de rama');
+  if (m) return m;
+  const desde = commitDeHead(repo)!;
+  repo.head = { tipo: 'suelto', commit: medio };
+  repo.reflog.unshift({ id: medio, accion: `checkout: moving from ${desde} to ${medio}` });
+  const quedan = Math.floor(resto.length / 2);
+  const pasos = Math.max(0, Math.ceil(Math.log2(resto.length + 1)) - 1);
+  return ok(repo, `Biseccionando: ${quedan === 1 ? "falta 1 revisión" : `faltan ${quedan} revisiones`} por probar después de esta (aproximadamente ${pasos} ${pasos === 1 ? 'paso' : 'pasos'})\n[${medio}] ${repo.commits[medio].mensaje}`);
+}
+
+// ---------- objetos por dentro (cat-file, ls-tree) ----------
+
+interface Objeto { tipo: 'blob' | 'tree' | 'commit'; contenido: string }
+
+const idBlob = (texto: string) => hash(`blob|${texto}`);
+
+/** Árbol (tree) de una carpeta: sus archivos y subcarpetas, con ids derivados del contenido */
+function arbolObjeto(archivos: Archivos, objetos: Map<string, Objeto>, prefijo = ''): string {
+  const hijos = new Map<string, { tipo: 'blob' | 'tree'; id: string }>();
+  const carpetas = new Set<string>();
+  for (const ruta of Object.keys(archivos)) {
+    if (!ruta.startsWith(prefijo)) continue;
+    const resto = ruta.slice(prefijo.length);
+    const i = resto.indexOf('/');
+    if (i >= 0) carpetas.add(resto.slice(0, i));
+    else { const id = idBlob(archivos[ruta]); objetos.set(id, { tipo: 'blob', contenido: archivos[ruta] }); hijos.set(resto, { tipo: 'blob', id }); }
+  }
+  for (const c of carpetas) hijos.set(c, { tipo: 'tree', id: arbolObjeto(archivos, objetos, `${prefijo}${c}/`) });
+  const lineas = [...hijos.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([n, h]) => `${h.tipo === 'tree' ? '040000' : '100644'} ${h.tipo} ${h.id}\t${n}`);
+  const contenido = lineas.join('\n');
+  const id = hash(`tree|${contenido}`);
+  objetos.set(id, { tipo: 'tree', contenido });
+  return id;
+}
+
+/** Todos los objetos alcanzables desde los commits del repositorio */
+function objetosDe(repo: Repo): Map<string, Objeto> {
+  const objetos = new Map<string, Objeto>();
+  for (const c of Object.values(repo.commits)) {
+    const arbol = arbolObjeto(c.arbol, objetos);
+    const autor = `${c.autor ?? AUTOR.nombre} <${repo.config['user.email'] ?? AUTOR.correo}> ${1796652000 + c.orden * 420} -0500`;
+    objetos.set(c.id, { tipo: 'commit', contenido: [`tree ${arbol}`, ...c.padres.map((p) => `parent ${p}`), `author ${autor}`, `committer ${autor}`, '', c.mensaje].join('\n') });
+  }
+  return objetos;
+}
+
+/** Acepta un id, una referencia, <ref>^{tree} y <ref>:<archivo> */
+function resolverObjeto(repo: Repo, ref: string, objetos: Map<string, Objeto>): string | null {
+  if (objetos.has(ref)) return ref;
+  const arbol = /^(.+)\^\{tree\}$/.exec(ref);
+  if (arbol) {
+    const c = resolverCommit(repo, arbol[1]);
+    return c ? /^tree (\w+)/.exec(objetos.get(c)!.contenido)![1] : null;
+  }
+  const ruta = /^([^:]*):(.+)$/.exec(ref);
+  if (ruta) {
+    const c = resolverCommit(repo, ruta[1] || 'HEAD');
+    if (!c) return null;
+    const arbol = repo.commits[c].arbol;
+    const nombre = ruta[2].replace(/\/$/, '');
+    if (nombre in arbol) return idBlob(arbol[nombre]);
+    // Una carpeta: su tree
+    return Object.keys(arbol).some((n) => n.startsWith(`${nombre}/`)) ? arbolObjeto(arbol, objetos, `${nombre}/`) : null;
+  }
+  return resolverCommit(repo, ref);
+}
+
+function catFile(repo: Repo, args: string[]): Resultado {
+  const modo = args.find((a) => ['-t', '-p', '-s'].includes(a));
+  const ref = args.find((a) => !a.startsWith('-'));
+  if (!modo || !ref) return falla(repo, 'uso: git cat-file (-t | -s | -p) <objeto>');
+  const objetos = objetosDe(repo);
+  const id = resolverObjeto(repo, ref, objetos);
+  const o = id ? objetos.get(id) : undefined;
+  if (!o) return falla(repo, `fatal: no es un nombre de objeto válido: ${ref}`);
+  if (modo === '-t') return ok(repo, o.tipo);
+  if (modo === '-s') return ok(repo, String(new TextEncoder().encode(o.contenido + (o.tipo === 'blob' ? '\n' : '')).length));
+  return ok(repo, o.contenido);
+}
+
+function lsTree(repo: Repo, args: string[]): Resultado {
+  const ref = args.find((a) => !a.startsWith('-')) ?? 'HEAD';
+  const objetos = objetosDe(repo);
+  let id = resolverObjeto(repo, ref, objetos);
+  if (id && objetos.get(id)?.tipo === 'commit') id = /^tree (\w+)/.exec(objetos.get(id)!.contenido)![1];
+  const o = id ? objetos.get(id) : undefined;
+  if (!o || o.tipo !== 'tree') return falla(repo, `fatal: no es un objeto tree válido: ${ref}`);
+  return ok(repo, o.contenido);
+}
+
 // ---------- diferencias ----------
 
 /** Archivos que cambian entre dos árboles */
@@ -1352,10 +1580,23 @@ function log(repo: Repo, args: string[]): Resultado {
   let limite = Infinity;
   let todas = false;
   let grafo = false;
+  let buscaMensaje: string | null = null;
+  let buscaTexto: string | null = null;
+  let autor: string | null = null;
+  let sinMayus = false;
+  let rutas: string[] = [];
   const refs: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === '--oneline') corto = true;
+    if (a === '--') { rutas = args.slice(i + 1); break; }
+    if (a === '--grep') buscaMensaje = args[++i] ?? '';
+    else if (a.startsWith('--grep=')) buscaMensaje = a.slice(7);
+    else if (a === '-S') buscaTexto = args[++i] ?? '';
+    else if (a.startsWith('-S')) buscaTexto = a.slice(2);
+    else if (a === '--author') autor = args[++i] ?? '';
+    else if (a.startsWith('--author=')) autor = a.slice(9);
+    else if (a === '-i' || a === '--regexp-ignore-case') sinMayus = true;
+    else if (a === '--oneline') corto = true;
     else if (a === '--all') todas = true;
     else if (a === '--graph') grafo = true;
     else if (a === '-n') limite = Number(args[++i]);
@@ -1377,8 +1618,19 @@ function log(repo: Repo, args: string[]): Resultado {
   } else if (todas && commitDeHead(repo)) inicios.push(commitDeHead(repo)!);
   const vistos = new Set<string>();
   for (const i of inicios) for (const id of ancestros(repo, i)) vistos.add(id);
-  const lista = [...vistos].map((id) => repo.commits[id]).sort((a, b) => b.orden - a.orden).slice(0, limite);
-  const lineal = lista.every((c) => c.padres.length <= 1) && new Set(lista.map((c) => c.padres[0])).size === lista.length;
+  const contiene = (texto: string, aguja: string) => (sinMayus ? texto.toLowerCase().includes(aguja.toLowerCase()) : texto.includes(aguja));
+  const veces = (arbol: Archivos, aguja: string) => Object.values(arbol).reduce((n, t) => n + t.split(aguja).length - 1, 0);
+  const lista = [...vistos].map((id) => repo.commits[id]).sort((a, b) => b.orden - a.orden).filter((c) => {
+    const padre = c.padres[0] ? repo.commits[c.padres[0]].arbol : {};
+    if (buscaMensaje !== null && !contiene(c.mensaje, buscaMensaje)) return false;
+    if (autor !== null && !contiene(c.autor ?? AUTOR.nombre, autor)) return false;
+    // -S (pico): commits que cambian cuántas veces aparece el texto
+    if (buscaTexto !== null && veces(padre, buscaTexto) === veces(c.arbol, buscaTexto)) return false;
+    if (rutas.length && !Object.keys(diferencias(padre, c.arbol)).some((n) => rutas.some((r) => n === r || n.startsWith(r.replace(/\/?$/, '/'))))) return false;
+    return true;
+  }).slice(0, limite);
+  const filtrado = buscaMensaje !== null || buscaTexto !== null || autor !== null || rutas.length > 0;
+  const lineal = filtrado || (lista.every((c) => c.padres.length <= 1) && new Set(lista.map((c) => c.padres[0])).size === lista.length);
   if (grafo && !lineal) return falla(repo, 'git log --graph: este visualizador solo lo dibuja en historias sin bifurcaciones');
   const pre = grafo ? '* ' : '';
   if (corto) return ok(repo, lista.map((c) => `${pre}${c.id}${decoracion(repo, c.id)} ${c.mensaje}`).join('\n'));
