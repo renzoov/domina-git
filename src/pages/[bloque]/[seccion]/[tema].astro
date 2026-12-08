@@ -43,7 +43,14 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
           <span class="est-fila">
             <span class="punto" aria-hidden="true"></span>
             <span class="est-num" aria-hidden="true">{sec.n}</span>
-            <span class="est-nombre"><span class="solo-lector">Sección {sec.n}: </span>{sec.titulo}</span>
+            {(() => {
+              // Las demás secciones enlazan a su primera lección publicada
+              const primera = sec.lecciones.map((l) => ruta(b.slug, sec.slug, l.slug)).find((r) => publicadas.has(r));
+              const nombre = <><span class="solo-lector">Sección {sec.n}: </span>{sec.titulo}</>;
+              return sec.slug !== s.slug && primera
+                ? <a class="est-nombre" href={primera}>{nombre}</a>
+                : <span class="est-nombre">{nombre}</span>;
+            })()}
           </span>
           {sec.slug === s.slug && (
             <ol class="paradas">
@@ -189,6 +196,8 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
   .opcional .punto { border-style: dashed; }
   .est-num { font: 400 19px/1.1 var(--pixel); color: var(--tenue); text-align: right; }
   .est-nombre { line-height: 1.45; }
+  a.est-nombre { color: inherit; text-decoration: none; }
+  a.est-nombre:hover { color: var(--texto); }
   .actual .punto { width: 22px; height: 22px; margin-top: 0; background: #fff; border-width: 5px; }
   .actual .est-num, .actual .est-nombre { color: var(--texto); font-weight: 600; }
   .paradas { list-style: none; margin: 8px 0 0; padding: 0 0 0 calc(var(--eje) * 2 + 8px); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
