@@ -1,0 +1,119 @@
+---
+titulo: 'Ignorar archivos: .gitignore'
+bloque: git
+seccion: primeros-commits
+tema: gitignore
+minutos: 11
+resumen: 'Decirle a Git qué archivos no debe seguir nunca (borradores, dependencias, secretos) con un .gitignore, cómo escribir sus patrones y qué hacer si ya confirmaste algo que debía ignorarse.'
+intro: 'No todo lo que hay en la carpeta del proyecto debe entrar en la historia: archivos temporales, carpetas que se regeneran solas, y sobre todo <b>contraseñas y claves</b>. El archivo <code>.gitignore</code> le dice a Git qué debe hacer como si no existiera.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Fíjate en el <b>directorio de trabajo</b>: los archivos ignorados aparecen apagados, con la marca <b>ignorado</b>. <code>git add .</code> los salta sin que tengas que pensar en ellos.'
+comandos:
+  - comando: echo "patrón" >> .gitignore
+    que: Añade un patrón al <code>.gitignore</code> (también puedes editarlo en tu editor). Hay que confirmarlo como cualquier archivo.
+  - comando: git rm --cached <archivo>
+    que: Deja de seguir un archivo que ya estaba confirmado, sin borrarlo de tu carpeta.
+  - comando: git check-ignore -v <archivo>
+    que: Te dice qué línea de qué <code>.gitignore</code> está ignorando ese archivo.
+sintomas:
+  - sintoma: 'Añadí un archivo al <code>.gitignore</code> pero sigue apareciendo como modificado'
+    solucion: '<code>.gitignore</code> solo afecta a archivos <b>sin seguimiento</b>. Si ya lo habías confirmado, ejecuta <code>git rm --cached &lt;archivo&gt;</code> y haz commit: Git dejará de seguirlo y el archivo seguirá en tu carpeta.'
+  - sintoma: 'Confirmé por error un archivo con una contraseña o una clave'
+    solucion: 'Quitarlo con un commit nuevo no basta: sigue en la historia. Si ya lo compartiste, considera la clave comprometida y <b>cámbiala</b> donde corresponda. Para limpiar la historia hay herramientas específicas que verás más adelante.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-gitignore"
+  preparacion={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"']}
+  inicio="El recetario con un commit. Ahora van a aparecer archivos que no deberían guardarse."
+  pasos={[
+    { cmd: 'echo "apuntes sueltos" > borrador.txt', texto: 'Un archivo de notas personales que no quieres en la historia.' },
+    { cmd: 'echo "error en la línea 3" > depuracion.log', texto: 'Y un registro que se genera al probar la web. Los dos aparecen como nuevos y estorban en <code>git status</code>.' },
+    { cmd: 'echo "*.log" > .gitignore', texto: 'Creas un <code>.gitignore</code> con el patrón <code>*.log</code>: cualquier archivo que termine en <code>.log</code>. Mira: <code>depuracion.log</code> pasa a <b>ignorado</b>.' },
+    { cmd: 'echo "borrador.txt" >> .gitignore', texto: 'Y añades el borrador por su nombre. Ahora solo <code>.gitignore</code> aparece como nuevo.' },
+    { cmd: 'git add .', texto: '<code>git add .</code> prepara el <code>.gitignore</code> y salta los ignorados.' },
+    { cmd: 'git commit -m "Ignora borradores y registros"', texto: 'El <code>.gitignore</code> queda confirmado, así cualquiera que trabaje en el proyecto ignora lo mismo.' },
+    { cmd: 'git add depuracion.log # falla', texto: 'Si intentas añadir un ignorado a propósito, Git te avisa. Con <code>-f</code> podrías forzarlo, pero casi nunca es buena idea.' },
+  ]}
+/>
+
+## Qué suele ir en un `.gitignore`
+
+- **Lo que se regenera**: dependencias (`node_modules/`), resultados de compilar (`dist/`, `build/`).
+- **Lo personal o del sistema**: configuración del editor (`.vscode/` si es solo tuya), `.DS_Store` de macOS, `Thumbs.db` de Windows.
+- **Registros y temporales**: `*.log`, `*.tmp`.
+- **Secretos**: archivos `.env` con contraseñas, claves de API o tokens. **Esto es lo más importante.**
+
+<Nota tipo="cuidado" titulo="Los secretos nunca entran en Git">
+
+Una vez que una contraseña está en un commit, está en la historia, aunque la borres después. Si llega a GitHub, hay programas que rastrean repositorios públicos en busca de claves en minutos. Pon `.env` en el `.gitignore` **antes** de crear el archivo.
+
+</Nota>
+
+## Cómo se escriben los patrones
+
+```
+# Las líneas con # son comentarios
+
+*.log            # cualquier archivo que termine en .log
+borrador.txt     # ese nombre, en cualquier carpeta
+/borrador.txt    # solo el que está en la raíz del proyecto
+dist/            # la carpeta dist y todo lo que contiene
+.env             # el archivo .env
+!importante.log  # excepción: este .log sí se sigue
+```
+
+El `.gitignore` es un archivo más del proyecto: **confírmalo**, para que todo el que use el repositorio ignore lo mismo que tú. GitHub ofrece plantillas para cada lenguaje cuando creas un repositorio.
+
+## Si ya lo habías confirmado
+
+`.gitignore` solo afecta a archivos **sin seguimiento**. Si un archivo ya estaba en un commit, Git lo seguirá siguiendo aunque lo añadas al `.gitignore`. Para soltarlo:
+
+<Terminal codigo={`
+$ echo "notas-privadas.txt" >> .gitignore
+$ git rm --cached notas-privadas.txt
+rm 'notas-privadas.txt'
+$ git commit -am "Deja de seguir las notas privadas"
+`} />
+
+`--cached` es la clave: lo quita del staging (y, con el commit, del proyecto), pero **deja el archivo en tu carpeta**.
+
+## ¿Por qué se ignora esto?
+
+<Terminal codigo={`
+$ git check-ignore -v depuracion.log
+.gitignore:1:*.log	depuracion.log
+`} />
+
+Te dice qué archivo y qué línea lo están ignorando. Es muy útil cuando algo no aparece en `git status` y no sabes por qué.
+
+<Ejercicios>
+  <Opciones
+    id="primeros-ignore-patron"
+    pregunta="¿Qué archivos ignora el patrón <code>*.log</code>?"
+    opciones={['Todos los que terminan en <code>.log</code>', 'Solo uno llamado <code>*.log</code>', 'La carpeta <code>log</code>', 'Los que empiezan con <code>log</code>']}
+    correcta={0}
+    explicacion="El asterisco significa «cualquier cosa»: <code>error.log</code>, <code>depuracion.log</code>…"
+  />
+  <Opciones
+    id="primeros-ignore-ya-seguido"
+    pregunta="Añades <code>config.txt</code> al <code>.gitignore</code>, pero ese archivo ya estaba confirmado. ¿Qué pasa?"
+    opciones={['Git lo sigue siguiendo: tienes que soltarlo con <code>git rm --cached</code>', 'Git lo borra de tu carpeta', 'Git lo olvida automáticamente', 'Git borra el archivo de la historia']}
+    correcta={0}
+    explicacion="<code>.gitignore</code> solo actúa sobre archivos sin seguimiento. Con <code>git rm --cached</code> y un commit, Git deja de seguirlo y el archivo se queda en tu carpeta."
+  />
+  <EscribeComando
+    id="primeros-ignore-cached"
+    enunciado="Deja de seguir el archivo <code>.env</code>, que confirmaste por error, <b>sin borrarlo</b> de tu carpeta."
+    respuestas={['git rm --cached .env']}
+    pista="<code>git rm</code> con la opción que solo actúa sobre el staging."
+    explicacion="<code>git rm --cached .env</code> lo quita del staging y lo deja en tu carpeta. Falta un commit (y añadir <code>.env</code> al <code>.gitignore</code>). Si contenía claves reales, cámbialas."
+  />
+</Ejercicios>

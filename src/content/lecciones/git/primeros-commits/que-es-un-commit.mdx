@@ -1,0 +1,116 @@
+---
+titulo: Qué es de verdad un commit
+bloque: git
+seccion: primeros-commits
+tema: que-es-un-commit
+minutos: 10
+resumen: 'Qué contiene un commit (una foto completa, su autor, su mensaje y su padre), por qué los commits forman una cadena, y qué es el hash que los identifica.'
+intro: 'Ya hiciste commits. Ahora mira uno por dentro: entender qué guarda exactamente un commit explica por qué Git es tan seguro, y por qué casi nada de lo que confirmas se pierde de verdad.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Cada estación nueva se conecta con la anterior: ese enlace es su <b>padre</b>. Pasa el cursor sobre las estaciones para ver su hash y su mensaje.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-que-es-commit"
+  preparacion={['git init', 'echo "Recetario" > index.html', 'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"']}
+  inicio="Un commit con dos archivos. Mira el área <b>Repositorio</b>: ese commit contiene los dos archivos completos."
+  pasos={[
+    { cmd: 'echo "Recetario de la familia" > index.html', texto: 'Cambias solo <code>index.html</code>.' },
+    { cmd: 'git commit -am "Cambia el título"', texto: 'El commit nuevo vuelve a contener <b>los dos archivos</b>, no solo el que cambió: es una foto completa. Y apunta a su padre, el commit anterior.' },
+    { cmd: 'git show', texto: '<code>git show</code> te enseña el último commit: su autor, su fecha, su mensaje y qué cambió respecto a su padre.' },
+    { cmd: 'echo "Ceviche de pescado" > ceviche.html', texto: 'Otro cambio.' },
+    { cmd: 'git commit -am "Detalla la receta de ceviche"', texto: 'La cadena crece: cada commit conoce a su padre, ese padre al suyo, y así hasta el commit raíz.' },
+  ]}
+/>
+
+## Lo que hay dentro de un commit
+
+Un commit guarda cuatro cosas:
+
+1. **Una foto completa del proyecto**: el contenido de *todos* los archivos que estaban en el staging, no solo los que cambiaron.
+2. **El autor y la fecha**: quién lo hizo y cuándo (de tu `user.name` y `user.email`).
+3. **El mensaje**: por qué existe.
+4. **Su padre**: el commit anterior. El primero (el commit raíz) no tiene padre, y las fusiones, que verás en «Ramas», tienen dos.
+
+<Terminal codigo={`
+$ git show
+commit 2c7e4f1a9b3d8e6f5c4b3a2918d7e6f5a4b3c2d1 (HEAD -> main)
+Author: Ana García <ana@ejemplo.com>
+Date:   Mon Dec 7 10:14:00 2026 -0500
+
+    Cambia el título
+
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -1 +1 @@
+-Recetario
++Recetario de la familia
+`} />
+
+## «Foto completa», pero sin desperdiciar espacio
+
+Si cada commit guarda todos los archivos, ¿no ocupa muchísimo? No: Git guarda cada **contenido** distinto una sola vez. Si `ceviche.html` no cambió entre dos commits, los dos apuntan al mismo contenido guardado. Por eso puedes hacer cientos de commits sin preocuparte.
+
+## El hash: el nombre de un commit
+
+El hash (`2c7e4f1a9b…`) es un número de 40 caracteres que Git calcula a partir de **todo** lo que contiene el commit: los archivos, el autor, la fecha, el mensaje y el hash del padre. Esto tiene dos consecuencias:
+
+- **Es único**: dos commits distintos nunca tienen el mismo hash. Con los primeros 7 caracteres casi siempre basta para nombrarlo.
+- **Es inalterable**: si cambias cualquier cosa de un commit, aunque sea una coma del mensaje, sale otro hash, o sea, otro commit. Por eso, cuando más adelante «modifiques» un commit, en realidad estarás creando uno nuevo.
+
+<Nota titulo="La cadena protege la historia">
+
+Como cada hash incluye el hash del padre, alterar un commit antiguo cambiaría el hash de todos los que vienen después. La historia de Git es una cadena en la que no se puede cambiar un eslabón sin que se note.
+
+</Nota>
+
+<BajoElCapo titulo="Un commit es un archivo de texto (comprimido)">
+
+Puedes ver el contenido crudo de un commit con `git cat-file -p`:
+
+<Terminal codigo={`
+$ git cat-file -p HEAD
+tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904
+parent 9d1a188e2f7c6b5a4d3e2f1a0b9c8d7e6f5a4b3c
+author Ana García <ana@ejemplo.com> 1796656440 -0500
+committer Ana García <ana@ejemplo.com> 1796656440 -0500
+
+Cambia el título
+`} />
+
+`tree` apunta a la foto de los archivos y `parent`, al commit anterior. En la sección 7, «Por dentro de Git», verás cómo se guardan esos árboles y los contenidos (*blobs*).
+
+</BajoElCapo>
+
+<Ejercicios>
+  <Opciones
+    id="primeros-commit-foto"
+    pregunta="Tu proyecto tiene 10 archivos y cambias solo uno. ¿Qué contiene el commit nuevo?"
+    opciones={['Una foto de los 10 archivos (reutilizando los 9 que no cambiaron)', 'Solo el archivo que cambió', 'Solo las líneas que cambiaron', 'Los 10 archivos copiados de nuevo, ocupando el doble']}
+    correcta={0}
+    explicacion="Cada commit es una foto completa. Git no duplica los contenidos que ya tenía: los 9 archivos sin cambios apuntan a lo ya guardado."
+  />
+  <Opciones
+    id="primeros-commit-hash"
+    pregunta="Cambias una letra del mensaje de un commit. ¿Qué pasa con su hash?"
+    opciones={['Cambia: en realidad es un commit distinto', 'Se mantiene igual', 'Solo cambia el último carácter', 'Git no permite cambiar mensajes']}
+    correcta={0}
+    explicacion="El hash se calcula a partir de todo el contenido del commit, mensaje incluido. Cualquier cambio produce otro hash."
+  />
+  <Opciones
+    id="primeros-commit-padre"
+    pregunta="En este mapa, ¿cuál es el padre del commit donde está HEAD?"
+    grafo={['git init', 'echo a > index.html', 'git add .', 'git commit -m "Primera"', 'echo b >> index.html', 'git commit -am "Segunda"', 'echo c >> index.html', 'git commit -am "Tercera"']}
+    opciones={['El commit de en medio, «Segunda»', 'El primero, «Primera»', 'Ninguno', 'El mismo commit']}
+    correcta={0}
+    explicacion="El padre es el commit inmediatamente anterior en la línea: el que existía cuando se creó este."
+  />
+</Ejercicios>

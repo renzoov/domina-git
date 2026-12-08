@@ -1,0 +1,105 @@
+---
+titulo: Buenos mensajes de commit
+bloque: git
+seccion: primeros-commits
+tema: buenos-mensajes
+minutos: 9
+resumen: 'Cómo escribir mensajes de commit que se entiendan dentro de un año: título corto en imperativo, cuerpo opcional con el porqué, y commits pequeños que cuentan una sola cosa.'
+intro: 'Dentro de seis meses, el historial será lo único que te explique por qué el recetario es como es. Un buen mensaje te ahorra horas; uno como <code>cambios</code> no te dice nada. Escribirlos bien cuesta muy poco y se nota mucho.'
+comandos:
+  - comando: git commit
+    que: Sin <code>-m</code>, abre tu editor para que escribas un mensaje con título y cuerpo.
+  - comando: git commit -m "Título" -m "Cuerpo"
+    que: 'Cada <code>-m</code> es un párrafo: el primero es el título y los siguientes, el cuerpo.'
+sintomas:
+  - sintoma: 'Me equivoqué en el mensaje del último commit'
+    solucion: 'Si todavía no lo compartiste, <code>git commit --amend -m "Mensaje corregido"</code> lo reemplaza. Lo verás en «Corregir el último commit».'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## El título: una línea que se entienda sola
+
+El título es lo que verás en `git log --oneline`, en GitHub y en cualquier herramienta. Unas pocas reglas lo hacen útil:
+
+- **Corto**: unos 50 caracteres, 72 como máximo.
+- **En imperativo**, como una orden: «Añade la receta de ceviche», no «Añadida…» ni «Añadiendo…». Se lee como «este commit… *añade la receta de ceviche*».
+- **Concreto**: qué cambia, no que «cambió algo».
+- Sin punto final.
+
+| Malo | Mejor |
+|---|---|
+| `cambios` | `Corrige el enlace roto a postres` |
+| `arreglos varios` | `Ajusta el contraste del título en móviles` |
+| `ahora sí funciona` | `Evita que el menú tape el contenido` |
+| `Añadí cosas a la receta.` | `Añade los tiempos de cocción al ceviche` |
+
+## El cuerpo: el porqué
+
+Si el cambio necesita explicación, deja una línea en blanco después del título y escribe un cuerpo. El código ya dice **qué** cambió; el cuerpo explica **por qué**: qué problema había, qué alternativas descartaste y qué efectos tiene.
+
+```
+Separa las recetas en una carpeta propia
+
+Con más de veinte recetas, la carpeta principal se volvió difícil
+de recorrer. Las páginas pasan a recetas/ y la portada enlaza ahí.
+Los enlaces antiguos dejan de funcionar.
+```
+
+Para escribirlo, haz `git commit` sin `-m` y se abrirá tu editor. O usa dos `-m`:
+
+<Terminal codigo={`
+$ git commit -m "Separa las recetas en una carpeta propia" -m "Con más de veinte recetas, la carpeta principal se volvió difícil de recorrer."
+`} />
+
+## Un commit, una idea
+
+El mejor mensaje no salva un commit que mezcla tres cosas. Procura que cada commit haga **una sola cosa**:
+
+- Es más fácil de describir: si necesitas un «y» en el título, quizá son dos commits.
+- Es más fácil de revisar y, sobre todo, de **deshacer**: podrás revertir el cambio de estilos sin perder la receta nueva.
+
+Para eso existe el staging: prepara solo lo que pertenece a la idea actual (`git add archivo`) y confirma; luego prepara lo siguiente.
+
+<Nota titulo="¿Y los prefijos como feat: o fix:?">
+
+Muchos proyectos usan *Conventional Commits*: `feat: añade buscador`, `fix: corrige enlace roto`. Sirve para generar notas de versión automáticamente. Si un proyecto lo usa, síguelo; para tus proyectos personales es opcional. Lo importante es lo de antes: corto, claro y una idea por commit.
+
+</Nota>
+
+<ConIA titulo="Mensajes escritos por un asistente">
+
+Los editores y asistentes de IA pueden proponerte el mensaje de commit a partir de tus cambios. Úsalos como borrador, no como piloto automático:
+
+- La IA ve **qué** cambió, pero no sabe **por qué** lo hiciste. Ese porqué es lo valioso, y solo lo tienes tú.
+- Si el mensaje propuesto enumera cinco cambios distintos, la señal no es el mensaje: es que el commit mezcla demasiadas cosas.
+- Léelo antes de aceptarlo: los asistentes tienden a exagerar («mejora significativamente el rendimiento») o a describir cosas que no pasaron.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="primeros-mensajes-mejor"
+    pregunta="¿Cuál es el mejor título de commit?"
+    opciones={['<code>Añade la receta de lomo saltado</code>', '<code>cambios en recetas</code>', '<code>Añadí la receta de lomo saltado.</code>', '<code>lomo</code>']}
+    correcta={0}
+    explicacion="Corto, en imperativo, concreto y sin punto final: se lee como «este commit añade la receta de lomo saltado»."
+  />
+  <Opciones
+    id="primeros-mensajes-y"
+    pregunta="Tu título es «Corrige el enlace de postres y cambia la tipografía y añade una receta». ¿Qué te sugiere?"
+    opciones={['Que deberían ser tres commits separados', 'Que el título es demasiado corto', 'Que falta el cuerpo', 'Nada: es un buen título']}
+    correcta={0}
+    explicacion="Cada «y» es una pista de que el commit mezcla ideas. Separarlas hace la historia más fácil de leer y de deshacer."
+  />
+  <Opciones
+    id="primeros-mensajes-cuerpo"
+    pregunta="¿Qué conviene explicar en el cuerpo de un mensaje?"
+    opciones={['Por qué hiciste el cambio y qué consecuencias tiene', 'La lista de archivos modificados', 'El código que cambiaste, copiado', 'La fecha y la hora']}
+    correcta={0}
+    explicacion="Los archivos, el código y la fecha ya los guarda Git. El porqué solo lo sabes tú."
+  />
+</Ejercicios>

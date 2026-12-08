@@ -1,0 +1,92 @@
+---
+titulo: Qué es el control de versiones
+bloque: git
+seccion: primeros-commits
+tema: control-de-versiones
+minutos: 8
+resumen: Qué problema resuelve el control de versiones, qué es Git, en qué se diferencia de una carpeta con copias, y por qué en este curso lo vas a ver como un mapa de metro.
+intro: '¿Alguna vez guardaste <code>recetario-final.html</code>, luego <code>recetario-final-2.html</code> y después <code>recetario-final-AHORA-SI.html</code>? Eso es control de versiones hecho a mano. Git hace lo mismo, pero ordenado, automático y sin perder nunca nada de lo que guardaste.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Cada <b>estación</b> es una versión guardada del proyecto (un <i>commit</i>). La línea las une en orden. Avanza paso a paso y fíjate en que cada estación nueva se conecta con la anterior.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-control-de-versiones"
+  preparacion={['git init']}
+  inicio="Un proyecto recién empezado: todavía no hay ninguna versión guardada."
+  pasos={[
+    { cmd: 'echo "Recetario" > index.html', texto: 'Escribes la primera página del recetario.' },
+    { cmd: 'git add index.html', texto: 'Le dices a Git qué quieres incluir en la próxima versión.' },
+    { cmd: 'git commit -m "Primera versión del recetario"', texto: 'Guardas una versión: aparece la primera estación. Desde ahora, ese estado del proyecto está a salvo.' },
+    { cmd: 'echo "Ceviche" > ceviche.html', texto: 'Sigues trabajando: una receta nueva.' },
+    { cmd: 'git add ceviche.html', texto: 'La preparas.' },
+    { cmd: 'git commit -m "Añade la receta de ceviche"', texto: 'Segunda estación, conectada a la primera. Puedes volver a cualquiera de las dos cuando quieras.' },
+    { cmd: 'echo "Recetario de la familia" > index.html', texto: 'Cambias el título de la portada.' },
+    { cmd: 'git commit -am "Cambia el título de la portada"', texto: 'Tercera estación. Tienes la historia completa: qué cambió, cuándo y por qué, sin copias de archivos con nombres raros.' },
+  ]}
+/>
+
+## El problema
+
+Mientras trabajas en un proyecto necesitas responder preguntas como estas:
+
+- ¿Cómo estaba esto ayer, antes de que lo rompiera?
+- ¿Qué cambié exactamente desde la última versión que funcionaba?
+- ¿Puedo probar una idea arriesgada sin estropear lo que ya funciona?
+- Si trabajamos dos personas, ¿cómo juntamos lo que hizo cada una?
+
+Una carpeta llena de copias responde mal a todas. Un **sistema de control de versiones** las responde bien: guarda la historia del proyecto como una serie de **fotos** (versiones), cada una con su autor, su fecha y una explicación.
+
+## Qué es Git
+
+**Git** es el sistema de control de versiones más usado del mundo. Lo creó Linus Torvalds en 2005 para el desarrollo de Linux, y hoy lo usan desde proyectos personales hasta las empresas más grandes. Tiene tres rasgos que vas a notar desde el principio:
+
+1. **Guarda fotos completas, no parches.** Cada versión (un **commit**) registra cómo estaban *todos* tus archivos en ese momento. Git es listo y no duplica lo que no cambió, así que no ocupa lo que imaginas.
+2. **Es local.** La historia completa vive en tu computadora, en una carpeta oculta llamada `.git`. Funciona sin internet y es muy rápido.
+3. **Es distribuido.** Cada copia de un proyecto tiene la historia entera. Servicios como GitHub sirven para compartirla, pero no son Git. Eso lo verás en el bloque de GitHub.
+
+<Nota titulo="Git no es solo para programadores">
+
+Git sirve para cualquier proyecto hecho de archivos de texto: una web, documentación, una tesis en Markdown o la configuración de tu computadora. En este curso vas a versionar un **recetario web**: unas pocas páginas HTML, perfectas para ver con claridad qué cambia en cada paso.
+
+</Nota>
+
+## El mapa de este curso
+
+En domina.git, la historia de un proyecto se dibuja como un **mapa de metro**:
+
+- Cada **commit** es una **estación**.
+- Una secuencia de commits forma una **línea**, que en Git se llama **rama**.
+- Un cartel rojo, **HEAD**, marca **dónde estás**, como el «Usted está aquí» de los mapas.
+
+Con ese mapa en la cabeza, los comandos de Git dejan de ser fórmulas para memorizar: cada uno hace algo visible en el mapa.
+
+<Ejercicios>
+  <Opciones
+    id="primeros-cv-foto"
+    pregunta="¿Qué guarda Git en cada commit?"
+    opciones={['Una foto completa del proyecto en ese momento', 'Solo las líneas que cambiaste', 'Una copia comprimida de tu disco', 'Solo el mensaje explicativo']}
+    correcta={0}
+    explicacion="Un commit registra el estado de todos los archivos del proyecto. Como Git reutiliza lo que no cambió, guardar muchas versiones ocupa poco espacio."
+  />
+  <Opciones
+    id="primeros-cv-local"
+    pregunta="¿Dónde está la historia de un proyecto con Git?"
+    opciones={['En la carpeta oculta <code>.git</code> dentro del proyecto, en tu computadora', 'Solo en GitHub', 'En un servidor de la empresa que creó Git', 'En la nube de tu sistema operativo']}
+    correcta={0}
+    explicacion="Git es local: todo vive en <code>.git</code>. GitHub es un servicio aparte para compartir esa historia."
+  />
+  <Opciones
+    id="primeros-cv-mapa"
+    pregunta="En el mapa de metro del curso, ¿qué representa el cartel rojo HEAD?"
+    grafo={['git init', 'echo a > index.html', 'git add .', 'git commit -m "Primera versión"', 'echo b >> index.html', 'git commit -am "Segunda versión"']}
+    opciones={['Dónde estás ahora', 'El primer commit del proyecto', 'Un error', 'El commit más antiguo']}
+    correcta={0}
+    explicacion="HEAD es el «Usted está aquí»: el commit sobre el que estás trabajando. Normalmente va pegado a la rama en la que estás."
+  />
+</Ejercicios>

@@ -208,7 +208,7 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
 
   /* Texto a la izquierda; práctica fija a la derecha en pantallas anchas */
   .leccion {
-    display: grid; grid-template-columns: minmax(0, 900px) minmax(360px, 460px); column-gap: 40px; align-items: start;
+    display: grid; grid-template-columns: minmax(0, 880px) minmax(400px, 1fr); column-gap: 40px; align-items: start;
     padding: 18px var(--margen) 80px; outline: none;
   }
   .texto { min-width: 0; }
@@ -267,12 +267,15 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
   .ficha { margin-top: 44px; max-width: var(--medida); }
   .ficha h2 { font-size: 38px; margin-bottom: 12px; }
   .ficha dl { margin: 0; display: grid; gap: 10px; }
-  .cmd { background: var(--superficie); border: 2px solid var(--borde); border-left: 4px solid var(--main); border-radius: 10px; padding: 10px 14px; }
+  /* Mismo estilo que el recuadro de la guía: fondo teñido y borde fino, en dorado */
+  .cmd { background: rgba(245, 165, 36, .07); border: 1px solid rgba(245, 165, 36, .35); border-radius: 10px; padding: 10px 16px; }
   .cmd dt { margin-bottom: 2px; }
   .cmd dd { margin: 0; color: var(--cuerpo); font-size: 14px; }
   .antidoto span:first-child { color: var(--linea-3); font-weight: 600; }
-  .lias details { background: var(--superficie); border: 2px solid var(--borde); border-left: 4px solid var(--head); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+  /* Igual, en rojo */
+  .lias details { background: rgba(242, 95, 92, .07); border: 1px solid rgba(242, 95, 92, .35); border-radius: 10px; padding: 10px 16px; margin-bottom: 10px; }
   .lias summary { cursor: pointer; color: var(--texto); font-weight: 600; }
+  .lias summary::marker { color: #FF8A87; }
   .lias details p { margin: 8px 0 0; color: var(--cuerpo); }
 
   .vecinas { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 56px; padding-top: 20px; border-top: 2px solid var(--borde); max-width: var(--medida); }

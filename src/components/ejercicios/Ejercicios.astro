@@ -102,9 +102,10 @@ const { titulo = '¡A practicar!' } = Astro.props;
 </script>
 
 <style is:global>
+  /* Mismo estilo que la guía y las fichas: fondo teñido y borde fino, aquí en verde */
   .practica {
-    background: var(--superficie); border: 2px solid var(--borde-2); border-top: 6px solid var(--main);
-    border-radius: var(--radio); padding: 18px 20px 20px;
+    background: rgba(69, 192, 138, .07); border: 1px solid rgba(69, 192, 138, .38);
+    border-radius: var(--radio); padding: 18px 22px 22px;
   }
   .pr-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .practica .pr-cab h2 { margin: 0 !important; font-size: 34px !important; line-height: 1; color: var(--texto); }

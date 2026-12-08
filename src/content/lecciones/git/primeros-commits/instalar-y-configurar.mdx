@@ -1,0 +1,188 @@
+---
+titulo: Instalar y configurar Git
+bloque: git
+seccion: primeros-commits
+tema: instalar-y-configurar
+minutos: 12
+resumen: 'Instalar Git en Windows, macOS o Linux y configurarlo una sola vez: tu nombre y correo, la rama inicial main, tu editor y los saltos de línea.'
+intro: 'Instalas Git una vez y lo configuras una vez. Son cinco minutos, pero importan: tu nombre y tu correo quedan escritos en cada commit que hagas, para siempre.'
+comandos:
+  - comando: git config --global user.name "Tu Nombre"
+    que: Define el nombre que firmará tus commits en todos tus repositorios.
+  - comando: git config --global user.email "tu@correo.com"
+    que: Define el correo de tus commits. Usa el mismo que pondrás en GitHub.
+  - comando: git config --global init.defaultBranch main
+    que: Hace que los repositorios nuevos empiecen con la rama <code>main</code>.
+  - comando: git config --list
+    que: Muestra toda tu configuración. <code>git config user.name</code> muestra un solo valor.
+    antidoto: '<code>git config --global --unset &lt;clave&gt;</code> borra un valor.'
+sintomas:
+  - sintoma: 'Al hacer commit, Git dice «Please tell me who you are» o «Por favor, dime quién eres»'
+    solucion: 'Falta configurar tu nombre y correo. Ejecuta los dos <code>git config --global user.name</code> y <code>user.email</code> de esta lección y repite el commit.'
+  - sintoma: 'Mis commits salen con un nombre o correo equivocado'
+    solucion: 'Corrige la configuración con <code>git config --global user.email</code>. Afecta a los commits <b>futuros</b>; para el último puedes usar <code>git commit --amend --reset-author --no-edit</code>.'
+  - sintoma: 'Mi repositorio empezó con la rama <code>master</code> en vez de <code>main</code>'
+    solucion: 'Configura <code>init.defaultBranch main</code> para los próximos. Para el actual, renómbrala con <code>git branch -m main</code>.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import SistemaOperativo from '../../../../components/SistemaOperativo.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Instalar Git
+
+<SistemaOperativo id="so-instalar">
+<div slot="windows">
+
+1. Descarga el instalador desde **git-scm.com** (sección *Downloads → Windows*).
+2. Ejecútalo. Puedes aceptar casi todas las opciones por defecto, con dos excepciones:
+   - En **«Choosing the default editor»**, elige *Visual Studio Code* (o tu editor) en vez de Vim.
+   - En **«Adjusting the name of the initial branch»**, elige *Override* y escribe `main`.
+3. Al terminar, abre **Git Bash** desde el menú Inicio.
+
+Si usas `winget`, también puedes instalarlo con `winget install --id Git.Git -e`.
+
+</div>
+<div slot="macos">
+
+Abre la Terminal y escribe `git --version`. Si Git no está instalado, macOS te ofrecerá instalar las *Command Line Tools*: acepta y espera unos minutos.
+
+Si usas **Homebrew**, puedes instalar una versión más reciente con `brew install git`.
+
+</div>
+<div slot="linux">
+
+Usa el gestor de paquetes de tu distribución:
+
+- Debian, Ubuntu y derivadas: `sudo apt install git`
+- Fedora: `sudo dnf install git`
+- Arch: `sudo pacman -S git`
+
+</div>
+</SistemaOperativo>
+
+Comprueba que quedó instalado:
+
+<Terminal codigo={`
+$ git --version
+git version 2.52.0
+`} />
+
+Cualquier versión 2.40 o más nueva sirve para todo el curso. Si tienes una muy antigua (2.22 o anterior), no tendrás `git switch` ni `git restore`: actualízala.
+
+## Quién eres: nombre y correo
+
+Cada commit guarda quién lo hizo. Díselo a Git **una sola vez**, con `--global`, para que valga en todos tus proyectos:
+
+<Terminal codigo={`
+$ git config --global user.name "Ana García"
+$ git config --global user.email "ana@ejemplo.com"
+`} />
+
+<Nota tipo="cuidado" titulo="Lo que escribes aquí se vuelve público">
+
+Si publicas un proyecto en GitHub, cualquiera verá el nombre y el correo de tus commits. Si no quieres mostrar tu correo personal, GitHub te da una dirección privada del tipo `12345+usuario@users.noreply.github.com`. Lo verás en el bloque de GitHub; puedes cambiarlo cuando quieras.
+
+</Nota>
+
+## Tres ajustes recomendados
+
+<Terminal codigo={`
+$ git config --global init.defaultBranch main
+$ git config --global core.editor "code --wait"
+$ git config --global pull.rebase false
+`} />
+
+- **`init.defaultBranch main`**: los repositorios nuevos empiezan con la rama `main`, el nombre que usan hoy GitHub y casi todo el mundo. Antes era `master`, y lo seguirás viendo en proyectos antiguos.
+- **`core.editor`**: el editor que Git abre cuando necesita un texto tuyo (lo viste en la sección 0).
+- **`pull.rebase false`**: evita una advertencia cuando traigas cambios de GitHub. Lo entenderás en el bloque de GitHub.
+
+## Los saltos de línea
+
+Windows termina las líneas de texto de forma distinta que macOS y Linux (*CRLF* frente a *LF*). Si en un equipo se mezclan sistemas, Git puede creer que cambiaste todas las líneas de un archivo cuando solo tocaste una.
+
+<SistemaOperativo id="so-crlf">
+<div slot="windows">
+
+El instalador de Git para Windows ya lo deja bien configurado (*Checkout Windows-style, commit Unix-style*). Compruébalo:
+
+```
+$ git config core.autocrlf
+true
+```
+
+</div>
+<div slot="macos">
+
+```
+$ git config --global core.autocrlf input
+```
+
+Así, si llega un archivo con saltos de Windows, Git los guarda normalizados.
+
+</div>
+<div slot="linux">
+
+```
+$ git config --global core.autocrlf input
+```
+
+Así, si llega un archivo con saltos de Windows, Git los guarda normalizados.
+
+</div>
+</SistemaOperativo>
+
+## Revisar la configuración
+
+<Terminal codigo={`
+$ git config --list
+user.name=Ana García
+user.email=ana@ejemplo.com
+init.defaultbranch=main
+core.editor=code --wait
+$ git config user.name
+Ana García
+`} />
+
+<BajoElCapo titulo="¿Dónde se guarda todo esto?">
+
+`--global` escribe en un archivo de texto en tu carpeta personal, `~/.gitconfig`. Puedes abrirlo con `code ~/.gitconfig` y verlo:
+
+```
+[user]
+	name = Ana García
+	email = ana@ejemplo.com
+[init]
+	defaultBranch = main
+```
+
+Sin `--global`, la configuración se guarda en `.git/config` dentro del repositorio actual y solo vale ahí. Es útil, por ejemplo, para usar tu correo del trabajo en un proyecto concreto.
+
+</BajoElCapo>
+
+<Ejercicios>
+  <EscribeComando
+    id="primeros-config-correo"
+    enunciado="Configura tu correo como <code>ana@ejemplo.com</code> para todos tus repositorios."
+    respuestas={['git config --global user.email "ana@ejemplo.com"', 'git config --global user.email ana@ejemplo.com']}
+    pista="<code>git config --global</code> seguido de la clave del correo (<code>user.…</code>) y el valor."
+    explicacion="<code>user.email</code> es la clave del correo; <code>--global</code> la aplica a todos tus repositorios."
+  />
+  <Opciones
+    id="primeros-config-global"
+    pregunta="¿Qué cambia si configuras tu nombre <b>sin</b> <code>--global</code>?"
+    opciones={['Vale solo para el repositorio en el que estás', 'Vale para todos los usuarios de la computadora', 'No se guarda', 'Cambia el nombre en GitHub']}
+    correcta={0}
+    explicacion="Sin <code>--global</code> se guarda en <code>.git/config</code> del repositorio actual y tiene prioridad sobre la configuración global, solo ahí."
+  />
+  <EscribeComando
+    id="primeros-config-main"
+    enunciado="Haz que tus repositorios nuevos empiecen con la rama <code>main</code>."
+    respuestas={['git config --global init.defaultBranch main', 'git config --global init.defaultbranch main']}
+    pista="La clave es <code>init.defaultBranch</code>."
+    explicacion="Con <code>init.defaultBranch main</code>, <code>git init</code> crea la rama <code>main</code> en vez de <code>master</code>."
+  />
+</Ejercicios>

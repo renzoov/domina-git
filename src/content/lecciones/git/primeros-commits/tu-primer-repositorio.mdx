@@ -1,0 +1,124 @@
+---
+titulo: Tu primer repositorio
+bloque: git
+seccion: primeros-commits
+tema: tu-primer-repositorio
+minutos: 9
+resumen: 'Convertir una carpeta en un repositorio con git init, qué es la carpeta .git, y cómo leer git status: tu brújula para saber qué está pasando.'
+intro: 'Un <b>repositorio</b> es una carpeta de proyecto con memoria. Para dársela basta un comando, <code>git init</code>. Desde ese momento Git observa la carpeta, aunque todavía no guarda nada hasta que se lo pidas.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Mira el <b>directorio de trabajo</b>: los archivos ya existen antes de <code>git init</code>. Después de iniciarlo aparecen marcados como <b>nuevos</b>: Git los ve, pero todavía no los sigue.'
+comandos:
+  - comando: git init
+    que: Convierte la carpeta actual en un repositorio (crea la carpeta oculta <code>.git</code>).
+    antidoto: 'Borrar la carpeta <code>.git</code> (<code>rm -rf .git</code>) deshace el repositorio y <b>toda su historia</b>. Tus archivos quedan intactos.'
+  - comando: git status
+    que: Resume el estado del repositorio. Úsalo antes y después de cada paso.
+  - comando: git status -s
+    que: El mismo resumen, en formato corto (<code>??</code> = sin seguimiento, <code>M</code> = modificado, <code>A</code> = añadido).
+sintomas:
+  - sintoma: 'Ejecuté <code>git init</code> en la carpeta equivocada (por ejemplo, en mi carpeta personal)'
+    solucion: 'No pasa nada grave: borra la carpeta <code>.git</code> que se creó allí con <code>rm -rf .git</code> (comprueba antes con <code>pwd</code> que estás en esa carpeta) y haz <code>git init</code> en la carpeta correcta.'
+  - sintoma: '«fatal: not a git repository» o «no es un repositorio git»'
+    solucion: 'No estás dentro de un repositorio. Muévete con <code>cd</code> a la carpeta del proyecto o inicialízala con <code>git init</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-primer-repositorio"
+  preparacion={['echo "Recetario" > index.html', 'echo "Ceviche" > ceviche.html']}
+  inicio="Una carpeta con dos archivos del recetario. Todavía no es un repositorio: Git no sabe nada de ella."
+  pasos={[
+    { cmd: 'git init', texto: 'Ahora sí es un repositorio. Git creó la carpeta <code>.git</code> y empezó a observar. Los dos archivos aparecen como <b>nuevos</b>: Git los ve, pero no los sigue.' },
+    { cmd: 'git status', texto: '<code>git status</code> te dice tres cosas: en qué rama estás (<code>main</code>), que no hay commits todavía y qué archivos están sin seguimiento.' },
+    { cmd: 'echo "Lomo saltado" > lomo.html', texto: 'Un archivo más. También aparece como nuevo.' },
+    { cmd: 'git status -s', texto: 'El formato corto: <code>??</code> delante de cada archivo significa «sin seguimiento».' },
+  ]}
+/>
+
+## `git init`: dale memoria a una carpeta
+
+Entra en la carpeta de tu proyecto y ejecuta `git init`:
+
+<Terminal codigo={`
+$ cd ~/proyectos/recetario
+$ git init
+Inicializado repositorio Git vacío en /home/ana/proyectos/recetario/.git/
+`} />
+
+Git crea una carpeta oculta, `.git`. **Ahí vive todo**: la historia, las ramas y la configuración del repositorio. Tus archivos siguen exactamente donde estaban, y Git no los toca.
+
+<Nota tipo="cuidado" titulo="No toques .git a mano">
+
+No borres ni edites archivos dentro de `.git` salvo que sepas lo que haces: es la memoria del proyecto. Y si alguna vez quieres que una carpeta deje de ser un repositorio, borrar `.git` lo consigue, pero se lleva toda la historia.
+
+</Nota>
+
+## `git status`: tu brújula
+
+Si tienes que quedarte con un solo comando, que sea este. `git status` te dice dónde estás y qué está pasando, y casi siempre sugiere el siguiente paso:
+
+<Terminal codigo={`
+$ git status
+En la rama main
+
+No hay commits todavía
+
+Archivos sin seguimiento:
+  (usa "git add <archivo>..." para incluirlo a lo que será confirmado)
+	ceviche.html
+	index.html
+
+no hay nada agregado al commit pero hay archivos sin seguimiento presentes (usa "git add" para hacerles seguimiento)
+$ git status -s
+?? ceviche.html
+?? index.html
+`} />
+
+**Sin seguimiento** (*untracked*) significa que el archivo está en la carpeta, pero Git todavía no lo considera parte del proyecto. Para que lo sea hay que añadirlo, como verás en la próxima lección.
+
+<BajoElCapo titulo="¿Qué hay dentro de .git?">
+
+<Terminal codigo={`
+$ ls .git
+HEAD  config  description  hooks  info  objects  refs
+$ cat .git/HEAD
+ref: refs/heads/main
+`} />
+
+- `objects/` guarda el contenido de cada versión (vacía por ahora).
+- `refs/heads/` guardará las ramas.
+- `HEAD` dice dónde estás: apunta a la rama `main`, que todavía no existe porque no hay commits. Por eso el visualizador dice «la rama nacerá con el primer commit».
+
+</BajoElCapo>
+
+<Ejercicios>
+  <Opciones
+    id="primeros-repo-git"
+    pregunta="¿Qué hace exactamente <code>git init</code>?"
+    opciones={['Crea la carpeta oculta <code>.git</code> en la carpeta actual', 'Guarda una primera versión de tus archivos', 'Sube tu proyecto a GitHub', 'Copia tus archivos a una carpeta nueva']}
+    correcta={0}
+    explicacion="<code>git init</code> solo prepara el repositorio. Todavía no guarda ninguna versión: para eso harán falta <code>git add</code> y <code>git commit</code>."
+  />
+  <Opciones
+    id="primeros-repo-status-corto"
+    pregunta="<code>git status -s</code> muestra <code>?? notas.txt</code>. ¿Qué significa?"
+    opciones={['<code>notas.txt</code> está sin seguimiento', '<code>notas.txt</code> tiene un error', 'Git no sabe si guardarlo', '<code>notas.txt</code> fue borrado']}
+    correcta={0}
+    explicacion="<code>??</code> marca los archivos sin seguimiento: están en la carpeta, pero Git todavía no los incluye en el proyecto."
+  />
+  <EscribeComando
+    id="primeros-repo-init"
+    enunciado="Estás dentro de la carpeta del recetario. Conviértela en un repositorio."
+    respuestas={['git init']}
+    pista="El subcomando es la abreviatura de <i>initialize</i>."
+    explicacion="<code>git init</code> crea <code>.git</code> en la carpeta actual."
+  />
+</Ejercicios>

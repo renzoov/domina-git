@@ -1,0 +1,114 @@
+---
+titulo: Las tres áreas
+bloque: git
+seccion: primeros-commits
+tema: las-tres-areas
+minutos: 12
+resumen: 'El directorio de trabajo, el staging y el repositorio: por dónde pasan tus cambios antes de quedar guardados, y cómo los mueve git add.'
+intro: 'Git no guarda tus cambios en cuanto los haces. Los hace pasar por <b>tres áreas</b>, como un paquete que preparas antes de enviarlo. Entender este recorrido es entender la mitad de Git.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Sigue cada archivo por las tres áreas de la derecha: <b>directorio de trabajo</b> (verde), <b>staging</b> (violeta) y <b>repositorio</b> (turquesa). Fíjate en qué comando lo mueve de una a otra.'
+comandos:
+  - comando: git add <archivo>
+    que: Copia el archivo, tal como está ahora, al staging.
+    antidoto: '<code>git restore --staged &lt;archivo&gt;</code> lo saca del staging sin tocar tu archivo.'
+  - comando: git add .
+    que: Añade al staging todos los cambios de la carpeta actual (archivos nuevos, modificados y borrados).
+sintomas:
+  - sintoma: 'Hice <code>git add</code>, seguí editando y el commit no tiene mis últimos cambios'
+    solucion: '<code>git add</code> copia el archivo <b>tal como estaba en ese momento</b>. Lo que editaste después sigue solo en tu directorio de trabajo. Vuelve a hacer <code>git add</code> antes del commit.'
+  - sintoma: 'Añadí al staging un archivo que no quería'
+    solucion: '<code>git restore --staged &lt;archivo&gt;</code> lo saca del staging. Tu archivo no cambia.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-tres-areas"
+  preparacion={['echo "Recetario" > index.html', 'echo "Ceviche" > ceviche.html', 'git init']}
+  inicio="Dos archivos en el directorio de trabajo, sin seguimiento. El staging y el repositorio están vacíos."
+  pasos={[
+    { cmd: 'git add index.html', texto: '<code>index.html</code> pasa al <b>staging</b>: queda preparado para el próximo commit. <code>ceviche.html</code> se queda donde estaba.' },
+    { cmd: 'git add ceviche.html', texto: 'Ahora los dos están preparados.' },
+    { cmd: 'git commit -m "Primera versión del recetario"', texto: 'El commit toma <b>lo que hay en el staging</b> y lo guarda en el repositorio. Las tres áreas quedan iguales: no hay nada pendiente.' },
+    { cmd: 'echo "Recetario de la familia" > index.html', texto: 'Editas <code>index.html</code>. El cambio solo existe en tu directorio de trabajo: aparece como <b>modificado</b>.' },
+    { cmd: 'git add index.html', texto: 'Lo preparas. El staging tiene ahora la versión nueva, distinta de la del último commit.' },
+    { cmd: 'echo "Hecho con cariño" >> index.html', texto: 'Sigues editando <b>después</b> del <code>add</code>. Mira: <code>index.html</code> está preparado y, además, modificado otra vez. El staging guarda la foto de cuando hiciste <code>add</code>, no la de ahora.' },
+    { cmd: 'git status', texto: 'El mismo archivo aparece en dos secciones: lo preparado (el título nuevo) y lo que cambiaste después (la línea añadida).' },
+    { cmd: 'git add index.html', texto: 'Un <code>add</code> más y el staging tiene la versión completa. Listo para confirmar.' },
+  ]}
+/>
+
+## Las tres áreas
+
+1. **Directorio de trabajo**: tu carpeta, con los archivos que ves y editas. Aquí trabajas.
+2. **Staging** (también llamado *índice* o *área de preparación*): la lista de lo que irá en el **próximo commit**. Es un borrador de la próxima versión.
+3. **Repositorio**: las versiones ya guardadas (los commits), dentro de `.git`. Lo que llega aquí queda a salvo.
+
+Los cambios viajan siempre en el mismo sentido:
+
+```
+directorio de trabajo  ──git add──▶  staging  ──git commit──▶  repositorio
+```
+
+## ¿Para qué sirve el staging?
+
+Parece un paso de más, pero te da control: **eliges qué entra en cada commit**. Si arreglaste el título de la portada y además empezaste una receta nueva que todavía no está lista, puedes preparar solo la portada y confirmarla sola. Cada commit cuenta una cosa, y la historia se entiende.
+
+<Terminal codigo={`
+$ git status -s
+ M index.html
+?? tiradito.html
+$ git add index.html
+$ git status -s
+M  index.html
+?? tiradito.html
+`} />
+
+En el formato corto, la **primera columna** es el staging y la **segunda**, el directorio de trabajo. `M ` (M a la izquierda) es «modificado y preparado»; ` M` (a la derecha) es «modificado, sin preparar». Si ves `MM`, el archivo está preparado y además lo cambiaste otra vez después.
+
+## `git add` copia una foto
+
+El detalle que más confunde, y que el visualizador te mostró en el paso 6: `git add` copia el archivo **tal como está en ese momento**. Si lo sigues editando, esos cambios nuevos no están preparados hasta que vuelvas a hacer `git add`.
+
+<Nota titulo="git add . y sus variantes">
+
+`git add .` prepara todos los cambios de la carpeta actual y sus subcarpetas: archivos nuevos, modificados y borrados. Es cómodo, pero revisa antes con `git status` que no se cuele nada que no quieres (para eso existe `.gitignore`, que verás al final de esta sección).
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="primeros-areas-commit"
+    pregunta="¿Qué guarda <code>git commit</code>?"
+    opciones={['Lo que hay en el staging', 'Todo lo que hay en el directorio de trabajo', 'Solo los archivos nuevos', 'Lo último que editaste']}
+    correcta={0}
+    explicacion="El commit es una foto del staging. Lo que cambiaste sin preparar con <code>git add</code> no entra."
+  />
+  <Opciones
+    id="primeros-areas-editar-despues"
+    pregunta="Haces <code>git add receta.html</code>, luego añades una línea a <code>receta.html</code> y haces <code>git commit</code>. ¿El commit incluye esa última línea?"
+    opciones={['No: el staging tenía la versión de antes de añadirla', 'Sí: el commit siempre usa la última versión', 'Solo si guardaste el archivo', 'Git da un error']}
+    correcta={0}
+    explicacion="<code>git add</code> copió el archivo en ese instante. La línea nueva sigue solo en el directorio de trabajo: verás el archivo como modificado después del commit."
+  />
+  <EscribeComando
+    id="primeros-areas-add"
+    enunciado="Prepara para el próximo commit solo el archivo <code>ceviche.html</code>."
+    respuestas={['git add ceviche.html']}
+    pista="<code>git add</code> seguido del nombre del archivo."
+    explicacion="<code>git add ceviche.html</code> copia ese archivo al staging y deja los demás como están."
+  />
+  <Opciones
+    id="primeros-areas-corto"
+    pregunta="<code>git status -s</code> muestra <code>MM index.html</code>. ¿Qué pasa con el archivo?"
+    opciones={['Tiene cambios preparados y, además, otros cambios sin preparar', 'Está modificado dos veces en el staging', 'Tiene un conflicto', 'Está sin seguimiento']}
+    correcta={0}
+    explicacion="La primera M es el staging y la segunda, el directorio de trabajo: preparaste una versión y después lo volviste a cambiar."
+  />
+</Ejercicios>

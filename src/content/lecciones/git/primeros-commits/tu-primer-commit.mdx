@@ -1,0 +1,123 @@
+---
+titulo: Tu primer commit
+bloque: git
+seccion: primeros-commits
+tema: tu-primer-commit
+minutos: 10
+resumen: 'Guardar versiones con git commit -m, el atajo git commit -am para archivos que ya están en seguimiento, y el ciclo de trabajo que vas a repetir a diario.'
+intro: 'Con los archivos preparados en el staging, solo falta guardarlos: eso es un <b>commit</b>. Vas a hacer el primero del recetario y después repetirás el ciclo que usarás miles de veces: editar, preparar y confirmar.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Cada <code>git commit</code> añade una <b>estación</b> al mapa y la etiqueta <code>main</code> avanza con ella. Mira también cómo quedan las tres áreas justo después de cada commit.'
+comandos:
+  - comando: git commit -m "mensaje"
+    que: Guarda lo que hay en el staging como un commit nuevo, con ese mensaje.
+    antidoto: '<code>git commit --amend</code> corrige el último commit (lo verás en «Deshacer sin miedo»).'
+  - comando: git commit -am "mensaje"
+    que: Prepara todos los archivos <b>que ya tienen seguimiento</b> y hace el commit. No incluye archivos nuevos.
+  - comando: git log --oneline
+    que: Lista los commits, uno por línea, del más nuevo al más antiguo.
+sintomas:
+  - sintoma: 'Hice <code>git commit</code> sin <code>-m</code> y se abrió un editor'
+    solucion: 'Git te pide el mensaje. Escríbelo en la primera línea, guarda y cierra el editor. Si es Vim y quieres cancelar: <kbd>Esc</kbd>, <code>:q!</code> y <kbd>Enter</kbd>.'
+  - sintoma: '«nada agregado al commit» o «no changes added to commit»'
+    solucion: 'El staging está vacío: olvidaste <code>git add</code>. Prepara los archivos y repite el commit.'
+  - sintoma: 'Usé <code>git commit -am</code> y un archivo nuevo no se guardó'
+    solucion: '<code>-a</code> solo incluye archivos que Git ya sigue. Los nuevos necesitan un <code>git add</code> explícito la primera vez.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-primer-commit"
+  preparacion={['echo "Recetario" > index.html', 'git init', 'git add index.html']}
+  inicio="<code>index.html</code> está preparado en el staging. El repositorio todavía no tiene ningún commit."
+  pasos={[
+    { cmd: 'git commit -m "Primera versión del recetario"', texto: 'Primer commit: nace la primera estación y, con ella, la rama <code>main</code>. Git lo llama <b>commit raíz</b> porque no tiene ningún commit anterior.' },
+    { cmd: 'git status', texto: 'Las tres áreas coinciden: no hay nada pendiente.' },
+    { cmd: 'echo "Ceviche" > ceviche.html', texto: 'Empieza el ciclo de nuevo: creas una receta.' },
+    { cmd: 'git add ceviche.html', texto: 'La preparas.' },
+    { cmd: 'git commit -m "Añade la receta de ceviche"', texto: 'Segunda estación. <code>main</code> avanza y HEAD con ella.' },
+    { cmd: 'echo "Recetario de la familia" > index.html', texto: 'Ahora modificas un archivo que ya tiene seguimiento.' },
+    { cmd: 'git commit -am "Cambia el título de la portada"', texto: 'Con <code>-a</code>, Git prepara automáticamente los archivos modificados que ya seguía y hace el commit en un solo paso.' },
+    { cmd: 'git log --oneline', texto: 'Tres commits, del más nuevo al más antiguo. HEAD y <code>main</code> están en el último.' },
+  ]}
+/>
+
+## Confirmar: `git commit -m`
+
+<Terminal codigo={`
+$ git add index.html
+$ git commit -m "Primera versión del recetario"
+[main (commit-raíz) 9d1a188] Primera versión del recetario
+ 1 archivo cambiado, 1 inserción(+)
+ create mode 100644 index.html
+`} />
+
+La respuesta te dice:
+
+- **`main`**: la rama en la que quedó el commit.
+- **`(commit-raíz)`**: es el primero del repositorio.
+- **`9d1a188`**: el inicio del **hash**, el identificador único del commit. El tuyo será distinto.
+- Un resumen de lo que cambió.
+
+El mensaje, con `-m`, explica **por qué** existe este commit. En la lección «Buenos mensajes de commit» verás cómo escribirlos bien.
+
+## El ciclo de trabajo
+
+Casi todo tu día con Git se resume en este ciclo:
+
+```
+editar  →  git status  →  git add  →  git commit  →  (volver a editar)
+```
+
+`git status` en medio no es obligatorio, pero es la costumbre que más errores evita: te muestra qué vas a confirmar **antes** de hacerlo.
+
+## El atajo `-am`
+
+Si solo modificaste archivos que Git ya sigue, `git commit -am "mensaje"` prepara y confirma de una vez. Es equivalente a `git add` de cada archivo modificado seguido de `git commit -m`.
+
+<Nota tipo="cuidado" titulo="-a no ve los archivos nuevos">
+
+`-a` solo actúa sobre archivos que ya estaban en algún commit. Un archivo recién creado necesita su `git add` la primera vez. Si usas `-am` y ves en `git status` que algo quedó «sin seguimiento», ya sabes por qué.
+
+</Nota>
+
+## Ver lo que guardaste
+
+<Terminal codigo={`
+$ git log --oneline
+2c7e4f1 (HEAD -> main) Cambia el título de la portada
+353c5e1 Añade la receta de ceviche
+9d1a188 Primera versión del recetario
+`} />
+
+`(HEAD -> main)` significa: estás en la rama `main`, y `main` apunta a este commit. Toda la sección siguiente, «Ver la historia», está dedicada a `git log` y sus amigos.
+
+<Ejercicios>
+  <Opciones
+    id="primeros-commit-raiz"
+    pregunta="Git responde <code>[main (commit-raíz) 9d1a188] Primera versión</code>. ¿Qué es <code>9d1a188</code>?"
+    opciones={['El comienzo del hash, el identificador único del commit', 'El número de archivos guardados', 'La hora del commit', 'Un código de error']}
+    correcta={0}
+    explicacion="Cada commit tiene un hash único. Git muestra sus primeros caracteres, que bastan para nombrarlo."
+  />
+  <Opciones
+    id="primeros-commit-am"
+    pregunta="Modificaste <code>index.html</code> (que ya estaba confirmado) y creaste <code>postres.html</code>. Ejecutas <code>git commit -am &quot;Cambios&quot;</code>. ¿Qué queda guardado?"
+    opciones={['Solo el cambio de <code>index.html</code>', 'Los dos archivos', 'Solo <code>postres.html</code>', 'Nada: falta <code>git add</code>']}
+    correcta={0}
+    explicacion="<code>-a</code> prepara los archivos con seguimiento que cambiaron. <code>postres.html</code> es nuevo: necesita <code>git add</code> primero."
+  />
+  <EscribeComando
+    id="primeros-commit-m"
+    enunciado="Ya preparaste <code>ceviche.html</code>. Confírmalo con el mensaje <code>Añade la receta de ceviche</code>."
+    respuestas={['git commit -m "Añade la receta de ceviche"', "git commit -m 'Añade la receta de ceviche'", 'git commit --message "Añade la receta de ceviche"']}
+    pista="<code>git commit</code> con la opción del mensaje y el texto entre comillas."
+    explicacion="<code>-m</code> pasa el mensaje directamente, sin abrir el editor."
+  />
+</Ejercicios>
