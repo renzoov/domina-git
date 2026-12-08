@@ -67,7 +67,12 @@ const siguiente = vecina(s.lecciones[idx + 1]);
 
   <main id="contenido" class="leccion" data-ruta={aqui} tabindex="-1">
     <div class="texto">
-      <p class="kicker"><span class="linea" style={`background:${b.color}`}>{b.titulo}</span> {s.titulo.toUpperCase()} · ESTACIÓN {idx + 1} DE {s.lecciones.length} · {d.minutos} MIN</p>
+      <p class="cartel" style={`--color:${b.color}`}>
+        <span class="c-linea"><span class="c-bala" aria-hidden="true">{BLOQUES.indexOf(b) + 1}</span>Línea {b.titulo}</span>
+        <span class="c-tramo">{s.titulo}</span>
+        <span class="c-tramo">Estación {idx + 1}<span class="c-de">/{s.lecciones.length}</span></span>
+        <span class="c-tramo c-min"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.5V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>{d.minutos} min</span>
+      </p>
       <h1>{d.titulo}</h1>
       <p class="intro" set:html={d.intro} />
       {d.guia && (
@@ -215,8 +220,35 @@ const siguiente = vecina(s.lecciones[idx + 1]);
   @media (max-width: 1359px) { .leccion { grid-template-columns: minmax(0, 1fr); } .texto { max-width: 900px; } }
   .texto :global(.practica) { margin-top: 48px; }
 
-  .kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; font: 400 20px/1.2 var(--pixel); color: var(--tenue); letter-spacing: .04em; }
-  .linea { color: var(--hondo); padding: 0 8px; border-radius: 4px; }
+  /* Cartel de andén: la línea con su bala y los tramos separados por rayas */
+  .cartel {
+    display: inline-flex; align-items: stretch; flex-wrap: wrap; margin: 0; max-width: 100%;
+    font: 400 20px/1 var(--pixel); letter-spacing: .05em; text-transform: uppercase;
+    background: rgba(8, 9, 10, .8); border: 2px solid var(--borde); border-radius: 10px; overflow: hidden;
+  }
+  .c-linea {
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px;
+    background: color-mix(in srgb, var(--color) 16%, #0B0C0E); color: var(--color);
+    text-shadow: 0 0 8px color-mix(in srgb, var(--color) 60%, transparent);
+    border-right: 2px solid color-mix(in srgb, var(--color) 45%, transparent);
+  }
+  .c-bala {
+    display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--color); color: var(--hondo); text-shadow: none; font-size: 19px;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--color) 55%, transparent);
+  }
+  .c-tramo { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; color: var(--cuerpo); }
+  .c-tramo + .c-tramo { border-left: 1px dashed var(--borde-2); }
+  .c-de { color: var(--tenue); margin-left: -6px; }
+  @media (max-width: 600px) {
+    .cartel { font-size: 17px; flex-wrap: nowrap; }
+    .c-linea { padding: 4px 10px 4px 5px; gap: 6px; }
+    .c-bala { width: 22px; height: 22px; font-size: 16px; }
+    .c-tramo { padding: 4px 8px; }
+    .c-min { display: none; }
+  }
+  .c-min { color: var(--tenue); }
+  .c-min svg { width: 15px; height: 15px; }
   h1 { font-size: clamp(44px, 6vw, 64px); margin: 8px 0 10px; }
   .intro { font-size: 16px; color: var(--cuerpo); max-width: var(--medida); margin: 0; }
   .guia { margin-top: 18px; max-width: var(--medida); background: rgba(91, 157, 255, .08); border: 1px solid rgba(91, 157, 255, .35); border-radius: 10px; padding: 10px 16px; }
