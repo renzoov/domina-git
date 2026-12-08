@@ -1,0 +1,146 @@
+---
+// Menú lateral de una línea (bloque): sus secciones son estaciones de metro, cada una plegable con
+// sus lecciones dentro y un contador de publicadas. Va en la portada, en la página de la línea y en
+// cada lección (ahí con la sección actual desplegada y la lección marcada).
+import { getCollection } from 'astro:content';
+import { ruta, type Bloque } from '../data/temario';
+
+interface Props { b: Bloque; seccion?: string; aqui?: string }
+const { b, seccion, aqui } = Astro.props;
+const publicadas = new Set((await getCollection('lecciones')).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+const total = b.secciones.reduce((n, s) => n + s.lecciones.length, 0);
+const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => publicadas.has(ruta(b.slug, s.slug, l.slug))).length, 0);
+---
+<div class="menu-linea">
+  <button type="button" class="abrir-menu" aria-expanded="false" aria-controls="menu-lineas" data-abrir-menu>
+    <span aria-hidden="true">☰</span> Estaciones de la línea
+  </button>
+  <nav id="menu-lineas" class="lineas" aria-label={`Temario de la línea ${b.titulo}`} data-menu-lineas>
+    <a class="lineas-titulo" href={`/${b.slug}`}>Línea {b.titulo}</a>
+    <p class="lineas-cuenta">{hechas} de {total} lecciones publicadas</p>
+    <ol class="estaciones" style={`--color:${b.color}`}>
+      {b.secciones.map((sec, i) => {
+        const rutas = sec.lecciones.map((l) => ruta(b.slug, sec.slug, l.slug));
+        const listas = rutas.filter((r) => publicadas.has(r)).length;
+        const actual = sec.slug === seccion;
+        return (
+          <li class:list={['estacion', { actual, opcional: sec.opcional, primera: i === 0, ultima: i === b.secciones.length - 1, vacia: listas === 0 }]}>
+            <details open={actual}>
+              <summary class="est-fila">
+                <span class="punto" aria-hidden="true"></span>
+                <span class="est-num" aria-hidden="true">{sec.n}</span>
+                <span class="est-nombre"><span class="solo-lector">Sección {sec.n}: </span>{sec.titulo}</span>
+                <span class="est-cuenta" title={`${listas} de ${sec.lecciones.length} lecciones publicadas`}>{listas}/{sec.lecciones.length}</span>
+                <svg class="est-flecha" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+              </summary>
+              <ol class="paradas">
+                {sec.lecciones.map((l, k) => {
+                  const r = rutas[k];
+                  return (
+                    <li class:list={['parada', { aqui: r === aqui }]} data-ruta={r}>
+                      {publicadas.has(r)
+                        ? <a href={r} aria-current={r === aqui ? 'page' : undefined}>{l.titulo}</a>
+                        : <span class="proxima" title="Próximamente">{l.titulo}<span class="solo-lector"> (próximamente)</span></span>}
+                    </li>
+                  );
+                })}
+              </ol>
+            </details>
+          </li>
+        );
+      })}
+    </ol>
+  </nav>
+  <script is:inline>
+    // En línea para que las marcas de visitadas estén desde el primer pintado
+    try {
+      var p = JSON.parse(localStorage.getItem('domina-git:progreso:v1') || 'null');
+      var vistas = p && Array.isArray(p.visitadas) ? p.visitadas : [];
+      document.querySelectorAll('.parada[data-ruta]').forEach(function (el) {
+        if (vistas.indexOf(el.dataset.ruta) >= 0) el.classList.add('visitada');
+      });
+    } catch (e) {}
+  </script>
+</div>
+
+<script>
+  // En el teléfono el menú empieza plegado
+  const abrir = document.querySelector<HTMLButtonElement>('[data-abrir-menu]');
+  const menu = document.querySelector<HTMLElement>('[data-menu-lineas]');
+  abrir?.addEventListener('click', () => {
+    const abierto = abrir.getAttribute('aria-expanded') === 'true';
+    abrir.setAttribute('aria-expanded', String(!abierto));
+    menu?.classList.toggle('abierto', !abierto);
+  });
+</script>
+
+<style>
+  /* Línea de metro. Todo se alinea con --eje, el centro de la línea */
+  .lineas { --eje: 11px; --grosor: 6px; }
+  .abrir-menu { display: none; }
+  @media (max-width: 960px) {
+    .abrir-menu {
+      display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 0 14px;
+      border: 2px solid var(--borde-2); border-radius: 10px; background: var(--superficie);
+      color: var(--texto); font: 400 20px/1 var(--pixel); cursor: pointer;
+    }
+    .abrir-menu[aria-expanded="true"] { border-color: var(--main); }
+    .lineas:not(.abierto) { display: none; }
+    .lineas.abierto { margin-top: 14px; }
+  }
+  .lineas-titulo {
+    display: inline-block; font: 400 20px/1 var(--pixel); letter-spacing: .12em; text-transform: uppercase;
+    color: var(--tenue); text-decoration: none !important;
+  }
+  .lineas-titulo:hover { color: var(--texto); }
+  .lineas-cuenta { margin: 6px 0 16px; font-size: 12.5px; color: var(--tenue); }
+  .estaciones { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .estacion { position: relative; padding-bottom: 12px; }
+  /* Cada estación dibuja su tramo de línea, de su punto hasta el siguiente */
+  .estacion::before {
+    content: ''; position: absolute; left: calc(var(--eje) - var(--grosor) / 2); width: var(--grosor);
+    top: 0; bottom: 0; background: var(--color);
+  }
+  .estacion.primera::before { top: 11px; }
+  .estacion.ultima::before { bottom: auto; height: 11px; }
+
+  summary { list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  .est-fila {
+    position: relative; display: grid; grid-template-columns: calc(var(--eje) * 2) 20px 1fr auto 16px;
+    align-items: start; column-gap: 8px; color: var(--tenue); line-height: 1.5; border-radius: 6px;
+  }
+  .est-fila:hover { color: var(--texto); }
+  .est-fila:focus-visible { outline: 2px solid var(--color); outline-offset: 2px; }
+  .punto {
+    grid-column: 1; justify-self: center; margin-top: 3px;
+    width: 16px; height: 16px; border-radius: 50%; background: var(--hondo); border: 3px solid var(--color);
+    position: relative; z-index: 1;
+  }
+  .opcional .punto { border-style: dashed; }
+  .vacia .punto { border-color: color-mix(in srgb, var(--color) 45%, #2A2D33); }
+  .est-num { font: 400 19px/1.1 var(--pixel); color: var(--tenue); text-align: right; }
+  .est-nombre { line-height: 1.45; }
+  .est-cuenta { font: 400 16px/1.3 var(--pixel); color: var(--tenue); letter-spacing: .04em; }
+  .est-flecha { width: 16px; height: 16px; margin-top: 3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+  details[open] .est-flecha { transform: rotate(180deg); }
+  details[open] > .est-fila { color: var(--cuerpo); }
+  .actual .punto { width: 22px; height: 22px; margin-top: 0; background: #fff; border-width: 5px; }
+  .actual .est-num, .actual .est-nombre { color: var(--texto); font-weight: 600; }
+  .actual .est-cuenta { color: var(--color); }
+
+  .paradas { list-style: none; margin: 8px 0 4px; padding: 0 0 0 calc(var(--eje) * 2 + 8px); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .parada { position: relative; }
+  /* Paradas: puntitos pequeños pegados a la línea */
+  .parada::before {
+    content: ''; position: absolute; left: calc(-1 * (var(--eje) + 8px) - 4px); top: 9px;
+    width: 8px; height: 8px; border-radius: 50%; background: var(--hondo); border: 2px solid var(--color); box-sizing: border-box;
+  }
+  .parada.aqui::before { background: var(--enlace); border-color: #fff; }
+  .parada a, .parada .proxima { display: block; padding: 2px 8px; border-radius: 6px; }
+  .parada a { color: var(--cuerpo); text-decoration: none; }
+  .parada a:hover { color: var(--texto); background: var(--superficie); }
+  .parada.aqui a { color: var(--texto); background: rgba(91, 157, 255, .14); font-weight: 600; }
+  .parada.visitada:not(.aqui) a::after { content: ' ✓'; color: var(--linea-3); }
+  .proxima { color: var(--tenue); opacity: .7; }
+</style>

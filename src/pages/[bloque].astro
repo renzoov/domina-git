@@ -1,7 +1,8 @@
 ---
-// Portada de cada bloque disponible. Provisional: la versión con el mapa de metro como menú llega después.
+// Página de una línea (bloque): su temario completo, sección por sección, con el menú lateral.
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import MenuLinea from '../components/MenuLinea.astro';
 import { BLOQUES, ruta, type Bloque } from '../data/temario';
 
 export function getStaticPaths() {
@@ -10,36 +11,90 @@ export function getStaticPaths() {
 
 interface Props { b: Bloque }
 const { b } = Astro.props;
-const publicadas = new Set((await getCollection('lecciones')).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+const lecciones = await getCollection('lecciones');
+const publicadas = new Set(lecciones.map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+const minutos = new Map(lecciones.map((l) => [ruta(l.data.bloque, l.data.seccion, l.data.tema), l.data.minutos]));
+const total = b.secciones.reduce((n, s) => n + s.lecciones.length, 0);
+const listas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => publicadas.has(ruta(b.slug, s.slug, l.slug))).length, 0);
+const primera = b.secciones.flatMap((s) => s.lecciones.map((l) => ruta(b.slug, s.slug, l.slug))).find((r) => publicadas.has(r));
 ---
-<Base titulo={`Línea ${b.titulo} · domina.git`} descripcion={`Todas las estaciones de la línea ${b.titulo}.`} bloque={b.slug} intensidad={0.16}>
-  <main id="contenido" class="portada" style={`--color:${b.color}`}>
-    <h1>Línea {b.titulo}</h1>
+<Base titulo={`Temario de la línea ${b.titulo} · domina.git`} descripcion={`Todas las secciones y lecciones de la línea ${b.titulo}.`} bloque={b.slug} intensidad={0.1}>
+  <MenuLinea slot="lado" b={b} />
+
+  <main id="contenido" class="linea" style={`--color:${b.color}`} tabindex="-1">
+    <p class="kicker"><span class="bala" aria-hidden="true">{BLOQUES.indexOf(b) + 1}</span>Línea {b.titulo}</p>
+    <h1>Temario</h1>
+    <p class="lead">{b.secciones.length} secciones y {total} lecciones, de tu primera terminal a cómo funciona Git por dentro. Cada sección es una estación de la línea: hazlas en orden o salta a la que necesites. <span class="cuenta">{listas} de {total} lecciones publicadas.</span></p>
+    {primera && <a class="empezar" href={primera}>Empieza desde cero <span aria-hidden="true">→</span></a>}
+
     <ol class="secciones">
-      {b.secciones.map((s) => (
-        <li class:list={['seccion', { opcional: s.opcional }]}>
-          <h2><span class="n">{s.n}</span> {s.titulo}{s.opcional && <small> · opcional</small>}</h2>
-          <ol>
-            {s.lecciones.map((l) => {
-              const r = ruta(b.slug, s.slug, l.slug);
-              return <li>{publicadas.has(r) ? <a href={r}>{l.titulo}</a> : <span class="proxima">{l.titulo}</span>}</li>;
-            })}
-          </ol>
-        </li>
-      ))}
+      {b.secciones.map((s) => {
+        const rutas = s.lecciones.map((l) => ruta(b.slug, s.slug, l.slug));
+        const hechas = rutas.filter((r) => publicadas.has(r)).length;
+        const min = rutas.reduce((n, r) => n + (minutos.get(r) ?? 0), 0);
+        return (
+          <li class:list={['seccion', { opcional: s.opcional, vacia: hechas === 0 }]}>
+            <header class="s-cab">
+              <span class="s-num" aria-hidden="true">{s.n}</span>
+              <h2><span class="solo-lector">Sección {s.n}: </span>{s.titulo}</h2>
+              <span class="s-datos">
+                {s.opcional && <span class="s-opc">opcional</span>}
+                {hechas > 0 ? `${hechas}/${s.lecciones.length}${min ? ` · ${min} min` : ''}` : 'en obras'}
+              </span>
+            </header>
+            <ol class="s-lecciones">
+              {s.lecciones.map((l, k) => (
+                <li>
+                  {publicadas.has(rutas[k])
+                    ? <a href={rutas[k]}><span class="l-n">{k + 1}</span>{l.titulo}</a>
+                    : <span class="l-prox"><span class="l-n">{k + 1}</span>{l.titulo}</span>}
+                </li>
+              ))}
+            </ol>
+          </li>
+        );
+      })}
     </ol>
   </main>
 </Base>
 
 <style>
-  .portada { max-width: 1100px; margin: 0 auto; padding: 36px 28px 80px; }
-  h1 { font-size: 64px; margin-bottom: 24px; }
-  .secciones { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
-  .seccion { background: rgba(29, 31, 35, .92); border: 2px solid var(--borde); border-top: 6px solid var(--color); border-radius: var(--radio); padding: 14px 18px; }
-  .seccion.opcional { border-top-style: dashed; }
-  h2 { font-size: 28px; }
-  .n { color: var(--tenue); }
-  small { font-size: 18px; color: var(--tenue); }
-  .seccion ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: var(--cuerpo); }
-  .proxima { color: var(--tenue); }
+  .linea { padding: 26px var(--margen) 40px; outline: none; max-width: 1240px; }
+  .kicker { display: inline-flex; align-items: center; gap: 10px; margin: 0; font: 400 22px/1 var(--pixel); letter-spacing: .14em; text-transform: uppercase; color: var(--color); text-shadow: 0 0 8px color-mix(in srgb, var(--color) 50%, transparent); }
+  .bala { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--color); color: var(--hondo); text-shadow: none; letter-spacing: 0; }
+  h1 { margin: 14px 0 0; font-size: clamp(52px, 5vw, 76px); }
+  .lead { margin: 18px 0 22px; max-width: 64ch; font-size: 16px; line-height: 1.7; color: var(--cuerpo); }
+  .cuenta { color: var(--enlace); }
+  .empezar {
+    display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; border-radius: 12px;
+    background: var(--color); color: var(--hondo) !important; text-decoration: none !important; font: 400 23px/1 var(--pixel);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--color) 25%, transparent);
+  }
+  .empezar:hover { box-shadow: 0 0 26px color-mix(in srgb, var(--color) 40%, transparent); }
+
+  .secciones { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; align-items: start; }
+  .seccion {
+    padding: 18px 20px 16px; border-radius: 12px;
+    background: color-mix(in srgb, var(--color) 5%, rgba(14, 15, 17, .88));
+    border: 1px solid color-mix(in srgb, var(--color) 32%, transparent);
+  }
+  .seccion.opcional, .seccion.vacia { border-style: dashed; }
+  .seccion.vacia { background: rgba(14, 15, 17, .7); border-color: var(--borde-2); }
+  .s-cab { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; }
+  .s-num {
+    grid-row: span 2; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+    border: 4px solid var(--color); background: var(--hondo); font: 400 24px/1 var(--pixel); color: var(--texto);
+  }
+  .opcional .s-num { border-style: dashed; }
+  .vacia .s-num { border-color: color-mix(in srgb, var(--color) 40%, #2A2D33); color: var(--tenue); }
+  h2 { font-size: 28px; line-height: 1.05; }
+  .vacia h2 { color: var(--cuerpo); }
+  .s-datos { font: 400 16px/1.2 var(--pixel); letter-spacing: .06em; color: var(--tenue); text-transform: uppercase; }
+  .s-opc { color: var(--color); margin-right: 8px; }
+  .s-lecciones { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--borde); display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+  .s-lecciones a, .l-prox { display: flex; gap: 10px; padding: 4px 8px; border-radius: 6px; }
+  .s-lecciones a { color: var(--cuerpo); text-decoration: none !important; }
+  .s-lecciones a:hover { color: var(--texto); background: var(--superficie); }
+  .l-prox { color: var(--tenue); opacity: .75; }
+  .l-n { flex: none; width: 18px; text-align: right; font: 400 16px/1.25 var(--pixel); color: var(--tenue); }
 </style>

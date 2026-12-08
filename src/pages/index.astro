@@ -1,26 +1,187 @@
 ---
-// Portada provisional. La definitiva usa el mapa de metro como menú del curso.
+// Portada: de qué trata el curso, una demo del andén para probar y las tres líneas. Como en
+// domina-js, el temario está siempre a mano en el menú lateral, sin ninguna sección marcada.
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import MenuLinea from '../components/MenuLinea.astro';
+import Visualizador from '../components/Visualizador.astro';
+import { BLOQUES, ruta } from '../data/temario';
+
+const git = BLOQUES.find((b) => b.slug === 'git')!;
+const publicadas = new Set((await getCollection('lecciones')).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+const recorrido = git.secciones.flatMap((s) => s.lecciones.map((l) => ({ ...l, seccion: s, ruta: ruta(git.slug, s.slug, l.slug) })));
+const primera = recorrido.find((r) => publicadas.has(r.ruta))!;
+const primerCommit = recorrido.find((r) => r.seccion.slug === 'primeros-commits' && publicadas.has(r.ruta));
+const totalGit = recorrido.length;
+const listasGit = recorrido.filter((r) => publicadas.has(r.ruta)).length;
+const seccionesGit = git.secciones.length;
+
+const lineas = [
+  { b: BLOQUES[0], etq: 'La base de todo', texto: 'Commits, ramas, fusiones y cómo deshacer casi cualquier cosa, viendo en cada paso qué pasa dentro de tu repositorio.' },
+  { b: BLOQUES[1], etq: 'Trabajar con otras personas', texto: 'Remotos, issues, pull requests, revisiones y colaborar en proyectos ajenos, pestaña a pestaña.' },
+  { b: BLOQUES[2], etq: 'Que el trabajo se haga solo', texto: 'Automatiza pruebas y despliegues con flujos de trabajo: integración continua y despliegue continuo.' },
+];
 ---
-<Base titulo="domina.git · Git paso a paso" descripcion="Curso de Git, GitHub y GitHub Actions en español, con un visualizador paso a paso de lo que pasa dentro de tu repositorio." intensidad={0.2}>
-  <main id="contenido" class="hero">
-    <p class="kicker">GIT · GITHUB · ACTIONS</p>
-    <h1>Entiende Git<br />viendo cómo se mueve</h1>
-    <p class="bajada">Cada comando, paso a paso: las ramas son líneas de metro, los commits son estaciones y HEAD te dice dónde estás.</p>
-    <a class="empezar" href="/git/terminal-minima/que-es-una-terminal">Empieza por la primera estación →</a>
-    <p class="nota">O mira <a href="/git">todas las estaciones de la línea Git</a>.</p>
+<Base titulo="domina.git · Aprende Git, GitHub y GitHub Actions paso a paso" descripcion="Curso de Git, GitHub y GitHub Actions en español, con un visualizador paso a paso de lo que pasa dentro de tu repositorio. Gratis y sin crear cuenta." intensidad={0.12}>
+  <MenuLinea slot="lado" b={git} />
+
+  <main id="contenido" class="inicio" tabindex="-1">
+    <section class="portada" aria-labelledby="portada-titulo">
+      <div class="texto">
+        <p class="kicker">Git · GitHub · GitHub Actions</p>
+        <h1 id="portada-titulo">Aprende Git viendo cómo se mueve tu repositorio</h1>
+        <p class="lead">Lecciones cortas en español, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Gratis y sin crear cuenta.</p>
+        <div class="acciones">
+          <a class="btn btn-lleno" href={primera.ruta}>Empieza desde cero <span aria-hidden="true">→</span></a>
+          <a class="btn" href={`/${git.slug}`}>Ver el temario</a>
+        </div>
+        <p class="datos">Línea Git: {seccionesGit} secciones y {totalGit} lecciones, de tu primera terminal a cómo funciona Git por dentro ({listasGit} ya publicadas). Después llegan GitHub y GitHub Actions.</p>
+        <p class="mano" aria-hidden="true">pruébalo aquí al lado <span>→</span></p>
+      </div>
+      <div class="demo">
+        <Visualizador
+          id="viz-portada"
+          titulo="Dale a «Siguiente»"
+          preparacion={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"']}
+          inicio="Un repositorio con un commit. Las ramas son líneas de metro, los commits son estaciones y <b>HEAD</b> te dice dónde estás."
+          pasos={[
+            { cmd: 'git switch -c postres', texto: 'Abres una línea nueva, <code>postres</code>, para trabajar sin tocar <code>main</code>.' },
+            { cmd: 'echo "Tres leches" > postres.html', texto: 'Creas un archivo. Mira las áreas: aparece en el <b>directorio de trabajo</b>.' },
+            { cmd: 'git add .', texto: '<code>git add</code> lo pasa al <b>staging</b>: listo para guardar.' },
+            { cmd: 'git commit -m "Añade la página de postres"', texto: 'Un commit: una estación nueva en la línea <code>postres</code>.' },
+            { cmd: 'git switch main', texto: 'Vuelves a <code>main</code>. HEAD cambia de línea y tu carpeta vuelve a como está en <code>main</code>.' },
+            { cmd: 'git merge postres', texto: 'Fusionas: <code>main</code> avanza hasta <code>postres</code>. Ahora entiendes lo que hace cada comando, no solo lo escribes.' },
+          ]}
+        />
+      </div>
+    </section>
+
+    <section class="lineas-curso" aria-labelledby="lineas-titulo">
+      <h2 id="lineas-titulo">Tres líneas, un solo recorrido</h2>
+      <div class="tarjetas">
+        {lineas.map(({ b, etq, texto }) => {
+          const n = b.secciones.length;
+          const desde = b.secciones[0].n;
+          return (
+            <section class:list={['tarjeta', { pronto: !b.disponible }]} style={`--c:${b.color}`} aria-labelledby={`linea-${b.slug}`}>
+              <p class="t-etq">{etq}</p>
+              <h3 id={`linea-${b.slug}`} class="t-tit"><span class="t-bala" aria-hidden="true">{BLOQUES.indexOf(b) + 1}</span>{b.slug === 'actions' ? 'GitHub Actions' : b.titulo}</h3>
+              <p class="t-txt">{texto}</p>
+              <p class="t-datos">Secciones {desde} a {desde + n - 1}</p>
+              {b.disponible
+                ? <a class="btn btn-lleno t-btn" href={`/${b.slug}`}>Ver la línea {b.titulo} <span aria-hidden="true">→</span></a>
+                : <span class="t-pronto">En obras · próximamente</span>}
+            </section>
+          );
+        })}
+      </div>
+    </section>
+
+    <section class="como" aria-labelledby="como-titulo">
+      <h2 id="como-titulo">Cómo se aprende aquí</h2>
+      <ol>
+        <li><b>Lees poco.</b> Cada lección explica una sola idea, con ejemplos cortos y en español claro.</li>
+        <li><b>Miras el andén.</b> Lo que Git no te muestra (dónde está HEAD, qué hay en el staging, a dónde apunta cada rama) se dibuja paso a paso.</li>
+        <li><b>Practicas.</b> Ejercicios que se corrigen solos: eliges la respuesta o escribes el comando, como en tu terminal.</li>
+        <li><b>Sabes salir de los apuros.</b> Cada lección cierra con sus comandos y con un «Si algo sale mal» para cuando Git te asusta.</li>
+      </ol>
+    </section>
+
+    <section class="empieza" aria-labelledby="empieza-titulo">
+      <h2 id="empieza-titulo">Por dónde empezar</h2>
+      <div class="caminos">
+        <a class="camino" href={primera.ruta}>
+          <span class="c-pre">Nunca usaste una terminal</span>
+          <span class="c-tit">{primera.titulo}</span>
+          <span class="c-det">Sección {primera.seccion.n} · {primera.seccion.titulo}</span>
+        </a>
+        {primerCommit && (
+          <a class="camino" href={primerCommit.ruta}>
+            <span class="c-pre">Ya te manejas con la terminal</span>
+            <span class="c-tit">{primerCommit.titulo}</span>
+            <span class="c-det">Sección {primerCommit.seccion.n} · {primerCommit.seccion.titulo}</span>
+          </a>
+        )}
+      </div>
+      <p class="nota">El temario completo está en el menú de la izquierda, sección por sección.</p>
+    </section>
   </main>
 </Base>
 
 <style>
-  .hero { max-width: 900px; margin: 0 auto; padding: 12vh 28px 80px; }
-  .kicker { font: 400 22px/1 var(--pixel); color: var(--main); letter-spacing: .2em; margin: 0; }
-  h1 { font-size: clamp(52px, 9vw, 96px); margin: 14px 0 18px; }
-  .bajada { font-size: 17px; color: var(--cuerpo); max-width: 60ch; }
-  .empezar {
-    display: inline-block; margin-top: 18px; padding: 12px 22px; border-radius: 999px;
-    background: var(--main); color: var(--hondo); text-decoration: none; font: 400 24px/1 var(--pixel);
+  .inicio { padding: 26px var(--margen) 40px; outline: none; }
+  .portada { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 48px; align-items: start; }
+  @media (max-width: 1280px) { .portada { grid-template-columns: minmax(0, 1fr); } }
+
+  .kicker { margin: 0; font: 400 20px/1 var(--pixel); letter-spacing: .18em; text-transform: uppercase; color: var(--main); }
+  h1 { margin: 16px 0 0; font-size: clamp(48px, 5.4vw, 84px); line-height: 1; max-width: 13ch; text-wrap: balance; }
+  .lead { margin: 22px 0 26px; max-width: 46ch; font-size: 16.5px; line-height: 1.7; color: var(--cuerpo); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 12px;
+    font: 400 24px/1 var(--pixel); letter-spacing: .02em; color: var(--texto); text-decoration: none !important;
+    border: 2px solid var(--borde-2); background: rgba(14, 15, 17, .6);
+    transition: border-color .15s, background-color .15s, box-shadow .15s;
   }
-  .empezar:hover { color: var(--hondo); filter: brightness(1.08); }
-  .nota { margin-top: 28px; color: var(--tenue); font-size: 13px; }
+  .btn:hover { border-color: var(--cuerpo); color: var(--texto); }
+  .btn-lleno { background: var(--main); border-color: var(--main); color: var(--hondo); box-shadow: 0 0 18px rgba(245, 165, 36, .25); }
+  .btn-lleno:hover { color: var(--hondo); border-color: var(--main); box-shadow: 0 0 26px rgba(245, 165, 36, .4); }
+  .datos { margin: 22px 0 0; max-width: 50ch; font-size: 14px; line-height: 1.6; color: var(--enlace); }
+  .mano { display: flex; align-items: center; gap: 10px; margin: 30px 0 0; font: 400 26px/1 var(--pixel); color: var(--area-staging); }
+  .mano span { display: inline-block; animation: empuja 1.4s ease-in-out infinite; }
+  @keyframes empuja { 50% { transform: translateX(6px); } }
+  @media (prefers-reduced-motion: reduce) { .mano span { animation: none; } }
+  @media (max-width: 1280px) { .mano { display: none; } }
+
+  h2 { margin: 0 0 24px; font-size: clamp(36px, 3.4vw, 48px); }
+  .lineas-curso { padding-top: 88px; }
+  .tarjetas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  @media (max-width: 1100px) { .tarjetas { grid-template-columns: minmax(0, 1fr); } }
+  .tarjeta {
+    display: flex; flex-direction: column; align-items: flex-start; padding: 22px 24px 24px; border-radius: 14px;
+    background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--c) 12%, transparent), transparent 60%), rgba(14, 15, 17, .82);
+    border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+    box-shadow: 0 0 26px color-mix(in srgb, var(--c) 8%, transparent);
+  }
+  .tarjeta.pronto { border-style: dashed; box-shadow: none; }
+  .t-etq { margin: 0; font: 400 18px/1 var(--pixel); letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+  .t-tit { display: flex; align-items: center; gap: 12px; margin: 14px 0 10px; font-size: 40px; color: var(--c); text-shadow: 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
+  .pronto .t-tit { text-shadow: none; opacity: .85; }
+  .t-bala {
+    display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex: none;
+    background: var(--c); color: var(--hondo); font-size: 24px; text-shadow: none;
+  }
+  .t-txt { flex: 1; margin: 0 0 10px; font-size: 14.5px; line-height: 1.65; color: var(--cuerpo); }
+  .t-datos { margin: 0 0 18px; font-size: 12.5px; color: var(--tenue); }
+  .t-btn { height: 44px; font-size: 21px; }
+  .tarjeta .btn-lleno { background: var(--c); border-color: var(--c); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 25%, transparent); }
+  .t-pronto {
+    display: inline-flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--c) 50%, transparent); color: var(--tenue); font: 400 20px/1 var(--pixel); letter-spacing: .04em;
+  }
+
+  .como { padding-top: 88px; max-width: 1080px; }
+  .como ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 56px; counter-reset: paso; }
+  @media (max-width: 800px) { .como ol { grid-template-columns: minmax(0, 1fr); } }
+  .como li { position: relative; padding-left: 54px; font-size: 15px; line-height: 1.7; color: var(--cuerpo); max-width: 52ch; counter-increment: paso; }
+  .como li b { color: var(--texto); }
+  .como li::before {
+    content: counter(paso); position: absolute; left: 0; top: -2px; display: grid; place-items: center;
+    width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--main); background: var(--hondo);
+    font: 400 22px/1 var(--pixel); color: var(--texto);
+  }
+
+  .empieza { padding-top: 88px; }
+  .caminos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 1080px; }
+  @media (max-width: 800px) { .caminos { grid-template-columns: minmax(0, 1fr); } }
+  .camino {
+    display: flex; flex-direction: column; gap: 6px; padding: 18px 22px; border-radius: 12px; text-decoration: none !important;
+    background: color-mix(in srgb, var(--main) 6%, var(--hondo)); border: 1px solid color-mix(in srgb, var(--main) 35%, transparent);
+    transition: border-color .15s, background-color .15s;
+  }
+  .camino:hover { background: color-mix(in srgb, var(--main) 12%, var(--hondo)); border-color: color-mix(in srgb, var(--main) 70%, transparent); }
+  .c-pre { font: 400 16px/1.1 var(--pixel); letter-spacing: .1em; text-transform: uppercase; color: var(--main); }
+  .c-tit { font: 400 28px/1.15 var(--pixel); color: var(--texto); }
+  .c-det { font-size: 13px; color: var(--tenue); }
+  .nota { margin: 18px 0 0; font-size: 13.5px; color: var(--tenue); }
 </style>
