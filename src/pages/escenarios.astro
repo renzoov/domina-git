@@ -1,0 +1,73 @@
+---
+// «Escenarios»: repositorios de verdad para resolver en tu propia terminal, cada uno con su comprobador.
+import Base from '../layouts/Base.astro';
+import MenuLinea from '../components/MenuLinea.astro';
+import { bloque, ruta, SLUG_RETO } from '../data/temario';
+import { ESCENARIOS } from '../data/escenarios';
+import '../styles/apoyo.css';
+
+const b = bloque('git')!;
+---
+<Base titulo="Escenarios para tu terminal · domina.git" descripcion="Repositorios con problemas reales para resolver en tu propia terminal, cada uno con un comprobador que te dice si lo lograste." bloque="git">
+  <MenuLinea slot="lado" b={b} aqui="/escenarios" />
+  <main id="contenido" class="apoyo" tabindex="-1" data-pagefind-body data-pagefind-meta="seccion:Apoyo">
+    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <h1 data-pagefind-meta="title">Escenarios</h1>
+    <p class="apoyo-lead">El andén es para aprender; tu terminal, para practicar de verdad. Cada escenario es un repositorio con un problema ya preparado: lo descargas, lo resuelves con Git en tu computadora y un comprobador te dice si lo lograste, con pistas si algo falta.</p>
+
+    <ol class="pasos">
+      <li><b>Descarga</b> el zip y descomprímelo donde quieras.</li>
+      <li><b>Abre una terminal</b> en esa carpeta (en Windows, Git Bash) y entra al repositorio: <code>cd recetario</code>.</li>
+      <li><b>Resuélvelo</b> con los comandos que quieras. La misión también está en <code>LEEME.txt</code>.</li>
+      <li><b>Comprueba</b> con <code>bash ../comprobar.sh</code>, las veces que quieras: solo mira, no cambia nada.</li>
+    </ol>
+
+    <div class="escenarios">
+      {ESCENARIOS.map((e) => {
+        const s = b.secciones.find((x) => x.n === e.seccion)!;
+        return (
+          <article class="escenario" id={e.slug} aria-labelledby={`t-${e.slug}`}>
+            <p class="e-meta"><span>Sección {e.seccion} · {e.seccionTitulo}</span><span class:list={['nivel', e.nivel.toLowerCase()]}>{e.nivel}</span></p>
+            <h2 id={`t-${e.slug}`}>{e.titulo}</h2>
+            <p class="e-resumen">{e.resumen}</p>
+            <details>
+              <summary>Ver la misión</summary>
+              <p>{e.mision}</p>
+            </details>
+            <div class="e-acciones">
+              <a class="descargar" href={e.zip} download>Descargar zip<span class="solo-lector"> de «{e.titulo}»</span></a>
+              <a class="apoyo-ir" href={ruta(b.slug, s.slug, SLUG_RETO)}>El reto de la sección →</a>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+
+    <p class="nota">Si te equivocas sin remedio, vuelve a descomprimir el zip: el repositorio empieza siempre igual. ¿Se te ocurre un escenario que valga la pena? Propónmelo en GitHub.</p>
+  </main>
+</Base>
+
+<style>
+  .pasos { margin: 24px 0 0; padding: 14px 18px 14px 40px; max-width: 72ch; background: rgba(91, 157, 255, .08); border: 1px solid rgba(91, 157, 255, .35); border-radius: 10px; color: var(--cuerpo); display: grid; gap: 6px; }
+  .pasos b { color: var(--texto); }
+  .escenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; margin-top: 30px; }
+  .escenario { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: 12px; background: rgba(29, 31, 35, .78); border: 1px solid var(--borde-2); }
+  .escenario:target { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
+  .e-meta { display: flex; justify-content: space-between; gap: 10px; margin: 0; font: 400 17px/1.1 var(--pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); }
+  .nivel { padding: 2px 7px; border-radius: 4px; border: 1px solid currentColor; }
+  .nivel.fácil { color: var(--linea-3); }
+  .nivel.medio { color: var(--main); }
+  .nivel.difícil { color: #FF8A87; }
+  .escenario h2 { margin: 0; font-size: 30px; color: var(--texto); }
+  .e-resumen { margin: 0; color: var(--cuerpo); }
+  .escenario details { color: var(--cuerpo); font-size: 14px; }
+  .escenario summary { cursor: pointer; color: var(--enlace); }
+  .escenario details p { margin: 6px 0 0; }
+  .e-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: auto; padding-top: 8px; }
+  .descargar {
+    display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 999px;
+    background: var(--main); color: var(--hondo); font: 400 20px/1 var(--pixel); text-decoration: none !important;
+  }
+  .descargar:hover { filter: brightness(1.08); }
+  .nota { margin-top: 30px; max-width: 72ch; color: var(--tenue); font-size: 14px; }
+</style>

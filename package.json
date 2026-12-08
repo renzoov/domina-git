@@ -7,7 +7,8 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && pagefind --site dist",
+    "build": "astro build && node herramientas/escenarios.mjs && pagefind --site dist",
+    "escenarios:probar": "node herramientas/escenarios.mjs probar",
     "preview": "astro preview",
     "astro": "astro",
     "test": "node --test \"src/**/*.test.ts\""
