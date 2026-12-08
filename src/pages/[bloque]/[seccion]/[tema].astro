@@ -135,7 +135,7 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
         {siguiente ? (
           <a href={siguiente.ruta} class="vecina sig" rel="next">
             <span class="v-texto">
-              <span class="v-pre">{siguiente.seccion.slug !== s.slug ? `Transbordo · Sección ${siguiente.seccion.n} · ${siguiente.seccion.titulo}` : 'Próxima estación'}</span>
+              <span class="v-pre">{siguiente.seccion.slug !== s.slug ? `Transbordo · Sección ${siguiente.seccion.n}` : 'Próxima estación'}</span>
               <span class="v-titulo">{siguiente.titulo}</span>
             </span>
             <span class="v-flecha" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -325,7 +325,7 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
 
   /* Vecinas: dos carteles de andén. El de la próxima estación va en el color de la línea y con
      más peso; el de la anterior, apagado. Fondo teñido y borde fino, nunca subrayado. */
-  .vecinas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 14px; margin-top: 56px; }
+  .vecinas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 56px; }
   .vecina {
     --c: var(--tenue);
     display: flex; align-items: center; gap: 16px; min-height: 92px; padding: 16px 18px;
