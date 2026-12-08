@@ -1,0 +1,131 @@
+---
+titulo: 'Fusionar: commit de fusión'
+bloque: git
+seccion: ramas
+tema: commit-de-fusion
+minutos: 11
+resumen: 'Qué pasa cuando las dos ramas avanzaron: Git combina las dos historias desde su ancestro común y crea un commit de fusión con dos padres.'
+intro: 'Mientras preparabas los postres en su rama, alguien añadió una receta en <code>main</code>. Las líneas se separaron, así que ya no basta con adelantar una etiqueta: Git tiene que <b>combinar</b> dos historias. El resultado es una estación de transbordo: un commit con dos padres.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'La fusión crea una estación nueva en <code>main</code> a la que llegan <b>dos líneas</b>. Fíjate también en el directorio de trabajo: tiene los archivos de las dos ramas.'
+comandos:
+  - comando: git merge <rama>
+    que: Si las dos ramas avanzaron, crea un commit de fusión que combina ambas.
+    antidoto: 'Justo después: <code>git reset --hard HEAD~1</code> (si no lo compartiste) o <code>git revert -m 1 HEAD</code> (si ya lo compartiste).'
+  - comando: git log --oneline --graph
+    que: Dibuja la historia con sus bifurcaciones y fusiones.
+sintomas:
+  - sintoma: 'Al hacer <code>git merge</code> se abrió el editor'
+    solucion: 'Git te propone el mensaje del commit de fusión (<code>Merge branch …</code>). Guárdalo y cierra el editor para terminar; si es Vim: <kbd>Esc</kbd>, <code>:wq</code> y <kbd>Enter</kbd>. Para evitarlo: <code>git merge --no-edit</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-commit-fusion"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git switch -c postres', 'echo "Tres leches" > postres.html', 'git add .', 'git commit -m "Añade la página de postres"',
+    'git switch main',
+  ]}
+  inicio="<code>postres</code> tiene un commit propio. Estás en <code>main</code>."
+  pasos={[
+    { cmd: 'echo "Lomo saltado" > lomo.html', texto: 'Pero esta vez, <code>main</code> también avanza: una receta nueva.' },
+    { cmd: 'git add .', texto: 'La preparas…' },
+    { cmd: 'git commit -m "Añade la receta de lomo saltado"', texto: '…y confirmas. Ahora las líneas se separaron: cada rama tiene un commit que la otra no tiene. Un fast-forward ya es imposible.' },
+    { cmd: 'git merge postres', texto: 'Git busca el <b>ancestro común</b> (el primer commit), mira qué cambió cada rama desde ahí y combina las dos cosas en un <b>commit de fusión</b>, con dos padres. <code>main</code> avanza hasta él; <code>postres</code> se queda donde estaba.' },
+    { cmd: 'git log --oneline', texto: 'La historia de <code>main</code> incluye ahora los commits de las dos líneas.' },
+  ]}
+/>
+
+## Tres commits para combinar
+
+Cuando las ramas se separaron, Git hace una **fusión de tres vías**. Mira tres commits:
+
+1. El **ancestro común**: el último commit que comparten las dos ramas.
+2. La punta de **tu rama** (`main`).
+3. La punta de la **otra rama** (`postres`).
+
+Para cada archivo compara qué cambió cada rama desde el ancestro:
+
+- Si solo cambió en una rama, se queda con ese cambio.
+- Si no cambió en ninguna, se queda igual.
+- Si cambió en las dos **de la misma forma**, perfecto.
+- Si cambió en las dos **de forma distinta en el mismo sitio**: conflicto. Es la próxima lección.
+
+Con todo eso crea el **commit de fusión**, cuyo mensaje por defecto es `Merge branch 'postres'`.
+
+<Terminal codigo={`
+$ git merge postres
+Merge hecho por la estrategia 'ort'.
+ postres.html | 1 +
+ 1 archivo cambiado, 1 inserción(+)
+ create mode 100644 postres.html
+$ git log --oneline --graph
+*   e41b7c2 (HEAD -> main) Merge branch 'postres'
+|\
+| * 7b3f0e2 (postres) Añade la página de postres
+* | 5a9d3f1 Añade la receta de lomo saltado
+|/
+* 9d1a188 Primera versión del recetario
+`} />
+
+`ort` es el nombre del algoritmo de fusión que Git usa desde 2021; no tienes que hacer nada con él.
+
+## Un commit con dos padres
+
+El commit de fusión es especial: tiene **dos padres**. El primero es el commit en el que estaba tu rama (`5a9d3f1`) y el segundo, la punta de la rama fusionada (`7b3f0e2`). Por eso existen `HEAD^1` y `HEAD^2` (lo viste en «Nombrar commits»).
+
+En el mapa del curso es una **estación de transbordo**: el punto donde dos líneas se unen.
+
+<Nota titulo="¿Y la rama postres?">
+
+Sigue existiendo y apunta a su último commit. Su trabajo ya está en `main`, así que normalmente la borras (lo verás en «Borrar y renombrar ramas»). Si sigues trabajando en ella, más adelante podrás volver a fusionarla: Git solo traerá lo nuevo.
+
+</Nota>
+
+<BajoElCapo titulo="Dos líneas parent">
+
+<Terminal codigo={`
+$ git cat-file -p HEAD
+tree 1f7a3e9...
+parent 5a9d3f1...
+parent 7b3f0e2...
+author Ana García <ana@ejemplo.com> 1796657400 -0500
+
+Merge branch 'postres'
+`} />
+
+Un commit normal tiene una línea `parent`; uno de fusión tiene dos. Eso es todo lo que lo hace distinto.
+
+</BajoElCapo>
+
+<Ejercicios>
+  <Opciones
+    id="ramas-fusion-cuando"
+    pregunta="¿Cuándo crea Git un commit de fusión en vez de hacer fast-forward?"
+    opciones={['Cuando las dos ramas tienen commits que la otra no tiene', 'Cuando hay conflictos', 'Siempre que fusionas en <code>main</code>', 'Cuando la otra rama tiene archivos nuevos']}
+    correcta={0}
+    explicacion="Si las líneas se separaron, no basta con adelantar una etiqueta: hay que combinar dos historias."
+  />
+  <Opciones
+    id="ramas-fusion-padres"
+    pregunta="¿Cuántos padres tiene el commit donde está HEAD?"
+    grafo={['git init', 'echo a > index.html', 'git add .', 'git commit -m "Inicio"', 'git switch -c postres', 'echo b > postres.html', 'git add .', 'git commit -m "Postres"', 'git switch main', 'echo c > lomo.html', 'git add .', 'git commit -m "Lomo"', 'git merge postres']}
+    opciones={['Dos', 'Uno', 'Tres', 'Ninguno']}
+    correcta={0}
+    explicacion="Es un commit de fusión: a esa estación llegan dos líneas, la de <code>main</code> y la de <code>postres</code>."
+  />
+  <Opciones
+    id="ramas-fusion-ancestro"
+    pregunta="Para combinar dos ramas, ¿con qué compara Git los cambios de cada una?"
+    opciones={['Con su ancestro común', 'Con el primer commit del repositorio', 'Entre sí directamente', 'Con lo que hay en el staging']}
+    correcta={0}
+    explicacion="La fusión de tres vías compara cada rama con el último commit que comparten, para saber qué cambió cada una."
+  />
+</Ejercicios>

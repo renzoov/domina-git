@@ -126,6 +126,7 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
   const estaciones: string[] = [];
   const carteles: string[] = [];
   let derechaMax = 0;
+  let abajoMax = 0;
   commits.forEach((c, col) => {
     const n = nodos.get(c.id)!;
     const esHead = c.id === headId;
@@ -147,8 +148,20 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
     const filaN = fila.get(n.carril)!;
     // En la línea de arriba los carteles van encima (no hay nada); en las de abajo, a la derecha
     // si la siguiente columna de esa fila está libre (encima pasan las curvas que llegan)
-    const aLaDerecha = filaN > 0 && !ocupadas.has(`${filaN}:${col + 1}`);
-    if (aLaDerecha) {
+    // Si de esta estación sale una vía por la derecha en su fila (hacia un hijo de la misma fila o
+    // hacia una fusión más adelante), un cartel a la derecha la taparía: entonces va debajo
+    const viaALaDerecha = commits.some((h, k) => k > col && h.padres.some((p, i) =>
+      p === c.id && (fila.get(carril.get(h.id)!) === filaN || (i > 0 && k > col + 1))));
+    const aLaDerecha = filaN > 0 && !ocupadas.has(`${filaN}:${col + 1}`) && !viaALaDerecha;
+    if (filaN > 0 && viaALaDerecha) {
+      let y = n.y + 58;
+      for (const e of items) {
+        const w = Math.round(e.texto.length * 9.2 + 18);
+        carteles.push(cartel(n.x - w / 2, y, w, e));
+        abajoMax = Math.max(abajoMax, y + 18);
+        y += ALTO_ETIQUETA;
+      }
+    } else if (aLaDerecha) {
       let y = n.y - ((items.length - 1) * ALTO_ETIQUETA) / 2;
       for (const e of items) {
         const w = Math.round(e.texto.length * 9.2 + 18);
@@ -167,7 +180,7 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
     }
   });
 
-  return `<svg class="grafo" viewBox="0 0 ${Math.max(ancho, derechaMax)} ${alto}" style="--ancho:${ancho}px" role="img" aria-label="${esc(op.etiqueta ?? describir(repo))}">
+  return `<svg class="grafo" viewBox="0 0 ${Math.max(ancho, derechaMax)} ${Math.max(alto, abajoMax)}" style="--ancho:${ancho}px" role="img" aria-label="${esc(op.etiqueta ?? describir(repo))}">
     <g fill="none">${vias.join('')}</g>${estaciones.join('')}${carteles.join('')}
   </svg>`;
 }

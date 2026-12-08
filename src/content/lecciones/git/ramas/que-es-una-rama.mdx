@@ -1,0 +1,109 @@
+---
+titulo: Qué es una rama
+bloque: git
+seccion: ramas
+tema: que-es-una-rama
+minutos: 9
+resumen: 'Una rama es solo una etiqueta móvil que apunta a un commit, y HEAD indica en cuál estás. Para qué sirven las ramas y por qué en Git son tan baratas.'
+intro: 'Hasta ahora todo pasó en una sola línea, <code>main</code>. Las <b>ramas</b> te dejan abrir líneas paralelas: probar una idea, preparar una sección nueva del recetario o arreglar algo urgente sin tocar lo que ya funciona. Y lo mejor: en Git una rama es casi nada.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Observa las <b>etiquetas</b>: cuando haces un commit, solo avanza la que lleva pegado el cartel HEAD. Las demás se quedan en su estación.'
+comandos:
+  - comando: git branch
+    que: Lista las ramas; el asterisco marca en la que estás.
+  - comando: git log --oneline --all
+    que: Muestra la historia de todas las ramas, con sus etiquetas.
+sintomas:
+  - sintoma: 'No sé en qué rama estoy'
+    solucion: 'La primera línea de <code>git status</code> lo dice (<code>En la rama …</code>). También <code>git branch</code>, con el asterisco.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-que-es-rama"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+  ]}
+  inicio="Una sola línea. <code>main</code> es una etiqueta pegada al último commit, y HEAD está pegado a <code>main</code>."
+  pasos={[
+    { cmd: 'echo "Lomo saltado" > lomo.html', texto: 'Trabajas como siempre…' },
+    { cmd: 'git add .', texto: '…preparas…' },
+    { cmd: 'git commit -m "Añade la receta de lomo saltado"', texto: '…y confirmas. La etiqueta <code>main</code> <b>se mueve sola</b> al commit nuevo: eso es una rama, una etiqueta que avanza con tus commits.' },
+    { cmd: 'git branch postres', texto: 'Una rama nueva es otra etiqueta en el mismo commit. No se copió ningún archivo: Git solo escribió un nombre y un hash.' },
+    { cmd: 'git switch postres', texto: 'HEAD se pega a <code>postres</code>. Ahora es ella la que avanzará.' },
+    { cmd: 'echo "Tres leches" > postres.html', texto: 'Una página de postres…' },
+    { cmd: 'git add .', texto: '…preparada…' },
+    { cmd: 'git commit -m "Añade la página de postres"', texto: '…y confirmada. Avanza <code>postres</code>; <code>main</code> se queda donde estaba. Ya hay dos líneas.' },
+  ]}
+/>
+
+## Una rama es una etiqueta
+
+Mucha gente imagina una rama como una copia del proyecto en otra carpeta. En Git no es así: una rama es **un nombre que apunta a un commit**. Nada más.
+
+Lo especial es que la etiqueta **se mueve**: cada vez que haces un commit estando en una rama, la etiqueta avanza al commit nuevo. Y la historia de la rama son ese commit y todos sus antepasados.
+
+## HEAD: dónde estás
+
+Si hay varias etiquetas, ¿cuál avanza con el próximo commit? La que tenga pegado **HEAD**. HEAD es otra referencia, pero en lugar de apuntar a un commit, normalmente **apunta a una rama**:
+
+```
+HEAD → postres → 7b3f0e2
+```
+
+Cuando haces un commit, Git crea el commit, mueve `postres` a él, y HEAD sigue pegado a `postres`. Las demás ramas no se enteran.
+
+<Terminal codigo={`
+$ git branch
+  main
+* postres
+$ git log --oneline --all
+7b3f0e2 (HEAD -> postres) Añade la página de postres
+f3b9c21 (main) Añade la receta de lomo saltado
+353c5e1 Añade la receta de ceviche
+9d1a188 Primera versión del recetario
+`} />
+
+## Para qué sirven
+
+- **Aislar el trabajo en curso**: la sección de postres puede estar a medias en su rama mientras `main` sigue publicable.
+- **Experimentar sin miedo**: si la idea no funciona, abandonas la rama y `main` ni se enteró.
+- **Trabajar en varias cosas**: una rama por tarea, y saltas entre ellas.
+- **Colaborar**: en el bloque de GitHub verás que casi todo el trabajo en equipo pasa por ramas y *pull requests*.
+
+<Nota titulo="Ramas baratas, ramas frecuentes">
+
+Como una rama es solo un nombre y un hash, crearla es instantáneo aunque el proyecto sea enorme. La costumbre en Git es crear ramas para casi cualquier cosa y borrarlas cuando terminan. `main` queda para lo que está listo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="ramas-que-es-copia"
+    pregunta="¿Qué crea Git, exactamente, cuando creas una rama?"
+    opciones={['Una etiqueta que apunta al commit actual', 'Una copia de todos los archivos', 'Una carpeta nueva en el proyecto', 'Un commit vacío']}
+    correcta={0}
+    explicacion="Una rama es un nombre que apunta a un commit. Por eso crearla no ocupa espacio ni tarda."
+  />
+  <Opciones
+    id="ramas-que-es-avanza"
+    pregunta="Estás en <code>postres</code> y haces un commit. ¿Qué etiquetas avanzan?"
+    grafo={['git init', 'echo a > index.html', 'git add .', 'git commit -m "Inicio"', 'git switch -c postres']}
+    opciones={['Solo <code>postres</code> (con HEAD pegado)', '<code>main</code> y <code>postres</code>', 'Solo <code>main</code>', 'Ninguna']}
+    correcta={0}
+    explicacion="Un commit solo mueve la rama a la que apunta HEAD. <code>main</code> se queda en su commit."
+  />
+  <Opciones
+    id="ramas-que-es-head"
+    pregunta="Normalmente, ¿a qué apunta HEAD?"
+    opciones={['A una rama', 'Al primer commit', 'Al último commit de <code>main</code>, siempre', 'A un archivo']}
+    correcta={0}
+    explicacion="HEAD apunta a la rama en la que estás, y esa rama apunta a un commit. En «HEAD desacoplado» verás la excepción."
+  />
+</Ejercicios>

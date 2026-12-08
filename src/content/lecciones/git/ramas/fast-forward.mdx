@@ -1,0 +1,109 @@
+---
+titulo: 'Fusionar: fast-forward'
+bloque: git
+seccion: ramas
+tema: fast-forward
+minutos: 10
+resumen: 'Traer el trabajo de una rama a otra con git merge cuando la rama de destino no avanzó: Git solo adelanta la etiqueta (fast-forward), sin crear commits nuevos.'
+intro: 'Terminaste la sección de postres en su rama y quieres llevarla a <code>main</code>. Si <code>main</code> no se movió mientras tanto, la fusión es trivial: Git solo tiene que <b>adelantar</b> la etiqueta. A eso se le llama <i>fast-forward</i>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'En la fusión no aparece <b>ninguna estación nueva</b>: la etiqueta <code>main</code> simplemente se desliza hasta donde está <code>postres</code>.'
+comandos:
+  - comando: git merge <rama>
+    que: Trae a la rama actual los commits de esa rama.
+    antidoto: 'Justo después de un fast-forward: <code>git reset --hard HEAD@{1}</code> devuelve la rama a donde estaba.'
+  - comando: git merge --no-ff <rama>
+    que: Fuerza un commit de fusión aunque se pudiera hacer fast-forward.
+sintomas:
+  - sintoma: 'Hice <code>git merge</code> y no apareció ningún commit de fusión'
+    solucion: 'Fue un fast-forward: la rama de destino no tenía commits propios y Git solo la adelantó. Es lo normal. Si quieres el commit de fusión, usa <code>--no-ff</code>.'
+  - sintoma: 'Fusioné en la rama equivocada'
+    solucion: 'Recuerda: <code>git merge X</code> trae X <b>a la rama en la que estás</b>. Deshaz con <code>git reset --hard HEAD@{1}</code> (si no lo compartiste), cámbiate a la rama correcta y repite.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-fast-forward"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git switch -c postres', 'echo "Tres leches" > postres.html', 'git add .', 'git commit -m "Añade la página de postres"',
+    'echo "Suspiro limeño" >> postres.html', 'git commit -am "Añade el suspiro limeño"',
+  ]}
+  inicio="La rama <code>postres</code> tiene dos commits que <code>main</code> no tiene. <code>main</code> no se movió desde que nació <code>postres</code>. Estás en <code>postres</code>."
+  pasos={[
+    { cmd: 'git switch main', texto: 'Para traer algo a <code>main</code>, primero te pones en <code>main</code>. Los postres desaparecen de tu carpeta: <code>main</code> todavía no los tiene.' },
+    { cmd: 'git merge postres', texto: '<b>Fast-forward</b>: <code>main</code> salta hacia adelante hasta el commit de <code>postres</code>. No se creó ningún commit: la historia ya era una línea recta y Git solo movió la etiqueta.' },
+    { cmd: 'git log --oneline', texto: 'Las dos ramas apuntan al mismo commit. <code>postres</code> ya cumplió su función.' },
+  ]}
+/>
+
+## Cómo se fusiona
+
+Una fusión siempre trae los cambios de otra rama **a la rama en la que estás**:
+
+<Terminal codigo={`
+$ git switch main
+Cambiado a rama 'main'
+$ git merge postres
+Actualizando 9d1a188..b52c8e1
+Fast-forward
+ postres.html | 2 ++
+ 1 archivo cambiado, 2 inserciones(+)
+ create mode 100644 postres.html
+`} />
+
+Léelo como «en `main`, fusiona `postres`».
+
+## Por qué solo se mueve la etiqueta
+
+Mira el mapa antes de la fusión: `main` está en un commit que es **antepasado** directo del último commit de `postres`. Todo lo que tiene `main` ya está dentro de `postres`. Para «juntarlas», a Git le basta con **adelantar** `main` por la línea hasta alcanzar `postres`, como un tren que avanza estaciones sin desviarse.
+
+Eso es un **fast-forward**: no hay nada que combinar, ni conflictos posibles, ni commit nuevo.
+
+## Cuándo no es posible
+
+Si `main` también avanzó mientras trabajabas en `postres`, las dos líneas se separaron, y ya no basta con adelantar una etiqueta: hay que **combinar** dos historias. Eso es la próxima lección, el commit de fusión.
+
+<Nota titulo="--no-ff: dejar constancia de la rama">
+
+Algunos equipos prefieren que cada rama fusionada deje su marca en la historia aunque se pudiera hacer fast-forward. `git merge --no-ff postres` crea siempre un commit de fusión. Es cuestión de gustos: verás que GitHub, al fusionar un *pull request*, lo hace así por defecto.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="ramas-ff-cuando"
+    pregunta="¿Cuándo puede hacer Git un fast-forward?"
+    opciones={['Cuando la rama actual no tiene commits propios que la otra no tenga', 'Siempre', 'Cuando no hay archivos nuevos', 'Solo si usas <code>--no-ff</code>']}
+    correcta={0}
+    explicacion="Si la rama actual es antepasada de la otra, basta con adelantar la etiqueta."
+  />
+  <Opciones
+    id="ramas-ff-donde"
+    pregunta="Quieres llevar los commits de <code>postres</code> a <code>main</code>. ¿En qué rama tienes que estar al ejecutar <code>git merge</code>?"
+    opciones={['En <code>main</code>', 'En <code>postres</code>', 'Da igual', 'En HEAD desacoplado']}
+    correcta={0}
+    explicacion="<code>git merge X</code> trae X a la rama actual. Primero <code>git switch main</code>, luego <code>git merge postres</code>."
+  />
+  <Opciones
+    id="ramas-ff-commits"
+    pregunta="Después de un fast-forward, ¿cuántos commits nuevos hay?"
+    grafo={['git init', 'echo a > index.html', 'git add .', 'git commit -m "Inicio"', 'git switch -c postres', 'echo b > postres.html', 'git add .', 'git commit -m "Postres"', 'git switch main', 'git merge postres']}
+    opciones={['Ninguno: solo se movió la etiqueta', 'Uno, el commit de fusión', 'Dos', 'Depende de los archivos']}
+    correcta={0}
+    explicacion="En el mapa, <code>main</code> y <code>postres</code> están en el mismo commit y no hay estación de fusión."
+  />
+  <EscribeComando
+    id="ramas-ff-merge"
+    enunciado="Ya estás en <code>main</code>. Trae los commits de la rama <code>bebidas</code>."
+    respuestas={['git merge bebidas']}
+    pista="El comando de fusionar y el nombre de la rama que quieres traer."
+    explicacion="<code>git merge bebidas</code> fusiona <code>bebidas</code> en la rama actual."
+  />
+</Ejercicios>

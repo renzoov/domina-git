@@ -1,0 +1,136 @@
+---
+titulo: HEAD desacoplado
+bloque: git
+seccion: ramas
+tema: head-desacoplado
+minutos: 10
+resumen: 'Qué significa «HEAD desacoplado» (detached HEAD): estar en un commit en vez de en una rama. Para qué sirve, qué pasa con los commits que hagas ahí y cómo salir sin perderlos.'
+intro: 'Tarde o temprano Git te dirá «Te encuentras en estado HEAD desacoplado». Suena a avería, pero solo significa que estás mirando un commit directamente, sin ninguna rama de por medio. Es útil para explorar el pasado; solo hay que saber salir.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Fíjate en que el cartel <b>HEAD</b> se separa de <code>main</code> y se queda solo sobre un commit. Los commits que hagas ahí van a una línea gris, sin rama.'
+comandos:
+  - comando: git switch --detach <commit>
+    que: Mueve HEAD a ese commit, sin rama. Tus archivos quedan como en ese commit.
+  - comando: git switch -
+    que: Vuelve a la rama en la que estabas antes.
+  - comando: git switch -c <nombre>
+    que: Estando desacoplado, crea una rama aquí para conservar los commits que hiciste.
+sintomas:
+  - sintoma: 'Git dice que estoy en «HEAD desacoplado» y no sé por qué'
+    solucion: 'Cambiaste a un commit en vez de a una rama (por ejemplo con <code>git checkout &lt;hash&gt;</code>). Vuelve a tu rama con <code>git switch main</code> (o la que sea).'
+  - sintoma: 'Hice commits en HEAD desacoplado y al volver a mi rama desaparecieron'
+    solucion: 'Git te avisó con su hash al salir. Crea una rama en ese commit: <code>git branch rescate &lt;hash&gt;</code>. Si no lo tienes, búscalo en <code>git reflog</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-head-desacoplado"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'echo "Recetario de la familia" > index.html', 'git commit -am "Cambia el título de la portada"',
+  ]}
+  inicio="Tres commits en <code>main</code>. Quieres ver cómo era el recetario en el primero."
+  pasos={[
+    { cmd: 'git switch HEAD~2 # falla', texto: '<code>git switch</code> espera una rama. Si le das un commit, te pide que confirmes que quieres desacoplar HEAD.' },
+    { cmd: 'git switch --detach HEAD~2', texto: 'Ahora sí: HEAD se separa de <code>main</code> y apunta directamente al primer commit. Mira tu carpeta: es el recetario de entonces, sin el ceviche.' },
+    { cmd: 'echo "Prueba de diseño" > index.html', texto: 'Puedes experimentar…' },
+    { cmd: 'git commit -am "Prueba un diseño antiguo"', texto: '…e incluso hacer commits. Pero mira: el commit nuevo no tiene rama; solo HEAD lo sostiene.' },
+    { cmd: 'git switch main', texto: 'Al volver a <code>main</code>, Git te avisa: dejas un commit atrás sin rama. En el mapa queda apagado; con el tiempo Git lo limpiará.' },
+    { cmd: 'git switch --detach HEAD@{1}', texto: '¿Cambiaste de idea? Con el reflog vuelves a ese commit…' },
+    { cmd: 'git switch -c diseno-antiguo', texto: '…y creas una rama en él. El commit queda a salvo en <code>diseno-antiguo</code>, y HEAD vuelve a estar pegado a una rama.' },
+  ]}
+/>
+
+## Pegado y desacoplado
+
+Normalmente HEAD apunta a una **rama**, y la rama a un commit:
+
+```
+HEAD → main → 2c7e4f1
+```
+
+En **HEAD desacoplado** (*detached HEAD*), HEAD apunta **directamente a un commit**:
+
+```
+HEAD → 9d1a188          main → 2c7e4f1
+```
+
+No hay nada roto. Solo que, si haces commits, **ninguna rama avanza** con ellos.
+
+## Cómo se llega
+
+<Terminal codigo={`
+$ git switch --detach 9d1a188
+HEAD está ahora en 9d1a188 Primera versión del recetario
+$ git checkout 9d1a188
+Nota: cambiando a '9d1a188'.
+
+Te encuentras en estado 'HEAD desacoplado'. Puedes mirar, hacer cambios experimentales
+y confirmarlos, y puedes descartar cualquier commit que hagas en este estado
+sin afectar a ninguna rama volviendo a una rama.
+`} />
+
+`git switch` te obliga a escribir `--detach` para que sepas lo que haces. `git checkout` con un hash lo hace sin preguntar, y por eso tanta gente acaba desacoplada sin querer.
+
+Sucede también, de forma natural, durante algunas operaciones que verás más adelante (un *rebase* o un `git bisect`), y en servidores de integración continua que descargan un commit concreto.
+
+## Para qué sirve
+
+- **Ver el proyecto como era** en un commit antiguo: abrirlo, probarlo, compararlo.
+- **Experimentos de usar y tirar**: si no te convencen, vuelves a tu rama y los olvidas.
+
+## Cómo salir
+
+- **Sin conservar nada**: `git switch main` (o `git switch -` para volver a la rama anterior).
+- **Conservando los commits que hiciste**: crea una rama **antes** de irte: `git switch -c nombre`.
+
+Si ya te fuiste, Git te dejó el hash en el aviso:
+
+<Terminal codigo={`
+$ git switch main
+Advertencia: estás dejando 1 commit atrás, no conectado a ninguna rama:
+
+  a41c9e7 Prueba un diseño antiguo
+
+Si quieres conservarlo, ahora es buen momento para crear una rama:
+
+ git branch <nombre-de-rama> a41c9e7
+`} />
+
+<Nota titulo="Si solo quieres un archivo antiguo">
+
+Para recuperar un archivo de otro commit no hace falta desacoplarse: `git restore --source=<commit> archivo` lo trae a tu rama actual, y `git show <commit>:archivo` te lo muestra.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="ramas-detached-que"
+    pregunta="¿Qué significa estar en «HEAD desacoplado»?"
+    opciones={['HEAD apunta a un commit directamente, no a una rama', 'El repositorio está dañado', 'Perdiste tus commits', 'Estás en una rama sin commits']}
+    correcta={0}
+    explicacion="Es un estado normal: estás en un commit concreto. Los commits que hagas ahí no harán avanzar ninguna rama."
+  />
+  <Opciones
+    id="ramas-detached-commits"
+    pregunta="Hiciste dos commits en HEAD desacoplado y quieres conservarlos. ¿Qué haces <b>antes</b> de volver a <code>main</code>?"
+    opciones={['Crear una rama ahí con <code>git switch -c &lt;nombre&gt;</code>', 'Nada, se guardan solos en <code>main</code>', '<code>git reset --hard</code>', '<code>git commit --amend</code>']}
+    correcta={0}
+    explicacion="Sin una rama que los apunte, esos commits quedan huérfanos al irte. Una rama los conserva."
+  />
+  <EscribeComando
+    id="ramas-detached-ir"
+    enunciado="Ve al commit <code>9d1a188</code> para mirarlo, desacoplando HEAD con el comando moderno."
+    respuestas={['git switch --detach 9d1a188', 'git switch -d 9d1a188']}
+    alternativas={[{ respuesta: 'git checkout 9d1a188', comentario: 'Funciona, pero git switch --detach deja claro lo que haces.' }]}
+    pista="<code>git switch</code> con la opción que permite ir a un commit sin rama."
+    explicacion="<code>git switch --detach 9d1a188</code> pone HEAD en ese commit y tus archivos como estaban entonces."
+  />
+</Ejercicios>

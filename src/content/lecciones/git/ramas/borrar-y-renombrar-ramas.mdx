@@ -1,0 +1,123 @@
+---
+titulo: Borrar y renombrar ramas
+bloque: git
+seccion: ramas
+tema: borrar-y-renombrar-ramas
+minutos: 9
+resumen: 'Borrar ramas que ya cumplieron su función con git branch -d, forzar el borrado con -D, recuperar una rama borrada por error y renombrar ramas con git branch -m.'
+intro: 'Una rama que ya fusionaste es como una línea de metro que terminó su servicio: conviene retirarla del mapa para que no estorbe. Y si un nombre quedó mal, se puede cambiar.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Al borrar una rama fusionada, sus estaciones <b>siguen en el mapa</b>: forman parte de la historia de <code>main</code>. Al borrar una sin fusionar, en cambio, sus commits quedan apagados.'
+comandos:
+  - comando: git branch -d <rama>
+    que: Borra la rama, solo si su trabajo ya está fusionado en la rama actual.
+    antidoto: '<code>git branch &lt;rama&gt; &lt;hash&gt;</code> la vuelve a crear con el hash que mostró Git al borrarla.'
+  - comando: git branch -D <rama>
+    que: Borra la rama aunque tenga commits sin fusionar.
+  - comando: git branch -m <viejo> <nuevo>
+    que: Renombra una rama. Con un solo nombre, renombra la rama actual.
+sintomas:
+  - sintoma: '«error: la rama X no está fusionada por completo»'
+    solucion: 'Tiene commits que perderías. Si estás seguro, <code>git branch -D X</code>. Si no, fusiónala antes.'
+  - sintoma: 'Borré una rama con trabajo que necesitaba'
+    solucion: 'Al borrarla, Git mostró <code>(era abc1234)</code>. Recréala con <code>git branch X abc1234</code>. Si no lo anotaste, búscalo en <code>git reflog</code>.'
+  - sintoma: 'No me deja borrar la rama en la que estoy'
+    solucion: 'Cámbiate primero a otra rama con <code>git switch main</code> y vuelve a intentarlo.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-borrar-ramas"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git switch -c postres', 'echo "Tres leches" > postres.html', 'git add .', 'git commit -m "Añade la página de postres"',
+    'git switch main', 'git merge postres',
+    'git switch -c experimento', 'echo "idea rara" > raro.html', 'git add .', 'git commit -m "Prueba una idea rara"',
+    'git switch main', 'git branch bebida',
+  ]}
+  inicio="<code>postres</code> ya está fusionada en <code>main</code>. <code>experimento</code> tiene un commit que nadie fusionó. Y hay una rama <code>bebida</code> con un nombre poco feliz. Estás en <code>main</code>."
+  pasos={[
+    { cmd: 'git branch -d postres', texto: '<code>postres</code> se borra sin problema: su trabajo ya está en <code>main</code>. Su commit sigue en el mapa, ahora como parte de la línea de <code>main</code>.' },
+    { cmd: 'git branch -d experimento # falla', texto: 'Git se niega: <code>experimento</code> tiene un commit que no está en ninguna otra parte. Borrarla lo dejaría sin rama.' },
+    { cmd: 'git branch -D experimento', texto: 'Con <code>-D</code> lo fuerzas. El commit queda apagado. Git te dio su hash por si te arrepientes.' },
+    { cmd: 'git branch -m bebida bebidas', texto: 'Renombras <code>bebida</code> a <code>bebidas</code>. Es la misma etiqueta con otro nombre.' },
+    { cmd: 'git branch', texto: 'Quedan dos ramas, con nombres claros.' },
+  ]}
+/>
+
+## Borrar: `-d` y `-D`
+
+<Terminal codigo={`
+$ git branch -d postres
+Eliminada la rama postres (era 7b3f0e2).
+$ git branch -d experimento
+error: la rama 'experimento' no está fusionada por completo.
+ayuda: Si estás seguro de querer borrarla, ejecuta 'git branch -D experimento'
+$ git branch -D experimento
+Eliminada la rama experimento (era a41c9e7).
+`} />
+
+- **`-d`** es el borrado seguro: solo borra si el trabajo de la rama ya está incluido en la rama actual.
+- **`-D`** borra de todas formas.
+- No puedes borrar la rama en la que estás: cámbiate antes.
+
+Borrar una rama **no borra commits**: solo quita la etiqueta. Si esos commits están en la historia de otra rama, no cambia nada. Si no, quedan huérfanos y recuperables un tiempo con el hash o con `git reflog`.
+
+<Terminal codigo={`
+$ git branch experimento a41c9e7
+# Recreada, apuntando al mismo commit
+`} />
+
+## Renombrar: `-m`
+
+<Terminal codigo={`
+$ git branch -m bebida bebidas
+$ git switch bebidas
+$ git branch -m bebidas-peruanas
+# Con un solo nombre, renombra la rama en la que estás
+`} />
+
+Un caso típico: proyectos antiguos que empezaron con `master` y quieres que se llame `main`: `git branch -m master main`. (Si el proyecto está en GitHub, hay que cambiarlo también allí; lo verás en ese bloque.)
+
+<Nota titulo="Nombres de rama que se entienden">
+
+Usa minúsculas, guiones y un nombre que diga para qué es: `postres`, `arreglo-enlace-portada`, `rediseno-menu`. Muchos equipos añaden un prefijo por tipo de trabajo, como `feature/buscador` o `fix/enlace-roto`.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="ramas-borrar-commits"
+    pregunta="Borras con <code>git branch -d</code> una rama ya fusionada en <code>main</code>. ¿Qué pasa con sus commits?"
+    opciones={['Siguen en la historia de <code>main</code>: solo desaparece la etiqueta', 'Se borran de la historia', 'Se mueven a otra rama', 'Quedan en conflicto']}
+    correcta={0}
+    explicacion="Una rama es solo una etiqueta. Sus commits ya forman parte de <code>main</code>, así que no cambia nada en la historia."
+  />
+  <Opciones
+    id="ramas-borrar-d-vs-D"
+    pregunta="¿Cuál es la diferencia entre <code>-d</code> y <code>-D</code>?"
+    opciones={['<code>-d</code> solo borra si la rama está fusionada; <code>-D</code> borra de todas formas', 'Ninguna', '<code>-D</code> borra también los archivos', '<code>-d</code> borra la rama remota']}
+    correcta={0}
+    explicacion="<code>-d</code> te protege de perder commits sin fusionar; <code>-D</code> asume que sabes lo que haces."
+  />
+  <EscribeComando
+    id="ramas-borrar-renombrar"
+    enunciado="Renombra la rama <code>master</code> a <code>main</code>."
+    respuestas={['git branch -m master main', 'git branch --move master main', 'git branch -M master main']}
+    pista="<code>git branch</code> con la opción de mover (renombrar), el nombre viejo y el nuevo."
+    explicacion="<code>git branch -m master main</code> cambia el nombre de la etiqueta."
+  />
+  <EscribeComando
+    id="ramas-borrar-d"
+    enunciado="Borra la rama <code>postres</code>, que ya fusionaste, de forma segura."
+    respuestas={['git branch -d postres', 'git branch --delete postres']}
+    pista="<code>git branch</code> con la opción de borrar en minúscula."
+    explicacion="<code>-d</code> la borra solo si su trabajo ya está en la rama actual."
+  />
+</Ejercicios>

@@ -1,0 +1,149 @@
+---
+titulo: Conflictos de fusión
+bloque: git
+seccion: ramas
+tema: conflictos
+minutos: 14
+resumen: 'Por qué aparece un conflicto, cómo leer las marcas que deja Git en el archivo, cómo resolverlo (editar, git add y git commit) y cómo cancelar la fusión con git merge --abort.'
+intro: 'Las dos ramas cambiaron la misma línea, cada una a su manera. Git no puede adivinar cuál quieres, así que se detiene y te pregunta. Eso es un conflicto: no es un error, es Git pidiéndote una decisión.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Después del <code>merge</code>, el archivo en conflicto aparece en rojo en el <b>directorio de trabajo</b> y como <b>sin fusionar</b> en el staging. La fusión queda a medias hasta que lo resuelvas.'
+comandos:
+  - comando: git merge <rama>
+    que: Si hay conflictos, se detiene y marca los archivos afectados.
+  - comando: git add <archivo>
+    que: Marca el conflicto de ese archivo como resuelto.
+  - comando: git commit
+    que: Termina la fusión con todos los conflictos resueltos (también <code>git merge --continue</code>).
+  - comando: git merge --abort
+    que: Cancela la fusión y deja todo como estaba antes del <code>merge</code>.
+sintomas:
+  - sintoma: '«CONFLICTO (contenido): Conflicto de fusión en …»'
+    solucion: 'Abre el archivo, busca las marcas <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code> y <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>, deja el texto que quieres (borrando las marcas), y luego <code>git add &lt;archivo&gt;</code> y <code>git commit</code>.'
+  - sintoma: 'No sé qué hacer con el conflicto y quiero volver atrás'
+    solucion: '<code>git merge --abort</code> lo deshace todo y vuelves a estar como antes del <code>merge</code>.'
+  - sintoma: '«No es posible hacer commit porque tienes archivos sin fusionar»'
+    solucion: 'Algún archivo sigue en conflicto. <code>git status</code> lo lista en «Rutas no fusionadas»: resuélvelo y haz <code>git add</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-conflictos"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git switch -c titulo', 'echo "Recetas de la abuela" > index.html', 'git commit -am "Cambia el título a Recetas de la abuela"',
+    'git switch main', 'echo "Recetario de la familia" > index.html', 'git commit -am "Cambia el título a Recetario de la familia"',
+  ]}
+  inicio="Las dos ramas cambiaron la misma línea de <code>index.html</code>: el título. Cada una a su manera. Estás en <code>main</code>."
+  pasos={[
+    { cmd: 'git merge titulo # falla', texto: 'Conflicto. Git combinó lo que pudo y se detuvo en <code>index.html</code>. La fusión queda <b>a medias</b>: mira el archivo en rojo en las áreas.' },
+    { cmd: 'git status', texto: '<code>git status</code> te lo explica: hay rutas no fusionadas y te dice cómo seguir.' },
+    { cmd: 'cat index.html', texto: 'Dentro del archivo, Git dejó las dos versiones entre marcas: arriba, la tuya (<code>HEAD</code>); abajo, la de la rama <code>titulo</code>.' },
+    { cmd: 'echo "Recetario de la abuela" > index.html', texto: 'Decides: ni una ni otra, una mezcla. Escribes el contenido final <b>sin las marcas</b>.' },
+    { cmd: 'git add index.html', texto: '<code>git add</code> le dice a Git «este conflicto está resuelto».' },
+    { cmd: 'git commit -m "Fusiona el título nuevo"', texto: 'Y el commit termina la fusión: una estación de transbordo, como en la lección anterior.' },
+  ]}
+/>
+
+## Por qué aparece
+
+Recuerda la fusión de tres vías: Git compara cada rama con el ancestro común. Si las dos cambiaron **las mismas líneas de distinta manera**, no hay regla que decida, y se detiene:
+
+<Terminal codigo={`
+$ git merge titulo
+Auto-fusionando index.html
+CONFLICTO (contenido): Conflicto de fusión en index.html
+Fusión automática falló; arregla los conflictos y luego realiza un commit con el resultado.
+`} />
+
+Los demás archivos ya están fusionados. Solo te queda decidir en los que tienen conflicto.
+
+## Leer las marcas
+
+```
+<<<<<<< HEAD
+Recetario de la familia
+=======
+Recetas de la abuela
+>>>>>>> titulo
+```
+
+- Entre `<<<<<<< HEAD` y `=======`: **tu versión**, la de la rama en la que estás.
+- Entre `=======` y `>>>>>>> titulo`: la versión de **la rama que estás trayendo**.
+
+Las marcas son texto normal dentro del archivo. Tu trabajo es dejar el archivo como debe quedar: una versión, la otra, una mezcla o algo nuevo, y **borrar las tres marcas**.
+
+## Resolver en tres pasos
+
+<Terminal codigo={`
+$ code index.html
+# Editas: dejas "Recetario de la abuela" y borras las marcas
+$ git add index.html
+$ git commit
+[main 6d2f9a0] Merge branch 'titulo'
+`} />
+
+1. **Edita** cada archivo en conflicto hasta dejarlo bien y sin marcas.
+2. **`git add`** cada archivo resuelto.
+3. **`git commit`** (sin `-m`, Git propone el mensaje de fusión) o `git merge --continue`.
+
+<Nota titulo="Tu editor te ayuda">
+
+VS Code detecta las marcas y muestra botones encima de cada conflicto: *Aceptar cambio actual*, *Aceptar cambio entrante*, *Aceptar ambos*. Es lo mismo que editar a mano, con menos riesgo de dejarte una marca olvidada. Antes del `git add`, busca `<<<<<<<` en el archivo para asegurarte.
+
+</Nota>
+
+## Si te arrepientes
+
+<Terminal codigo={`
+$ git merge --abort
+`} />
+
+Cancela la fusión y deja todo exactamente como antes del `merge`. No pierdes nada: puedes estudiar el problema con calma e intentarlo después.
+
+## Menos conflictos
+
+- **Fusiona a menudo**: cuanto más tiempo vive una rama separada, más se alejan las historias.
+- **Commits pequeños y enfocados**: dos personas que tocan partes distintas de un archivo no chocan.
+- **Comunicación**: si sabes que alguien está cambiando un archivo, coordina antes de reescribirlo entero.
+
+<ConIA titulo="Resolver conflictos con un asistente">
+
+Los asistentes de IA resuelven bien muchos conflictos mecánicos (por ejemplo, dos listas a las que cada rama añadió una línea distinta). Pero un conflicto es, por definición, **una decisión**:
+
+- Revisa el resultado línea por línea. Que el archivo no tenga marcas no significa que esté bien: el asistente puede quedarse con la versión equivocada o mezclar dos lógicas que no encajan.
+- Si no entiendes por qué ganó una versión, pregunta antes de aceptar.
+- Después de resolver, prueba el proyecto antes de confirmar.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="ramas-conflicto-marcas"
+    pregunta="En un conflicto, ¿qué hay entre <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> y <code>=======</code>?"
+    opciones={['Tu versión: la de la rama en la que estás', 'La versión de la rama que estás fusionando', 'La versión del ancestro común', 'Un mensaje de error de Git']}
+    correcta={0}
+    explicacion="HEAD es donde estás. Debajo de <code>=======</code> está la versión de la rama que traes."
+  />
+  <Opciones
+    id="ramas-conflicto-pasos"
+    pregunta="Ya editaste el archivo en conflicto y borraste las marcas. ¿Qué falta?"
+    opciones={['<code>git add</code> del archivo y luego <code>git commit</code>', 'Solo guardar el archivo', '<code>git merge</code> otra vez', '<code>git merge --abort</code>']}
+    correcta={0}
+    explicacion="<code>git add</code> marca el conflicto como resuelto; el commit termina la fusión."
+  />
+  <EscribeComando
+    id="ramas-conflicto-abort"
+    enunciado="Estás en medio de una fusión con conflictos y prefieres cancelarla y volver a como estabas."
+    respuestas={['git merge --abort']}
+    pista="<code>git merge</code> con la opción de abortar."
+    explicacion="<code>git merge --abort</code> deshace la fusión a medias y deja todo como antes."
+  />
+</Ejercicios>
