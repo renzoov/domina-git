@@ -1,0 +1,118 @@
+---
+titulo: 'git show: abrir un commit'
+bloque: git
+seccion: ver-la-historia
+tema: git-show
+minutos: 8
+resumen: 'Ver un commit concreto con git show: su información y lo que cambió. Y recuperar cómo estaba un archivo en un commit antiguo con git show commit:archivo.'
+intro: '<code>git log</code> te da el índice del libro; <code>git show</code> abre una página. Con él ves exactamente qué cambió en un commit y cómo era un archivo en cualquier momento de la historia.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: '<code>git show</code> no cambia nada: el mapa y las áreas se quedan quietos en todos los pasos. Lo interesante está en la <b>terminal</b>.'
+comandos:
+  - comando: git show
+    que: Muestra el último commit (HEAD) y lo que cambió.
+  - comando: git show <commit>
+    que: Muestra cualquier commit, por su hash o por un nombre como <code>HEAD~2</code>.
+  - comando: git show <commit>:<archivo>
+    que: Muestra el contenido completo del archivo tal como estaba en ese commit.
+sintomas:
+  - sintoma: 'Quiero ver una versión antigua de un archivo sin perder la actual'
+    solucion: '<code>git show &lt;commit&gt;:&lt;archivo&gt;</code> la muestra sin tocar nada. Para guardarla aparte: <code>git show &lt;commit&gt;:index.html &gt; index-viejo.html</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-git-show"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'echo "Recetario de la familia" > index.html', 'git commit -am "Cambia el título de la portada"',
+  ]}
+  inicio="Tres commits en <code>main</code>. Vas a abrir algunos sin moverte de donde estás."
+  pasos={[
+    { cmd: 'git show', texto: 'Sin argumentos, el último commit: su información y, debajo, el <b>diff</b>: la línea con <code>-</code> es la que se quitó y la de <code>+</code>, la que se puso.' },
+    { cmd: 'git show HEAD~1', texto: 'El commit anterior (<code>HEAD~1</code> significa «uno antes de HEAD»; lo verás a fondo en «Nombrar commits»). Añadió <code>ceviche.html</code> entero, por eso todo son líneas con <code>+</code>.' },
+    { cmd: 'git show HEAD~2:index.html', texto: 'Con <code>commit:archivo</code> ves el archivo completo tal como estaba en ese commit: la portada antes de cambiar el título.' },
+  ]}
+/>
+
+## Anatomía de `git show`
+
+<Terminal codigo={`
+$ git show
+commit 2c7e4f1a9b3d8e6f5c4b3a2918d7e6f5a4b3c2d1 (HEAD -> main)
+Author: Ana García <ana@ejemplo.com>
+Date:   Mon Dec 7 10:21:00 2026 -0500
+
+    Cambia el título de la portada
+
+diff --git a/index.html b/index.html
+index 8f2a1c3..b71d0e4 100644
+--- a/index.html
++++ b/index.html
+@@ -1 +1 @@
+-Recetario
++Recetario de la familia
+`} />
+
+Arriba está la misma información que en `git log`. Debajo va el **diff**: qué cambió respecto al commit padre. Lo vas a leer a fondo en la próxima lección, pero la idea básica ya la tienes:
+
+- `-` línea que estaba y se quitó.
+- `+` línea que se añadió.
+
+Puedes abrir cualquier commit por su hash (bastan los primeros caracteres) o por un nombre relativo:
+
+<Terminal codigo={`
+$ git show 353c5e1
+$ git show HEAD~2
+$ git show --stat HEAD
+# Solo la lista de archivos cambiados, sin el detalle
+`} />
+
+## Viajar en el tiempo sin moverte: `commit:archivo`
+
+Con dos puntos entre el commit y la ruta, `git show` te da el **archivo completo** tal como estaba en ese commit:
+
+<Terminal codigo={`
+$ git show 9d1a188:index.html
+Recetario
+$ git show 9d1a188:index.html > portada-original.html
+`} />
+
+No cambia nada en tu proyecto: solo lo muestra. Con `>` puedes guardarlo en un archivo aparte para compararlo o copiar algo de él.
+
+<Nota titulo="¿Y si quiero volver a esa versión?">
+
+`git show` solo mira. Para **recuperar** la versión antigua de un archivo en tu proyecto existe `git restore --source`, y para deshacer un commit entero, `git revert`. Los dos están en «Deshacer sin miedo».
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="historia-show-que"
+    pregunta="¿Qué cambia en tu proyecto al ejecutar <code>git show HEAD~3</code>?"
+    opciones={['Nada: solo muestra ese commit', 'Tus archivos vuelven a ese commit', 'HEAD se mueve a ese commit', 'Se borra ese commit']}
+    correcta={0}
+    explicacion="<code>git show</code> es de solo lectura. Muestra información sin tocar ni los archivos ni la historia."
+  />
+  <EscribeComando
+    id="historia-show-archivo"
+    enunciado="Muestra cómo estaba <code>ceviche.html</code> en el commit <code>353c5e1</code>."
+    respuestas={['git show 353c5e1:ceviche.html']}
+    pista="El commit y el archivo, unidos por dos puntos."
+    explicacion="<code>git show 353c5e1:ceviche.html</code> imprime el archivo completo tal como estaba en ese commit."
+  />
+  <EscribeComando
+    id="historia-show-ultimo"
+    enunciado="Muestra el último commit y sus cambios."
+    respuestas={['git show', 'git show HEAD', 'git show @']}
+    pista="Sin argumentos, el comando usa HEAD."
+    explicacion="<code>git show</code> sin nada más abre el commit en el que estás."
+  />
+</Ejercicios>

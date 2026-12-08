@@ -1,0 +1,114 @@
+---
+titulo: 'Nombrar commits: HEAD~1 y compañía'
+bloque: git
+seccion: ver-la-historia
+tema: nombrar-commits
+minutos: 9
+resumen: 'Las formas de señalar un commit sin copiar su hash: HEAD, nombres de rama, hashes cortos, HEAD~n para ir hacia atrás y HEAD^2 para el segundo padre de una fusión.'
+intro: 'Muchos comandos necesitan que les digas <b>de qué commit</b> hablas. Copiar hashes es incómodo; Git te da una forma de señalar commits por su posición: «el anterior», «tres antes de main»…'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Cuenta estaciones hacia atrás desde HEAD. Cada <code>~</code> es una estación más hacia el pasado. Compara lo que muestra cada <code>git show</code> con el mapa.'
+comandos:
+  - comando: HEAD~1
+    que: El commit anterior a HEAD (su padre). <code>HEAD~3</code> es tres commits atrás.
+  - comando: HEAD^
+    que: El primer padre de HEAD (igual que <code>HEAD~1</code>). <code>HEAD^2</code> es el segundo padre de una fusión.
+  - comando: <rama>~2
+    que: Lo mismo, partiendo de una rama en vez de HEAD.
+sintomas:
+  - sintoma: 'En la terminal de Windows (cmd), <code>HEAD^</code> no funciona'
+    solucion: 'En <code>cmd</code> el <code>^</code> es un carácter especial. Usa <code>HEAD~1</code>, que funciona en todas partes, o escribe <code>"HEAD^"</code> entre comillas. En Git Bash no hay problema.'
+  - sintoma: '«fatal: argumento ambiguo HEAD~5: revisión desconocida»'
+    solucion: 'Pediste más commits hacia atrás de los que hay. Mira cuántos tienes con <code>git log --oneline</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-nombrar"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+    'echo "Recetario de la familia" > index.html', 'git commit -am "Cambia el título de la portada"',
+  ]}
+  inicio="Cuatro commits en línea. HEAD está en el último."
+  pasos={[
+    { cmd: 'git log --oneline -1 HEAD', texto: '<code>HEAD</code> es donde estás: el último commit.' },
+    { cmd: 'git log --oneline -1 HEAD~1', texto: '<code>HEAD~1</code>: una estación atrás.' },
+    { cmd: 'git log --oneline -1 HEAD~3', texto: '<code>HEAD~3</code>: tres estaciones atrás, el primer commit.' },
+    { cmd: 'git show HEAD~2:index.html', texto: 'Los nombres funcionan en cualquier comando que espere un commit: aquí, la portada como estaba dos commits atrás.' },
+    { cmd: 'git diff HEAD~2 HEAD --stat', texto: 'O para comparar: qué archivos cambiaron en los dos últimos commits.' },
+  ]}
+/>
+
+## Las formas de nombrar un commit
+
+| Nombre | Qué señala |
+|---|---|
+| `2c7e4f1` | Ese commit, por su hash. Bastan los primeros caracteres (al menos 4, normalmente 7). |
+| `HEAD` | Donde estás ahora. `@` es un atajo de `HEAD`. |
+| `main` | El commit al que apunta esa rama. |
+| `HEAD~1` | El padre de HEAD: un commit atrás. |
+| `HEAD~3` | Tres commits atrás, siguiendo siempre el primer padre. |
+| `main~2` | Dos commits atrás desde `main`. |
+| `HEAD^` | El primer padre (igual que `HEAD~1`). |
+| `HEAD^2` | El **segundo** padre. Solo existe en los commits de fusión. |
+
+## `~` y `^`, sin enredos
+
+En el día a día solo necesitas `~`: **`~n` es «n estaciones hacia atrás»**.
+
+`^` sirve para elegir **cuál de los padres** cuando un commit tiene varios, cosa que solo pasa en las fusiones (sección «Ramas»):
+
+```
+*   e41b7c2  Merge branch 'postres'     ← HEAD
+|\
+| * 7b3f0e2  Añade postres              ← HEAD^2  (segundo padre: la rama fusionada)
+* | 5a9d3f1  Añade lomo saltado         ← HEAD^   o HEAD~1  (primer padre)
+|/
+* 2c7e4f1  Cambia el título             ← HEAD~2
+```
+
+<Terminal codigo={`
+$ git show HEAD~1 --stat
+$ git diff HEAD~3 HEAD
+$ git log --oneline main~2
+$ git show main:index.html
+`} />
+
+<Nota titulo="Dónde los vas a usar">
+
+En casi todos los comandos de la próxima sección: `git restore --source=HEAD~1`, `git reset HEAD~1`, `git revert HEAD`… Saber señalar commits sin copiar hashes hace que deshacer sea rápido y seguro.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="historia-nombrar-tilde"
+    pregunta="Tienes 5 commits en línea y estás en el último. ¿Cuál es <code>HEAD~4</code>?"
+    grafo={['git init', 'echo 1 > a.txt', 'git add .', 'git commit -m "Uno"', 'echo 2 >> a.txt', 'git commit -am "Dos"', 'echo 3 >> a.txt', 'git commit -am "Tres"', 'echo 4 >> a.txt', 'git commit -am "Cuatro"', 'echo 5 >> a.txt', 'git commit -am "Cinco"']}
+    opciones={['El primero, «Uno»', 'El cuarto, «Cuatro»', 'El segundo, «Dos»', 'No existe']}
+    correcta={0}
+    explicacion="Desde «Cinco», cuatro estaciones atrás: Cuatro, Tres, Dos, Uno."
+  />
+  <Opciones
+    id="historia-nombrar-circunflejo"
+    pregunta="¿Cuándo tiene sentido <code>HEAD^2</code>?"
+    opciones={['Cuando HEAD es un commit de fusión, con dos padres', 'Siempre: es dos commits atrás', 'Nunca, es un error', 'Cuando hay dos ramas']}
+    correcta={0}
+    explicacion="<code>^2</code> elige el segundo padre. Solo los commits de fusión tienen dos. Para ir dos commits atrás se usa <code>HEAD~2</code>."
+  />
+  <EscribeComando
+    id="historia-nombrar-show"
+    enunciado="Muestra el commit anterior al último usando un nombre relativo (sin el hash)."
+    respuestas={['git show HEAD~1', 'git show HEAD~', 'git show HEAD^', 'git show @~1', 'git show @~']}
+    pista="<code>git show</code> con HEAD y una tilde."
+    explicacion="<code>git show HEAD~1</code> abre el padre del commit actual."
+  />
+</Ejercicios>

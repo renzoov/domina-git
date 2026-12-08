@@ -1,0 +1,157 @@
+---
+titulo: git log y sus formatos
+bloque: git
+seccion: ver-la-historia
+tema: git-log
+minutos: 11
+resumen: 'Leer la historia con git log: el formato completo, --oneline, limitar con -n, ver todas las ramas con --all y el dibujo con --graph. Y cómo buscar commits por autor, fecha o mensaje.'
+intro: 'Cada commit que haces queda en la historia. <code>git log</code> es la forma de leerla: quién cambió qué, cuándo y por qué. Con unas pocas opciones pasa de ser un muro de texto a un mapa que se entiende de un vistazo.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Compara el <b>mapa</b> con lo que imprime la terminal en cada paso: es la misma historia, contada de varias maneras. Fíjate en el orden (del más nuevo al más antiguo) y en las etiquetas entre paréntesis.'
+comandos:
+  - comando: git log
+    que: Muestra la historia desde HEAD, del commit más nuevo al más antiguo, con todos los detalles.
+  - comando: git log --oneline
+    que: Un commit por línea, con el hash corto y el título.
+  - comando: git log -n 3
+    que: Solo los 3 últimos commits (también vale <code>-3</code>).
+  - comando: git log --oneline --graph --all
+    que: Todas las ramas, con un dibujo de cómo se bifurcan y se unen.
+  - comando: git log --author="Ana" --since="2 weeks ago" --grep="ceviche"
+    que: Filtra por autor, por fecha o por texto en el mensaje.
+sintomas:
+  - sintoma: 'git log llenó la pantalla y no sé cómo salir'
+    solucion: 'Estás en el paginador: pulsa <kbd>q</kbd>. Con las flechas o la barra espaciadora puedes recorrerlo antes.'
+  - sintoma: 'No veo en el log los commits de otra rama'
+    solucion: '<code>git log</code> muestra solo lo alcanzable desde donde estás. Usa <code>git log --all</code> para ver todas las ramas, o <code>git log otra-rama</code> para ver una concreta.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-git-log"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'echo "Recetario de la familia" > index.html', 'git commit -am "Cambia el título de la portada"',
+    'git switch -c postres', 'echo "Tres leches" > postres.html', 'git add .', 'git commit -m "Añade la página de postres"',
+    'git switch main',
+  ]}
+  inicio="Un recetario con cuatro commits: tres en <code>main</code> y uno en la rama <code>postres</code>. Estás en <code>main</code>."
+  pasos={[
+    { cmd: 'git log', texto: 'El formato completo: hash entero, autor, fecha y mensaje de cada commit. Fíjate: solo salen los tres de <code>main</code>, porque <code>git log</code> sigue la historia hacia atrás desde donde estás.' },
+    { cmd: 'git log --oneline', texto: 'Lo mismo, un commit por línea. Es el formato que más vas a usar.' },
+    { cmd: 'git log --oneline -2', texto: 'Solo los dos últimos.' },
+    { cmd: 'git log --oneline --all', texto: 'Con <code>--all</code> aparecen todas las ramas, también <code>postres</code>.' },
+    { cmd: 'git log --oneline postres', texto: 'O la historia vista desde una rama concreta: el commit de postres y todo lo que hay detrás de él.' },
+  ]}
+/>
+
+## Leer el formato completo
+
+<Terminal codigo={`
+$ git log
+commit 2c7e4f1a9b3d8e6f5c4b3a2918d7e6f5a4b3c2d1 (HEAD -> main)
+Author: Ana García <ana@ejemplo.com>
+Date:   Mon Dec 7 10:21:00 2026 -0500
+
+    Cambia el título de la portada
+
+commit 353c5e1d4b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e
+Author: Ana García <ana@ejemplo.com>
+Date:   Mon Dec 7 10:14:00 2026 -0500
+
+    Añade la receta de ceviche
+`} />
+
+- Los commits van **del más nuevo al más antiguo**.
+- `(HEAD -> main)` es la **decoración**: qué ramas (y HEAD) apuntan a ese commit.
+- Si la historia es larga, se abre en el paginador: muévete con las flechas y sal con <kbd>q</kbd>.
+
+## Los formatos del día a día
+
+<Terminal codigo={`
+$ git log --oneline
+2c7e4f1 (HEAD -> main) Cambia el título de la portada
+353c5e1 Añade la receta de ceviche
+9d1a188 Primera versión del recetario
+$ git log --oneline --graph --all
+* 7b3f0e2 (postres) Añade la página de postres
+* 2c7e4f1 (HEAD -> main) Cambia el título de la portada
+* 353c5e1 Añade la receta de ceviche
+* 9d1a188 Primera versión del recetario
+`} />
+
+`--graph` dibuja la historia con asteriscos y rayas. Con ramas que se separan y se vuelven a unir queda así (lo entenderás del todo en la sección «Ramas»):
+
+```
+*   e41b7c2 (HEAD -> main) Merge branch 'postres'
+|\
+| * 7b3f0e2 (postres) Añade la página de postres
+* | 5a9d3f1 Añade la receta de lomo saltado
+|/
+* 2c7e4f1 Cambia el título de la portada
+```
+
+Es el mismo mapa de metro que ves en este curso, dibujado en vertical y con caracteres.
+
+<Nota titulo="Un alias para no escribirlo cada vez">
+
+`git log --oneline --graph --all` se usa tanto que conviene un atajo: `git config --global alias.mapa "log --oneline --graph --all"`. Desde entonces, `git mapa` hace lo mismo. Verás más alias en la sección «Herramientas del día a día».
+
+</Nota>
+
+## Buscar en la historia
+
+`git log` acepta filtros que puedes combinar:
+
+<Terminal codigo={`
+$ git log --oneline --author="Ana"
+$ git log --oneline --since="2 weeks ago"
+$ git log --oneline --grep="ceviche"
+353c5e1 Añade la receta de ceviche
+$ git log --oneline -- ceviche.html
+# Solo los commits que tocaron ese archivo
+`} />
+
+- `--author` filtra por autor.
+- `--since` y `--until` filtran por fecha (aceptan cosas como `"2026-12-01"` o `"3 days ago"`).
+- `--grep` busca texto en los mensajes: otra razón para escribirlos bien.
+- `-- archivo` limita la historia a los commits que tocaron ese archivo.
+
+<Ejercicios>
+  <Opciones
+    id="historia-log-orden"
+    pregunta="¿En qué orden muestra <code>git log</code> los commits?"
+    opciones={['Del más nuevo al más antiguo', 'Del más antiguo al más nuevo', 'Por orden alfabético del mensaje', 'Por autor']}
+    correcta={0}
+    explicacion="Empieza en HEAD y va hacia atrás siguiendo a los padres: lo más reciente aparece primero."
+  />
+  <Opciones
+    id="historia-log-all"
+    pregunta="Estás en <code>main</code> y no ves en <code>git log</code> los commits de la rama <code>postres</code>. ¿Por qué?"
+    grafo={['git init', 'echo a > index.html', 'git add .', 'git commit -m "Inicio"', 'git switch -c postres', 'echo b > postres.html', 'git add .', 'git commit -m "Postres"', 'git switch main']}
+    opciones={['<code>git log</code> solo muestra lo que se alcanza desde HEAD; hace falta <code>--all</code>', 'Esos commits se perdieron', 'La rama <code>postres</code> está vacía', 'Hay que hacer <code>git log -n 10</code>']}
+    correcta={0}
+    explicacion="Desde <code>main</code> se llega hacia atrás a «Inicio», pero no hacia el commit de <code>postres</code>, que está en otra línea. <code>git log --all</code> lo muestra."
+  />
+  <EscribeComando
+    id="historia-log-oneline"
+    enunciado="Muestra la historia con un commit por línea."
+    respuestas={['git log --oneline']}
+    pista="<code>git log</code> con la opción de «una línea»."
+    explicacion="<code>--oneline</code> muestra el hash corto y el título de cada commit."
+  />
+  <EscribeComando
+    id="historia-log-grep"
+    enunciado="Busca, en formato de una línea, los commits cuyo mensaje contiene la palabra <code>postres</code>."
+    respuestas={['git log --oneline --grep="postres"', 'git log --oneline --grep=postres', 'git log --grep="postres" --oneline', 'git log --grep=postres --oneline', 'git log --oneline --grep postres']}
+    pista="La opción que busca en los mensajes se llama como la herramienta clásica de buscar texto."
+    explicacion="<code>--grep=&quot;postres&quot;</code> filtra los commits por el texto de su mensaje."
+  />
+</Ejercicios>

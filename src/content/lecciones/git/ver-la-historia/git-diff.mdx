@@ -1,0 +1,129 @@
+---
+titulo: 'git diff: ver diferencias'
+bloque: git
+seccion: ver-la-historia
+tema: git-diff
+minutos: 12
+resumen: 'Leer un diff y saber qué compara cada variante: git diff (lo que no preparaste), git diff --staged (lo que vas a confirmar) y git diff entre dos commits.'
+intro: '<code>git status</code> te dice <b>qué archivos</b> cambiaron; <code>git diff</code> te dice <b>qué líneas</b>. Es la última revisión antes de cada commit, y la mejor forma de no confirmar por accidente algo que no querías.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Cada variante de <code>git diff</code> compara <b>dos áreas</b>. Mira en qué área está cada cambio antes del comando y adivina qué va a mostrar la terminal.'
+comandos:
+  - comando: git diff
+    que: Lo que cambiaste y todavía <b>no preparaste</b> (directorio de trabajo frente a staging).
+  - comando: git diff --staged
+    que: Lo que <b>vas a confirmar</b> (staging frente al último commit). <code>--cached</code> es lo mismo.
+  - comando: git diff <commit> <commit>
+    que: Las diferencias entre dos commits cualesquiera.
+  - comando: git diff --stat
+    que: Solo el resumen de archivos cambiados.
+sintomas:
+  - sintoma: '<code>git diff</code> no muestra nada, pero <code>git status</code> dice que hay cambios'
+    solucion: 'Seguramente ya los preparaste con <code>git add</code>: usa <code>git diff --staged</code>. Los archivos nuevos sin seguimiento tampoco salen en <code>git diff</code>.'
+  - sintoma: 'El diff marca todas las líneas como cambiadas aunque solo toqué una'
+    solucion: 'Suele ser por los saltos de línea (CRLF frente a LF) o por un cambio de sangría. Revisa <code>core.autocrlf</code> en «Instalar y configurar Git».'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-git-diff"
+  preparacion={[
+    'git init', 'echo "Ceviche" > ceviche.html', 'echo "Pescado y limón" >> ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+  ]}
+  inicio="<code>ceviche.html</code> tiene dos líneas y está confirmado. No hay cambios pendientes."
+  pasos={[
+    { cmd: 'echo "Ají limo al gusto" >> ceviche.html', texto: 'Añades una línea. El cambio está solo en el directorio de trabajo.' },
+    { cmd: 'git diff', texto: '<code>git diff</code> compara el <b>directorio de trabajo con el staging</b>: muestra la línea nueva con <code>+</code>.' },
+    { cmd: 'git add ceviche.html', texto: 'Preparas el cambio.' },
+    { cmd: 'git diff', texto: 'Ahora <code>git diff</code> no muestra nada. ¿Desapareció el cambio? No: ya está en el staging, y el directorio de trabajo coincide con él.' },
+    { cmd: 'git diff --staged', texto: '<code>--staged</code> compara el <b>staging con el último commit</b>: lo que vas a confirmar. Ahí está la línea.' },
+    { cmd: 'git commit -m "Añade el ají a la receta"', texto: 'Confirmas.' },
+    { cmd: 'git diff HEAD~1 HEAD', texto: 'Y entre dos commits: qué cambió del anterior a este.' },
+  ]}
+/>
+
+## Leer un diff
+
+<Terminal codigo={`
+$ git diff
+diff --git a/ceviche.html b/ceviche.html
+index 3b18e51..a4c2f10 100644
+--- a/ceviche.html
++++ b/ceviche.html
+@@ -1,2 +1,3 @@
+ Ceviche
+-Pescado y limón
++Pescado fresco y limón
++Ají limo al gusto
+`} />
+
+- **`--- a/` y `+++ b/`**: la versión de antes (`a`) y la de después (`b`).
+- **`@@ -1,2 +1,3 @@`**: el fragmento empieza en la línea 1; antes tenía 2 líneas y ahora tiene 3.
+- **Línea con espacio delante**: contexto, no cambió.
+- **`-`**: línea que estaba y ya no está.
+- **`+`**: línea nueva.
+
+Git no tiene «línea modificada»: un cambio dentro de una línea se ve como la línea vieja con `-` y la nueva con `+`.
+
+## Qué compara cada variante
+
+```
+                     git diff                git diff --staged
+directorio de  ◀──────────────▶  staging  ◀──────────────────▶  último
+   trabajo                                                       commit
+```
+
+- **`git diff`**: lo que cambiaste y todavía no preparaste. Si haces commit ahora, **esto no entra**.
+- **`git diff --staged`**: lo que preparaste. Si haces commit ahora, **esto es exactamente lo que entra**.
+- **`git diff HEAD`**: todo junto, preparado o no, frente al último commit.
+
+<Nota titulo="Una costumbre que evita sustos">
+
+Antes de cada commit, `git diff --staged`. Es la última oportunidad de ver que no se cuela una línea de prueba, una contraseña o un archivo que no tocaba.
+
+</Nota>
+
+## Comparar commits y ramas
+
+<Terminal codigo={`
+$ git diff 9d1a188 2c7e4f1
+$ git diff HEAD~3 HEAD -- index.html
+# Solo los cambios en index.html
+$ git diff main postres
+# Qué tiene postres que main no (y al revés)
+$ git diff --stat main postres
+ postres.html | 1 +
+ 1 archivo cambiado, 1 inserción(+)
+`} />
+
+Los editores como VS Code muestran estos mismos diffs en dos columnas, con colores. Es la misma información: si entiendes el formato de la terminal, entiendes cualquier herramienta.
+
+<Ejercicios>
+  <Opciones
+    id="historia-diff-vacio"
+    pregunta="Hiciste <code>git add receta.html</code> y ahora <code>git diff</code> no muestra nada. ¿Dónde está tu cambio?"
+    opciones={['En el staging: lo ves con <code>git diff --staged</code>', 'Se perdió al hacer <code>git add</code>', 'Ya está confirmado', 'En el último commit']}
+    correcta={0}
+    explicacion="<code>git diff</code> compara el directorio de trabajo con el staging, y ahora son iguales. El cambio preparado aparece con <code>--staged</code>."
+  />
+  <Opciones
+    id="historia-diff-leer"
+    pregunta="En un diff ves <code>-Recetario</code> y debajo <code>+Recetario de la familia</code>. ¿Qué pasó?"
+    opciones={['Se cambió la línea «Recetario» por «Recetario de la familia»', 'Se añadieron dos líneas', 'Se borraron dos líneas', 'Hay un conflicto']}
+    correcta={0}
+    explicacion="Git muestra una línea modificada como la versión vieja con <code>-</code> seguida de la nueva con <code>+</code>."
+  />
+  <EscribeComando
+    id="historia-diff-staged"
+    enunciado="Revisa exactamente lo que va a entrar en el próximo commit."
+    respuestas={['git diff --staged', 'git diff --cached']}
+    pista="<code>git diff</code> con la opción que mira el staging."
+    explicacion="<code>git diff --staged</code> compara el staging con el último commit: es el contenido del próximo commit."
+  />
+</Ejercicios>
