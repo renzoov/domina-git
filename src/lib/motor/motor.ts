@@ -253,7 +253,7 @@ const ok = (repo: Repo, salida = ''): Resultado => ({ repo, salida, error: false
 const falla = (repo: Repo, salida: string): Resultado => ({ repo, salida, error: true });
 
 /** Ejecuta una línea sobre una copia del repositorio. Nunca modifica el original. */
-export function ejecutar(original: Repo, linea: string): Resultado {
+export function ejecutar(original: Repo, linea: string, profundidad = 0): Resultado {
   const repo = clonar(original);
   // «# plan: …» al final de git rebase -i: lo que la persona escribiría en el editor
   const [antesDelPlan, plan] = linea.split(/\s+#\s*plan:\s*/);
@@ -303,7 +303,17 @@ export function ejecutar(original: Repo, linea: string): Resultado {
     case 'cherry-pick': return cherryPick(repo, args);
     case 'tag': return tag(repo, args);
     case 'stash': return stash(repo, args);
-    default: return falla(repo, `git ${sub ?? ''}: comando aún no simulado en este visualizador`);
+    default: {
+      // Alias: git los expande solo si no hay un comando con ese nombre
+      const alias = sub ? repo.config[`alias.${sub}`] : undefined;
+      if (alias !== undefined) {
+        if (alias.startsWith('!')) return falla(repo, `git ${sub}: este visualizador no ejecuta alias de shell (los que empiezan con !)`);
+        if (profundidad > 5) return falla(repo, `fatal: bucle de alias detectado: la expansión de '${sub}' no termina`);
+        const resto = args.map((a) => (/[\s"']/.test(a) || a === '' ? `"${a}"` : a)).join(' ');
+        return ejecutar(repo, `git ${alias}${resto ? ' ' + resto : ''}`, profundidad + 1);
+      }
+      return falla(repo, `git ${sub ?? ''}: comando aún no simulado en este visualizador`);
+    }
   }
 }
 

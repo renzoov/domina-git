@@ -351,3 +351,13 @@ test('stash: -m, -u, apply en otra rama, drop y clear', () => {
   assert.equal(ejecutar(r, 'git stash clear').repo.stash.length, 0);
   assert.equal(ejecutar(repoVacio(), 'git stash pop').error, true);
 });
+
+test('alias: se expanden con sus argumentos; los de shell y los bucles no', () => {
+  let r = t(tres(), ['git config --global alias.st "status -s"', 'git config --global alias.ci commit', 'git config --global alias.ultimo "log -1 --oneline"']).repo;
+  r = ejecutar(r, 'echo x > b.txt').repo;
+  assert.equal(ejecutar(r, 'git st').salida, '?? b.txt');
+  r = t(r, ['git add .', 'git ci -m "Con alias"']).repo;
+  assert.match(ejecutar(r, 'git ultimo').salida, /^\w+ \(HEAD -> main\) Con alias$/);
+  assert.equal(ejecutar(t(r, ['git config alias.x "!echo hola"']).repo, 'git x').error, true);
+  assert.equal(ejecutar(t(r, ['git config alias.a b', 'git config alias.b a']).repo, 'git a').error, true);
+});

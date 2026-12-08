@@ -1,0 +1,106 @@
+---
+titulo: 'Alias: tus propios atajos'
+bloque: git
+seccion: herramientas
+tema: alias
+minutos: 7
+resumen: 'Crear atajos para los comandos que más usas con git config alias, desde abreviaturas como st o co hasta comandos con opciones, como un log en forma de gráfico.'
+intro: 'Escribes <code>git status</code> decenas de veces al día, y <code>git log --oneline --graph --all</code> es largo de recordar. Con un <b>alias</b> le pones un nombre corto a cualquier comando de Git, con sus opciones incluidas.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Los alias no cambian nada del repositorio: son solo una línea en tu configuración. Mira cómo <code>git st</code> responde igual que <code>git status -s</code>.'
+comandos:
+  - comando: git config --global alias.<nombre> "<comando>"
+    que: 'Crea el alias: <code>git &lt;nombre&gt;</code> ejecutará <code>git &lt;comando&gt;</code>.'
+    antidoto: '<code>git config --global --unset alias.&lt;nombre&gt;</code> lo borra.'
+  - comando: git config --global --get-regexp alias
+    que: 'Lista todos tus alias.'
+sintomas:
+  - sintoma: 'Mi alias no hace nada o ejecuta otra cosa'
+    solucion: 'Si el alias se llama igual que un comando de Git (por ejemplo <code>log</code>), Git ignora el alias. Elige otro nombre.'
+  - sintoma: 'En otro equipo mis alias no funcionan'
+    solucion: 'Viven en tu <code>~/.gitconfig</code>, no en el repositorio. Cópialos o guarda ese archivo en tu propio repositorio de configuraciones.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-alias"
+  preparacion={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"', 'echo "Ceviche" > ceviche.html']}
+  inicio="Un commit y un archivo nuevo sin preparar. Vas a crear tres alias."
+  pasos={[
+    { cmd: 'git config --global alias.st "status -s"', texto: '<code>git st</code> será un <code>status</code> corto.' },
+    { cmd: 'git st', texto: 'Igual que <code>git status -s</code>: <code>??</code> marca el archivo sin seguimiento.' },
+    { cmd: 'git config --global alias.ci commit', texto: '<code>git ci</code> para <code>commit</code>. Los argumentos que escribas después se añaden al final.' },
+    { cmd: 'git add .', texto: 'Preparas el archivo…' },
+    { cmd: 'git ci -m "Añade la receta de ceviche"', texto: '…y <code>git ci -m "…"</code> se convierte en <code>git commit -m "…"</code>.' },
+    { cmd: 'git config --global alias.ultimo "log -1 --oneline"', texto: 'Un alias también puede llevar opciones: <code>git ultimo</code> muestra el último commit.' },
+    { cmd: 'git ultimo', texto: 'Listo.' },
+  ]}
+/>
+
+## Crear un alias
+
+<Terminal codigo={`
+$ git config --global alias.st "status -s"
+$ git config --global alias.co switch
+$ git config --global alias.grafo "log --oneline --graph --all"
+$ git grafo
+* 8a1f3d2 (HEAD -> main) Añade la receta de ceviche
+* 9d1a188 Primera versión del recetario
+`} />
+
+Las comillas solo hacen falta si el comando lleva espacios. Con `--global` el alias queda en tu `~/.gitconfig` y sirve en todos tus repositorios.
+
+## Algunos alias útiles
+
+| Alias | Comando | Para qué |
+|---|---|---|
+| `st` | `status -s` | Ver el estado de un vistazo |
+| `co` | `switch` | Cambiar de rama |
+| `grafo` | `log --oneline --graph --all` | El mapa de todas las ramas |
+| `ultimo` | `log -1 --stat` | Qué tenía el último commit |
+| `deshacer` | `reset --soft HEAD~1` | Deshacer el último commit sin perder nada |
+
+## Verlos y borrarlos
+
+<Terminal codigo={`
+$ git config --global --get-regexp alias
+alias.st status -s
+alias.grafo log --oneline --graph --all
+$ git config --global --unset alias.st
+`} />
+
+<Nota titulo="Aprende primero el comando completo">
+
+Los alias ahorran tiempo, pero esconden lo que pasa. Úsalos para comandos que ya entiendes; si no, cuando estés en otra computadora o leas una respuesta en internet, no reconocerás el comando de verdad. Por eso en este curso siempre verás los comandos completos.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="herramientas-alias-donde"
+    pregunta="¿Dónde se guarda un alias creado con <code>git config --global</code>?"
+    opciones={['En tu archivo de configuración personal, <code>~/.gitconfig</code>', 'En un commit del repositorio', 'En la carpeta del proyecto', 'En GitHub']}
+    correcta={0}
+    explicacion="Es configuración tuya: sirve en todos tus repositorios, pero no viaja con ellos."
+  />
+  <Opciones
+    id="herramientas-alias-args"
+    pregunta="Con el alias <code>ci = commit</code>, ¿qué ejecuta <code>git ci -m &quot;Arregla enlace&quot;</code>?"
+    opciones={['<code>git commit -m "Arregla enlace"</code>', '<code>git ci</code> sin más', 'Un error: los alias no aceptan argumentos', '<code>git commit</code> y abre el editor']}
+    correcta={0}
+    explicacion="Lo que escribes después del alias se añade al final del comando expandido."
+  />
+  <EscribeComando
+    id="herramientas-alias-crear"
+    enunciado="Crea un alias global <code>br</code> para <code>branch</code>."
+    respuestas={['git config --global alias.br branch', 'git config --global alias.br "branch"', "git config --global alias.br 'branch'"]}
+    pista="<code>git config --global alias.&lt;nombre&gt; &lt;comando&gt;</code>."
+    explicacion="Desde ahora, <code>git br</code> equivale a <code>git branch</code>."
+  />
+</Ejercicios>
