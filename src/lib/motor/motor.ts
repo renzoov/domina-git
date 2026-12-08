@@ -2,6 +2,7 @@
 // No toca el DOM ni el disco: recibe un estado y una línea de comando y devuelve el estado
 // siguiente y la salida de la terminal. Lo usan el visualizador, los ejercicios y sus pruebas.
 // Solo implementa los comandos que el temario necesita; los demás responden con un aviso.
+// Las carpetas no existen como tales: un archivo puede llamarse «css/estilos.css».
 
 /** Nombre de archivo → contenido (unas pocas líneas de texto) */
 export type Archivos = Record<string, string>;
@@ -18,12 +19,19 @@ export interface Commit {
 
 export type Head = { tipo: 'rama'; rama: string } | { tipo: 'suelto'; commit: string };
 
+export interface EntradaReflog { id: string; accion: string }
+
+/** Fusión a medias: hay conflictos sin resolver o falta el commit de fusión */
+export interface Fusion { commit: string; rama: string; conflictos: string[] }
+
 export interface Repo {
   commits: Record<string, Commit>;
   /** Rama → id del commit al que apunta */
   ramas: Record<string, string>;
-  /** Ramas en orden de creación (main primero): decide carriles y colores */
+  /** Ramas en orden de creación (main primero): decide carriles */
   ordenRamas: string[];
+  /** Rama → número de color. Se asigna al crearla y no cambia aunque se borren otras */
+  colores: Record<string, number>;
   head: Head;
   /** Área de preparación (staging): la foto del próximo commit */
   indice: Archivos;
@@ -31,6 +39,12 @@ export interface Repo {
   trabajo: Archivos;
   /** Contador para el orden y los hashes */
   contador: number;
+  /** Historial de HEAD, el más reciente primero */
+  reflog: EntradaReflog[];
+  /** Rama anterior, para git switch - */
+  anterior: string | null;
+  fusion: Fusion | null;
+  config: Record<string, string>;
 }
 
 export interface Resultado {
@@ -40,9 +54,13 @@ export interface Resultado {
 }
 
 export const RAMA_INICIAL = 'main';
+const AUTOR = { nombre: 'Ana García', correo: 'ana@ejemplo.com' };
 
 export function repoVacio(): Repo {
-  return { commits: {}, ramas: {}, ordenRamas: [], head: { tipo: 'rama', rama: RAMA_INICIAL }, indice: {}, trabajo: {}, contador: 0 };
+  return {
+    commits: {}, ramas: {}, ordenRamas: [], colores: {}, head: { tipo: 'rama', rama: RAMA_INICIAL },
+    indice: {}, trabajo: {}, contador: 0, reflog: [], anterior: null, fusion: null, config: {},
+  };
 }
 
 export function clonar(repo: Repo): Repo {
@@ -60,17 +78,66 @@ export function arbolDeHead(repo: Repo): Archivos {
   return id ? repo.commits[id].arbol : {};
 }
 
+/** Todos los commits alcanzables desde un commit (él incluido) */
+export function ancestros(repo: Repo, id: string): Set<string> {
+  const vistos = new Set<string>();
+  const pila = [id];
+  while (pila.length) {
+    const x = pila.pop()!;
+    if (vistos.has(x)) continue;
+    vistos.add(x);
+    pila.push(...repo.commits[x].padres);
+  }
+  return vistos;
+}
+
+/** Commits que se pueden alcanzar desde alguna rama o desde HEAD; los demás quedaron huérfanos */
+export function alcanzables(repo: Repo): Set<string> {
+  const r = new Set<string>();
+  const puntas = [...Object.values(repo.ramas)];
+  const h = commitDeHead(repo);
+  if (h) puntas.push(h);
+  for (const p of puntas) for (const id of ancestros(repo, p)) r.add(id);
+  return r;
+}
+
+// ---------- .gitignore ----------
+
+function patronesIgnorados(repo: Repo): string[] {
+  const g = repo.trabajo['.gitignore'];
+  if (!g) return [];
+  return g.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+}
+
+function coincide(patron: string, nombre: string): boolean {
+  const base = nombre.split('/').pop()!;
+  if (patron.endsWith('/')) return nombre.startsWith(patron) || nombre.includes(`/${patron}`);
+  if (patron.includes('*')) {
+    const re = new RegExp(`^${patron.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`);
+    return re.test(base) || re.test(nombre);
+  }
+  return nombre === patron || base === patron || nombre.startsWith(`${patron}/`);
+}
+
+/** Un archivo sin seguimiento que el .gitignore manda ignorar */
+export function ignorado(repo: Repo, nombre: string): boolean {
+  if (nombre in repo.indice) return false;
+  return patronesIgnorados(repo).some((p) => coincide(p, nombre));
+}
+
 // ---------- estado de los archivos ----------
 
-export type EstadoTrabajo = 'sin-seguimiento' | 'modificado' | 'eliminado' | 'igual';
+export type EstadoTrabajo = 'sin-seguimiento' | 'ignorado' | 'modificado' | 'eliminado' | 'conflicto' | 'igual';
 export type EstadoIndice = 'nuevo' | 'modificado' | 'eliminado';
 
 /** Cómo está cada archivo del directorio de trabajo respecto al índice */
 export function estadoTrabajo(repo: Repo): Record<string, EstadoTrabajo> {
   const r: Record<string, EstadoTrabajo> = {};
   const nombres = new Set([...Object.keys(repo.trabajo), ...Object.keys(repo.indice)]);
+  const enConflicto = new Set(repo.fusion?.conflictos ?? []);
   for (const n of [...nombres].sort()) {
-    if (!(n in repo.indice)) r[n] = 'sin-seguimiento';
+    if (enConflicto.has(n)) r[n] = 'conflicto';
+    else if (!(n in repo.indice)) r[n] = ignorado(repo, n) ? 'ignorado' : 'sin-seguimiento';
     else if (!(n in repo.trabajo)) r[n] = 'eliminado';
     else r[n] = repo.trabajo[n] === repo.indice[n] ? 'igual' : 'modificado';
   }
@@ -81,8 +148,10 @@ export function estadoTrabajo(repo: Repo): Record<string, EstadoTrabajo> {
 export function cambiosPreparados(repo: Repo): Record<string, EstadoIndice> {
   const r: Record<string, EstadoIndice> = {};
   const base = arbolDeHead(repo);
+  const enConflicto = new Set(repo.fusion?.conflictos ?? []);
   const nombres = new Set([...Object.keys(base), ...Object.keys(repo.indice)]);
   for (const n of [...nombres].sort()) {
+    if (enConflicto.has(n)) continue;
     if (!(n in base)) r[n] = 'nuevo';
     else if (!(n in repo.indice)) r[n] = 'eliminado';
     else if (base[n] !== repo.indice[n]) r[n] = 'modificado';
@@ -95,7 +164,7 @@ const iguales = (a: Archivos, b: Archivos) => {
   return ka.length === Object.keys(b).length && ka.every((k) => k in b && a[k] === b[k]);
 };
 
-// ---------- hashes ----------
+// ---------- hashes y referencias ----------
 
 /** Hash corto determinista (7 cifras hexadecimales), como el de git --oneline */
 function hash(texto: string): string {
@@ -111,11 +180,32 @@ function hash(texto: string): string {
   return h.toString(16).padStart(8, '0').slice(0, 7);
 }
 
-/** Busca un commit por hash completo o por prefijo (mínimo 4 caracteres) */
+/**
+ * Busca un commit: HEAD, una rama, un hash o un prefijo de al menos 4 caracteres, HEAD@{n},
+ * y cualquiera de ellos seguido de ~n o ^n (HEAD~2, main^, HEAD^2…).
+ */
 export function resolverCommit(repo: Repo, ref: string): string | null {
-  if (ref === 'HEAD') return commitDeHead(repo);
+  const m = /^(.+?)((?:[~^]\d*)*)$/.exec(ref);
+  if (!m) return null;
+  let id = resolverBase(repo, m[1]);
+  for (const [, op, num] of m[2].matchAll(/([~^])(\d*)/g)) {
+    if (!id) return null;
+    const n = num === '' ? 1 : Number(num);
+    if (op === '~') {
+      for (let i = 0; i < n && id; i++) id = repo.commits[id].padres[0] ?? null;
+    } else if (n > 0) {
+      id = repo.commits[id].padres[n - 1] ?? null;
+    }
+  }
+  return id;
+}
+
+function resolverBase(repo: Repo, ref: string): string | null {
+  if (ref === 'HEAD' || ref === '@') return commitDeHead(repo);
+  const rl = /^HEAD@\{(\d+)\}$/.exec(ref);
+  if (rl) return repo.reflog[Number(rl[1])]?.id ?? null;
   if (ref in repo.ramas) return repo.ramas[ref];
-  if (ref.length >= 4) {
+  if (/^[0-9a-f]{4,}$/.test(ref)) {
     const c = Object.keys(repo.commits).filter((id) => id.startsWith(ref));
     if (c.length === 1) return c[0];
   }
@@ -155,20 +245,44 @@ export function ejecutar(original: Repo, linea: string): Resultado {
   const p = separar(linea);
   if (p.length === 0) return ok(repo);
 
-  // Comandos de shell que el temario usa para editar archivos
-  if (p[0] === 'echo') return echo(repo, p.slice(1));
-  if (p[0] === 'rm') return borrarArchivo(repo, p.slice(1));
-  if (p[0] !== 'git') return falla(repo, `${p[0]}: este visualizador solo simula git y echo`);
+  // Comandos de shell que el temario usa para tocar archivos
+  switch (p[0]) {
+    case 'echo': return echo(repo, p.slice(1));
+    case 'rm': return borrarArchivo(repo, p.slice(1));
+    case 'cat': return cat(repo, p.slice(1));
+    case 'touch': for (const n of p.slice(1)) repo.trabajo[n] ??= ''; return ok(repo);
+    case 'mv': return moverArchivo(repo, p[1], p[2]);
+    case 'ls': return ok(repo, Object.keys(repo.trabajo).filter((n) => !n.startsWith('.')).map((n) => n.split('/')[0]).filter((n, i, a) => a.indexOf(n) === i).sort().join('  '));
+    case 'mkdir': return ok(repo);
+    case 'git': break;
+    default: return falla(repo, `${p[0]}: este visualizador solo simula git y unos pocos comandos de archivos`);
+  }
 
   const [sub, ...args] = p.slice(1);
   switch (sub) {
-    case 'init': return ok(repoVacio(), 'Inicializado repositorio Git vacío en .git/');
+    case 'init': {
+      const nuevo = repoVacio();
+      nuevo.trabajo = repo.trabajo;
+      nuevo.config = repo.config;
+      return ok(nuevo, 'Inicializado repositorio Git vacío en .git/');
+    }
+    case 'config': return config(repo, args);
     case 'add': return add(repo, args);
     case 'commit': return commit(repo, args);
     case 'branch': return branch(repo, args);
     case 'switch': return cambiar(repo, args);
-    case 'status': return ok(repo, status(repo));
-    case 'log': return ok(repo, log(repo));
+    case 'checkout': return checkout(repo, args);
+    case 'restore': return restore(repo, args);
+    case 'rm': return gitRm(repo, args);
+    case 'mv': return gitMv(repo, args);
+    case 'status': return ok(repo, args.includes('-s') || args.includes('--short') ? statusCorto(repo) : status(repo));
+    case 'log': return log(repo, args);
+    case 'show': return show(repo, args);
+    case 'diff': return diff(repo, args);
+    case 'reset': return reset(repo, args);
+    case 'revert': return revert(repo, args);
+    case 'reflog': return ok(repo, repo.reflog.map((e, i) => `${e.id} HEAD@{${i}}: ${e.accion}`).join('\n'));
+    case 'merge': return merge(repo, args);
     default: return falla(repo, `git ${sub ?? ''}: comando aún no simulado en este visualizador`);
   }
 }
@@ -191,53 +305,152 @@ function echo(repo: Repo, args: string[]): Resultado {
   const texto = args.slice(0, i).join(' ');
   const archivo = args[i + 1];
   if (!archivo) return falla(repo, 'bash: error sintáctico cerca del elemento inesperado «newline»');
-  if (args[i] === '>>' && archivo in repo.trabajo) repo.trabajo[archivo] += `\n${texto}`;
+  if (args[i] === '>>' && archivo in repo.trabajo && repo.trabajo[archivo] !== '') repo.trabajo[archivo] += `\n${texto}`;
   else repo.trabajo[archivo] = texto;
   return ok(repo);
 }
 
+const noExiste = (cmd: string, n: string) => `${cmd}: '${n}': No existe el archivo o el directorio`;
+
 function borrarArchivo(repo: Repo, args: string[]): Resultado {
-  for (const a of args) {
+  for (const a of args.filter((x) => !x.startsWith('-'))) {
     if (!(a in repo.trabajo)) return falla(repo, `rm: no se puede borrar '${a}': No existe el archivo o el directorio`);
     delete repo.trabajo[a];
   }
   return ok(repo);
 }
 
+function cat(repo: Repo, args: string[]): Resultado {
+  const r: string[] = [];
+  for (const a of args) {
+    if (!(a in repo.trabajo)) return falla(repo, noExiste('cat', a));
+    r.push(repo.trabajo[a]);
+  }
+  return ok(repo, r.join('\n'));
+}
+
+function moverArchivo(repo: Repo, de?: string, a?: string): Resultado {
+  if (!de || !a) return falla(repo, 'mv: falta un archivo como operando');
+  if (!(de in repo.trabajo)) return falla(repo, `mv: no se puede efectuar \`stat' sobre '${de}': No existe el archivo o el directorio`);
+  repo.trabajo[a] = repo.trabajo[de];
+  delete repo.trabajo[de];
+  return ok(repo);
+}
+
+// ---------- git config ----------
+
+function config(repo: Repo, args: string[]): Resultado {
+  const resto = args.filter((a) => a !== '--global' && a !== '--local');
+  if (resto[0] === '--list' || resto[0] === '-l') {
+    return ok(repo, Object.entries(repo.config).map(([k, v]) => `${k}=${v}`).join('\n'));
+  }
+  const [clave, valor] = resto;
+  if (!clave) return falla(repo, 'uso: git config [<opciones>]');
+  if (valor === undefined) {
+    return clave in repo.config ? ok(repo, repo.config[clave]) : { repo, salida: '', error: false };
+  }
+  repo.config[clave] = valor;
+  return ok(repo);
+}
+
 // ---------- git add ----------
 
 function add(repo: Repo, args: string[]): Resultado {
-  if (args.length === 0) return falla(repo, 'Nada especificado, nada agregado.');
-  const todos = args.some((a) => a === '.' || a === '-A' || a === '--all');
+  const forzar = args.includes('-f') || args.includes('--force');
+  const rutas = args.filter((a) => !['-f', '--force'].includes(a));
+  if (rutas.length === 0) return falla(repo, 'Nada especificado, nada agregado.\nayuda: ¿Tal vez quisiste decir \'git add .\'?');
+  const todos = rutas.some((a) => a === '.' || a === '-A' || a === '--all');
   const nombres = todos
-    ? [...new Set([...Object.keys(repo.trabajo), ...Object.keys(repo.indice)])]
-    : args;
+    ? [...new Set([...Object.keys(repo.trabajo), ...Object.keys(repo.indice)])].filter((n) => !ignorado(repo, n))
+    : rutas.flatMap((r) => {
+      // Una carpeta: todos sus archivos
+      const dentro = Object.keys(repo.trabajo).filter((n) => n.startsWith(r.endsWith('/') ? r : `${r}/`));
+      return dentro.length ? dentro.filter((n) => !ignorado(repo, n)) : [r];
+    });
+  const bloqueados = forzar ? [] : nombres.filter((n) => ignorado(repo, n));
+  if (bloqueados.length) {
+    return falla(repo, `Las siguientes rutas son ignoradas por uno de tus archivos .gitignore:\n${bloqueados.join('\n')}\nayuda: Usa -f si realmente quieres agregarlos.`);
+  }
+  for (const n of nombres) {
+    if (!(n in repo.trabajo) && !(n in repo.indice)) return falla(repo, `fatal: ruta especificada '${n}' no concordó con ningún archivo`);
+  }
   for (const n of nombres) {
     if (n in repo.trabajo) repo.indice[n] = repo.trabajo[n];
-    else if (n in repo.indice) delete repo.indice[n];
-    else return falla(repo, `fatal: ruta especificada '${n}' no concordó con ningún archivo`);
+    else delete repo.indice[n];
+    if (repo.fusion) repo.fusion.conflictos = repo.fusion.conflictos.filter((c) => c !== n);
   }
   return ok(repo);
 }
 
 // ---------- git commit ----------
 
+function nuevoCommit(repo: Repo, padres: string[], mensaje: string, arbol: Archivos): string {
+  repo.contador++;
+  const id = hash(`${repo.contador}|${mensaje}|${padres.join(',')}|${JSON.stringify(arbol)}`);
+  repo.commits[id] = { id, padres, mensaje, arbol: { ...arbol }, orden: repo.contador };
+  return id;
+}
+
+/** Hace avanzar lo que apunta HEAD (la rama, o HEAD mismo si está desacoplado) */
+function avanzarHead(repo: Repo, id: string, accion: string) {
+  if (repo.head.tipo === 'rama') {
+    const rama = repo.head.rama;
+    if (!(rama in repo.ramas)) registrarRama(repo, rama);
+    repo.ramas[rama] = id;
+  } else {
+    repo.head = { tipo: 'suelto', commit: id };
+  }
+  repo.reflog.unshift({ id, accion });
+}
+
+function registrarRama(repo: Repo, rama: string) {
+  repo.ordenRamas.push(rama);
+  if (!(rama in repo.colores)) repo.colores[rama] = Object.keys(repo.colores).length;
+}
+
 function commit(repo: Repo, args: string[]): Resultado {
   let mensaje: string | null = null;
   let todo = false;
+  let enmendar = false;
+  let sinEditar = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '-m' || a === '--message') mensaje = args[++i] ?? null;
     else if (a === '-a' || a === '--all') todo = true;
     else if (a === '-am') { todo = true; mensaje = args[++i] ?? null; }
+    else if (a === '--amend') enmendar = true;
+    else if (a === '--no-edit') sinEditar = true;
   }
-  if (mensaje === null) return falla(repo, 'Este visualizador necesita el mensaje con -m "…"');
   if (todo) {
     for (const n of Object.keys(repo.indice)) {
       if (n in repo.trabajo) repo.indice[n] = repo.trabajo[n];
       else delete repo.indice[n];
     }
   }
+
+  if (repo.fusion) {
+    if (repo.fusion.conflictos.length) {
+      return falla(repo, `error: No es posible hacer commit porque tienes archivos sin fusionar.\nayuda: Corrígelos en el árbol de trabajo y entonces usa 'git add <archivo>'\nayuda: como sea apropiado para marcar la resolución y realiza un commit.\nfatal: Saliendo porque existe un conflicto sin resolver.`);
+    }
+    const { commit: otro, rama } = repo.fusion;
+    const msj = mensaje ?? mensajeFusion(repo, rama);
+    const id = nuevoCommit(repo, [commitDeHead(repo)!, otro], msj, repo.indice);
+    avanzarHead(repo, id, 'commit (merge): ' + msj);
+    repo.fusion = null;
+    return ok(repo, `[${repo.head.tipo === 'rama' ? repo.head.rama : 'HEAD desacoplado'} ${id}] ${msj}`);
+  }
+
+  if (enmendar) {
+    const actual = commitDeHead(repo);
+    if (!actual) return falla(repo, 'fatal: no tienes nada que enmendar.');
+    const viejo = repo.commits[actual];
+    const msj = sinEditar || mensaje === null ? viejo.mensaje : mensaje;
+    const id = nuevoCommit(repo, viejo.padres, msj, repo.indice);
+    avanzarHead(repo, id, `commit (amend): ${msj}`);
+    return ok(repo, `[${repo.head.tipo === 'rama' ? repo.head.rama : 'HEAD desacoplado'} ${id}] ${msj}`);
+  }
+
+  if (mensaje === null) return falla(repo, 'Este visualizador necesita el mensaje con -m "…"');
   const padre = commitDeHead(repo);
   if (padre && iguales(repo.indice, repo.commits[padre].arbol)) {
     return falla(repo, `${encabezadoRama(repo)}\nnada para hacer commit, el árbol de trabajo está limpio`);
@@ -245,37 +458,36 @@ function commit(repo: Repo, args: string[]): Resultado {
   if (!padre && Object.keys(repo.indice).length === 0) {
     return falla(repo, `${encabezadoRama(repo)}\n\nNo hay commits todavía\n\nno hay nada agregado para confirmar (crea/copia archivos y usa "git add" para hacerles seguimiento)`);
   }
-  repo.contador++;
-  const padres = padre ? [padre] : [];
-  const id = hash(`${repo.contador}|${mensaje}|${padres.join(',')}|${JSON.stringify(repo.indice)}`);
-  repo.commits[id] = { id, padres, mensaje, arbol: { ...repo.indice }, orden: repo.contador };
-  let donde: string;
-  if (repo.head.tipo === 'rama') {
-    const rama = repo.head.rama;
-    if (!(rama in repo.ramas)) repo.ordenRamas.push(rama);
-    repo.ramas[rama] = id;
-    donde = padre ? rama : `${rama} (commit-raíz)`;
-  } else {
-    repo.head = { tipo: 'suelto', commit: id };
-    donde = 'HEAD desacoplado';
-  }
+  const id = nuevoCommit(repo, padre ? [padre] : [], mensaje, repo.indice);
+  avanzarHead(repo, id, `commit${padre ? '' : ' (initial)'}: ${mensaje}`);
+  const donde = repo.head.tipo === 'rama' ? (padre ? repo.head.rama : `${repo.head.rama} (commit-raíz)`) : 'HEAD desacoplado';
   return ok(repo, `[${donde} ${id}] ${mensaje}`);
 }
 
 // ---------- git branch ----------
 
-const nombreValido = (n: string) => /^(?!-)(?!.*\.\.)[A-Za-z0-9._\/-]+$/.test(n) && !n.endsWith('/') && !n.endsWith('.lock');
+const nombreValido = (n: string) => /^(?!-)(?!.*\.\.)[A-Za-z0-9._\/-]+$/.test(n) && !n.endsWith('/') && !n.endsWith('.lock') && n !== 'HEAD';
 
 function branch(repo: Repo, args: string[]): Resultado {
   if (args.length === 0) {
     const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
-    const lineas = repo.ordenRamas.map((r) => (r === actual ? `* ${r}` : `  ${r}`));
+    const lineas = [...repo.ordenRamas].sort().map((r) => (r === actual ? `* ${r}` : `  ${r}`));
     if (repo.head.tipo === 'suelto') lineas.unshift(`* (HEAD desacoplada en ${repo.head.commit})`);
     return ok(repo, lineas.join('\n'));
   }
-  const [nombre, desde] = args;
-  if (nombre.startsWith('-')) return falla(repo, `git branch ${nombre}: opción aún no simulada en este visualizador`);
-  return crearRama(repo, nombre, desde);
+  const [op, ...resto] = args;
+  if (op === '-d' || op === '--delete' || op === '-D') return borrarRama(repo, resto[0], op === '-D');
+  if (op === '-m' || op === '-M') {
+    const [a, b] = resto;
+    if (!a) return falla(repo, 'fatal: falta el nombre nuevo de la rama');
+    if (b === undefined) {
+      if (repo.head.tipo !== 'rama') return falla(repo, 'fatal: no se puede renombrar la rama actual mientras no estés en ninguna.');
+      return renombrarRama(repo, repo.head.rama, a);
+    }
+    return renombrarRama(repo, a, b);
+  }
+  if (op.startsWith('-')) return falla(repo, `git branch ${op}: opción aún no simulada en este visualizador`);
+  return crearRama(repo, op, resto[0]);
 }
 
 function crearRama(repo: Repo, nombre: string, desde?: string): Resultado {
@@ -287,67 +499,442 @@ function crearRama(repo: Repo, nombre: string, desde?: string): Resultado {
     return falla(repo, `fatal: no es un nombre de objeto válido: '${RAMA_INICIAL}'`);
   }
   repo.ramas[nombre] = base;
-  repo.ordenRamas.push(nombre);
+  registrarRama(repo, nombre);
   return ok(repo);
 }
 
-// ---------- git switch ----------
+function borrarRama(repo: Repo, nombre: string | undefined, forzar: boolean): Resultado {
+  if (!nombre) return falla(repo, 'fatal: el nombre de la rama es necesario');
+  if (!(nombre in repo.ramas)) return falla(repo, `error: rama '${nombre}' no encontrada`);
+  if (repo.head.tipo === 'rama' && repo.head.rama === nombre) {
+    return falla(repo, `error: no se puede borrar la rama '${nombre}': es la rama en la que estás.\nCámbiate a otra rama con git switch y vuelve a intentarlo.`);
+  }
+  const punta = repo.ramas[nombre];
+  const h = commitDeHead(repo);
+  if (!forzar && !(h && ancestros(repo, h).has(punta))) {
+    return falla(repo, `error: la rama '${nombre}' no está fusionada por completo.\nayuda: Si estás seguro de querer borrarla, ejecuta 'git branch -D ${nombre}'`);
+  }
+  delete repo.ramas[nombre];
+  repo.ordenRamas = repo.ordenRamas.filter((r) => r !== nombre);
+  return ok(repo, `Eliminada la rama ${nombre} (era ${punta}).`);
+}
+
+function renombrarRama(repo: Repo, de: string, a: string): Resultado {
+  if (!(de in repo.ramas) && !(repo.head.tipo === 'rama' && repo.head.rama === de)) return falla(repo, `error: no hay una rama llamada '${de}'`);
+  if (!nombreValido(a)) return falla(repo, `fatal: '${a}' no es un nombre de rama válido`);
+  if (a in repo.ramas) return falla(repo, `fatal: ya existe una rama llamada '${a}'`);
+  if (de in repo.ramas) {
+    repo.ramas[a] = repo.ramas[de];
+    delete repo.ramas[de];
+    repo.ordenRamas = repo.ordenRamas.map((r) => (r === de ? a : r));
+    repo.colores[a] = repo.colores[de];
+  }
+  if (repo.head.tipo === 'rama' && repo.head.rama === de) repo.head = { tipo: 'rama', rama: a };
+  return ok(repo);
+}
+
+// ---------- git switch y git checkout ----------
 
 function cambiar(repo: Repo, args: string[]): Resultado {
-  if (args[0] === '-c' || args[0] === '--create') {
-    const nombre = args[1];
+  if (repo.fusion) return falla(repo, 'fatal: no puedes cambiar de rama en medio de una fusión\nayuda: termínala con git commit o cancélala con git merge --abort');
+  const [op, ...resto] = args;
+  if (op === '-c' || op === '--create') {
+    const nombre = resto[0];
     if (!nombre) return falla(repo, "error: la opción 'create' requiere un valor");
-    const sinCommits = commitDeHead(repo) === null;
-    if (sinCommits) {
+    if (commitDeHead(repo) === null) {
       // En una rama sin commits, switch -c solo renombra la rama por nacer
       repo.head = { tipo: 'rama', rama: nombre };
       return ok(repo, `Cambiado a nueva rama '${nombre}'`);
     }
-    const r = crearRama(repo, nombre, args[2]);
+    const r = crearRama(repo, nombre, resto[1]);
     if (r.error) return r;
-    const m = moverHead(repo, { tipo: 'rama', rama: nombre });
-    return m.error ? m : ok(m.repo, `Cambiado a nueva rama '${nombre}'`);
+    return irARama(repo, nombre, `Cambiado a nueva rama '${nombre}'`);
   }
-  if (args[0] === '-' ) return falla(repo, 'git switch -: aún no simulado en este visualizador');
-  const nombre = args[0];
+  if (op === '--detach' || op === '-d') {
+    const id = resolverCommit(repo, resto[0] ?? 'HEAD');
+    if (!id) return falla(repo, `fatal: referencia no válida: ${resto[0]}`);
+    return irACommit(repo, id, resto[0] ?? 'HEAD');
+  }
+  if (op === '-') {
+    if (!repo.anterior) return falla(repo, 'fatal: no hay una rama anterior a la que volver');
+    return cambiar(repo, [repo.anterior]);
+  }
+  const nombre = op;
   if (!nombre) return falla(repo, 'fatal: falta el nombre de la rama; prueba con -c');
   if (repo.head.tipo === 'rama' && repo.head.rama === nombre) return ok(repo, `Ya en '${nombre}'`);
-  if (!(nombre in repo.ramas)) return falla(repo, `fatal: referencia no válida: ${nombre}`);
-  const m = moverHead(repo, { tipo: 'rama', rama: nombre });
-  return m.error ? m : ok(m.repo, `Cambiado a rama '${nombre}'`);
+  if (!(nombre in repo.ramas)) {
+    const id = resolverCommit(repo, nombre);
+    if (id) return falla(repo, `fatal: se esperaba una rama, se obtuvo el commit '${nombre}'\nayuda: Si quieres desacoplar HEAD en ese commit, prueba de nuevo con la opción --detach.`);
+    return falla(repo, `fatal: referencia no válida: ${nombre}`);
+  }
+  return irARama(repo, nombre, `Cambiado a rama '${nombre}'`);
+}
+
+function checkout(repo: Repo, args: string[]): Resultado {
+  const [op, ...resto] = args;
+  if (op === '-b') return cambiar(repo, ['-c', ...resto]);
+  if (op === '--') return restore(repo, resto);
+  if (!op) return ok(repo);
+  if (op in repo.ramas) return cambiar(repo, [op]);
+  const id = resolverCommit(repo, op);
+  if (id) {
+    if (repo.fusion) return cambiar(repo, [op]);
+    return irACommit(repo, id, op);
+  }
+  if (op in repo.indice || op in repo.trabajo) return restore(repo, args);
+  return falla(repo, `error: especificación de ruta '${op}' no concordó con ningún archivo conocido por git`);
+}
+
+/** Aviso de git al dejar commits sueltos atrás, que solo el reflog recuerda */
+function avisoAbandonados(repo: Repo, antes: Repo): string {
+  if (antes.head.tipo !== 'suelto') return '';
+  const quedan = alcanzables(repo);
+  const perdidos = [...ancestros(antes, antes.head.commit)].filter((id) => !quedan.has(id))
+    .map((id) => antes.commits[id]).sort((a, b) => b.orden - a.orden);
+  if (!perdidos.length) return '';
+  const n = perdidos.length;
+  return `Advertencia: estás dejando ${n} ${n === 1 ? 'commit' : 'commits'} atrás, no ${n === 1 ? 'conectado' : 'conectados'} a ninguna rama:\n\n${perdidos.map((c) => `  ${c.id} ${c.mensaje}`).join('\n')}\n\nSi quieres conservarlos, ahora es buen momento para crear una rama:\n\n git branch <nombre-de-rama> ${perdidos[0].id}\n\n`;
+}
+
+function irARama(repo: Repo, nombre: string, salida: string): Resultado {
+  const antes = clonar(repo);
+  const desde = repo.head.tipo === 'rama' ? repo.head.rama : repo.head.commit;
+  const m = actualizarArbol(repo, repo.ramas[nombre] ? repo.commits[repo.ramas[nombre]].arbol : {}, 'al cambiar de rama');
+  if (m) return m;
+  repo.head = { tipo: 'rama', rama: nombre };
+  if (antes.head.tipo === 'rama') repo.anterior = antes.head.rama;
+  repo.reflog.unshift({ id: repo.ramas[nombre], accion: `checkout: moving from ${desde} to ${nombre}` });
+  return ok(repo, avisoAbandonados(repo, antes) + salida);
+}
+
+function irACommit(repo: Repo, id: string, ref: string): Resultado {
+  const antes = clonar(repo);
+  const desde = repo.head.tipo === 'rama' ? repo.head.rama : repo.head.commit;
+  const m = actualizarArbol(repo, repo.commits[id].arbol, 'al cambiar de rama');
+  if (m) return m;
+  repo.head = { tipo: 'suelto', commit: id };
+  if (antes.head.tipo === 'rama') repo.anterior = antes.head.rama;
+  repo.reflog.unshift({ id, accion: `checkout: moving from ${desde} to ${ref}` });
+  return ok(repo, `${avisoAbandonados(repo, antes)}Nota: cambiando a '${ref}'.\n\nTe encuentras en estado 'HEAD desacoplado'. Puedes mirar, hacer cambios experimentales\ny confirmarlos, y puedes descartar cualquier commit que hagas en este estado\nsin afectar a ninguna rama volviendo a una rama.\n\nSi quieres crear una rama nueva para conservar los commits que crees,\npuedes hacerlo (ahora o después) usando -c con el comando switch:\n\n  git switch -c <nombre-de-rama-nueva>\n\nHEAD está ahora en ${id} ${repo.commits[id].mensaje}`);
 }
 
 /**
- * Mueve HEAD y actualiza índice y directorio de trabajo, como git: los cambios sin confirmar
- * viajan contigo, salvo que el archivo también cambie entre los dos commits (entonces se niega).
+ * Pone el índice y el directorio de trabajo como el árbol de destino, igual que git: los cambios
+ * sin confirmar viajan contigo, salvo que el archivo también cambie entre los dos árboles (entonces
+ * se niega y devuelve el error; si todo va bien devuelve null).
  */
-function moverHead(repo: Repo, destino: Head): Resultado {
+function actualizarArbol(repo: Repo, despues: Archivos, cuando: string): Resultado | null {
   const antes = arbolDeHead(repo);
-  const idDestino = destino.tipo === 'rama' ? repo.ramas[destino.rama] : destino.commit;
-  const despues = idDestino ? repo.commits[idDestino].arbol : {};
   const nombres = new Set([...Object.keys(antes), ...Object.keys(despues), ...Object.keys(repo.indice), ...Object.keys(repo.trabajo)]);
   const bloqueados: string[] = [];
   for (const n of nombres) {
-    const cambiaEntreCommits = antes[n] !== despues[n];
+    const cambiaEntreArboles = antes[n] !== despues[n];
     const tocadoEnIndice = repo.indice[n] !== antes[n];
     const tocadoEnTrabajo = repo.trabajo[n] !== (n in repo.indice ? repo.indice[n] : antes[n]);
     const sinSeguimiento = !(n in repo.indice) && !(n in antes) && n in repo.trabajo;
-    if (cambiaEntreCommits && (tocadoEnIndice || tocadoEnTrabajo)) {
+    if (cambiaEntreArboles && (tocadoEnIndice || tocadoEnTrabajo)) {
       // Un archivo sin seguimiento solo estorba si el destino trae uno con el mismo nombre
       if (sinSeguimiento && !(n in despues)) continue;
       bloqueados.push(n);
     }
   }
   if (bloqueados.length) {
-    return falla(repo, `error: Los cambios locales de los siguientes archivos serían sobrescritos al cambiar de rama:\n${bloqueados.map((b) => `\t${b}`).join('\n')}\nPor favor confirma tus cambios o guárdalos en un stash antes de cambiar de rama.\nAbortando`);
+    const accion = cuando === 'al fusionar' ? 'fusionar' : 'cambiar de rama';
+    return falla(repo, `error: Los cambios locales de los siguientes archivos serían sobrescritos ${cuando}:\n${bloqueados.map((b) => `\t${b}`).join('\n')}\nPor favor confirma tus cambios o guárdalos en un stash antes de ${accion}.\nAbortando`);
   }
   for (const n of nombres) {
-    if (antes[n] === despues[n]) continue; // mismo contenido en ambos commits: lo local se queda tal cual
+    if (antes[n] === despues[n]) continue; // mismo contenido en ambos: lo local se queda tal cual
     if (n in despues) { repo.indice[n] = despues[n]; repo.trabajo[n] = despues[n]; }
     else { delete repo.indice[n]; delete repo.trabajo[n]; }
   }
-  repo.head = destino;
+  return null;
+}
+
+// ---------- git restore, rm y mv ----------
+
+function restore(repo: Repo, args: string[]): Resultado {
+  let preparado = false;
+  let trabajo = false;
+  let fuente: string | null = null;
+  const rutas: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--staged' || a === '-S') preparado = true;
+    else if (a === '--worktree' || a === '-W') trabajo = true;
+    else if (a === '--source' || a === '-s') fuente = args[++i];
+    else if (a.startsWith('--source=')) fuente = a.slice(9);
+    else if (a !== '--') rutas.push(a);
+  }
+  if (!preparado) trabajo = true;
+  if (!rutas.length) return falla(repo, 'fatal: debes especificar la(s) ruta(s) a restaurar');
+  let origen: Archivos;
+  if (fuente) {
+    const id = resolverCommit(repo, fuente);
+    if (!id) return falla(repo, `fatal: no se pudo resolver '${fuente}'`);
+    origen = repo.commits[id].arbol;
+  }
+  const todos = rutas.includes('.');
+  const nombres = todos ? [...new Set([...Object.keys(repo.trabajo), ...Object.keys(repo.indice)])].filter((n) => n in repo.indice || n in arbolDeHead(repo)) : rutas;
+  for (const n of nombres) {
+    if (preparado) {
+      const base = fuente ? origen! : arbolDeHead(repo);
+      if (!(n in base) && !(n in repo.indice)) return falla(repo, `error: especificación de ruta '${n}' no concordó con ningún archivo conocido por git`);
+      if (n in base) repo.indice[n] = base[n]; else delete repo.indice[n];
+    }
+    if (trabajo) {
+      // Sin --staged, el directorio de trabajo vuelve a como está en el índice
+      const base = fuente ? origen! : repo.indice;
+      if (!(n in base) && !(n in repo.trabajo)) return falla(repo, `error: especificación de ruta '${n}' no concordó con ningún archivo conocido por git`);
+      if (!(n in base)) {
+        if (!fuente && !(n in repo.indice)) return falla(repo, `error: especificación de ruta '${n}' no concordó con ningún archivo conocido por git`);
+        delete repo.trabajo[n];
+      } else repo.trabajo[n] = base[n];
+    }
+  }
   return ok(repo);
+}
+
+function gitRm(repo: Repo, args: string[]): Resultado {
+  const soloIndice = args.includes('--cached');
+  const rutas = args.filter((a) => !a.startsWith('-'));
+  if (!rutas.length) return falla(repo, 'uso: git rm [<opciones>] [--] <archivo>...');
+  const salida: string[] = [];
+  for (const n of rutas) {
+    if (!(n in repo.indice)) return falla(repo, `fatal: ruta especificada '${n}' no concordó con ningún archivo`);
+    if (!soloIndice && n in repo.trabajo && repo.trabajo[n] !== repo.indice[n]) {
+      return falla(repo, `error: el siguiente archivo tiene modificaciones locales:\n    ${n}\n(usa --cached para conservar el archivo, o -f para forzar la eliminación)`);
+    }
+    delete repo.indice[n];
+    if (!soloIndice) delete repo.trabajo[n];
+    salida.push(`rm '${n}'`);
+  }
+  return ok(repo, salida.join('\n'));
+}
+
+function gitMv(repo: Repo, args: string[]): Resultado {
+  const [de, a] = args.filter((x) => !x.startsWith('-'));
+  if (!de || !a) return falla(repo, 'uso: git mv [<opciones>] <origen>... <destino>');
+  if (!(de in repo.indice)) return falla(repo, `fatal: no está bajo control de versiones, origen=${de}, destino=${a}`);
+  if (a in repo.trabajo) return falla(repo, `fatal: el destino existe, origen=${de}, destino=${a}`);
+  repo.indice[a] = repo.indice[de];
+  delete repo.indice[de];
+  repo.trabajo[a] = repo.trabajo[de];
+  delete repo.trabajo[de];
+  return ok(repo);
+}
+
+// ---------- git reset y git revert ----------
+
+function reset(repo: Repo, args: string[]): Resultado {
+  const modos = ['--soft', '--mixed', '--hard'];
+  const modo = args.find((a) => modos.includes(a)) ?? '--mixed';
+  const resto = args.filter((a) => !modos.includes(a) && a !== '--');
+  // git reset <archivo> (o git reset HEAD <archivo>): saca del staging, como restore --staged
+  const archivos = resto.filter((a) => !resolverCommit(repo, a));
+  if (archivos.length && !args.some((a) => modos.includes(a))) {
+    const base = resto[0] && resolverCommit(repo, resto[0]) ? resto[0] : 'HEAD';
+    const r = restore(repo, ['--staged', `--source=${base}`, ...archivos]);
+    return r.error ? r : ok(r.repo, `Cambios fuera del área de stage tras el reset:\n${archivos.map((n) => `M\t${n}`).join('\n')}`);
+  }
+  const ref = resto[0] ?? 'HEAD';
+  const id = resolverCommit(repo, ref);
+  if (!id) return falla(repo, `fatal: argumento ambiguo '${ref}': revisión desconocida o ruta fuera del árbol de trabajo.`);
+  const destino = repo.commits[id];
+  const antesIndice = { ...repo.indice };
+  avanzarHead(repo, id, `reset: moving to ${ref}`);
+  repo.fusion = null;
+  if (modo === '--soft') return ok(repo);
+  repo.indice = { ...destino.arbol };
+  if (modo === '--mixed') {
+    const fuera = Object.entries(estadoTrabajo(repo)).filter(([, e]) => e === 'modificado' || e === 'eliminado');
+    return ok(repo, fuera.length ? `Cambios fuera del área de stage tras el reset:\n${fuera.map(([n, e]) => `${e === 'eliminado' ? 'D' : 'M'}\t${n}`).join('\n')}` : '');
+  }
+  // --hard: el directorio de trabajo también; lo que nunca tuvo seguimiento se queda
+  for (const n of Object.keys(repo.trabajo)) if (n in antesIndice || n in destino.arbol) delete repo.trabajo[n];
+  Object.assign(repo.trabajo, destino.arbol);
+  return ok(repo, `HEAD está ahora en ${id} ${destino.mensaje}`);
+}
+
+function revert(repo: Repo, args: string[]): Resultado {
+  const ref = args.find((a) => !a.startsWith('-'));
+  if (!ref) return falla(repo, 'uso: git revert [<opciones>] <commit>...');
+  const id = resolverCommit(repo, ref);
+  if (!id) return falla(repo, `fatal: argumento ambiguo '${ref}': revisión desconocida`);
+  const c = repo.commits[id];
+  if (c.padres.length > 1) return falla(repo, `error: el commit ${id} es una fusión pero no se dio la opción -m.`);
+  if (!iguales(repo.indice, arbolDeHead(repo))) return falla(repo, 'error: tus cambios locales serían sobrescritos por revert.\nayuda: confirma tus cambios o guárdalos en un stash para continuar.\nfatal: revert falló');
+  const padre = c.padres[0] ? repo.commits[c.padres[0]].arbol : {};
+  const nuevo = { ...arbolDeHead(repo) };
+  for (const n of Object.keys(diferencias(padre, c.arbol))) {
+    if (nuevo[n] !== c.arbol[n]) {
+      return falla(repo, `error: no se pudo revertir ${id}... ${c.mensaje}\n(este visualizador no simula conflictos de revert)`);
+    }
+    if (n in padre) nuevo[n] = padre[n]; else delete nuevo[n];
+  }
+  const msj = `Revert "${c.mensaje}"`;
+  const nid = nuevoCommit(repo, [commitDeHead(repo)!], msj, nuevo);
+  repo.indice = { ...nuevo };
+  for (const n of Object.keys(diferencias(arbolDeHead(repo), nuevo))) {
+    if (n in nuevo) repo.trabajo[n] = nuevo[n]; else delete repo.trabajo[n];
+  }
+  avanzarHead(repo, nid, `revert: ${msj}`);
+  return ok(repo, `[${repo.head.tipo === 'rama' ? repo.head.rama : 'HEAD desacoplado'} ${nid}] ${msj}`);
+}
+
+// ---------- git merge ----------
+
+/** El ancestro común más reciente de dos commits */
+export function baseDeFusion(repo: Repo, a: string, b: string): string | null {
+  const deA = ancestros(repo, a);
+  const comunes = [...ancestros(repo, b)].filter((id) => deA.has(id));
+  if (!comunes.length) return null;
+  return comunes.sort((x, y) => repo.commits[y].orden - repo.commits[x].orden)[0];
+}
+
+function mensajeFusion(repo: Repo, rama: string): string {
+  const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
+  return actual === RAMA_INICIAL || !actual ? `Merge branch '${rama}'` : `Merge branch '${rama}' into ${actual}`;
+}
+
+function merge(repo: Repo, args: string[]): Resultado {
+  if (args.includes('--abort')) {
+    if (!repo.fusion) return falla(repo, 'fatal: no hay una fusión que abortar (falta MERGE_HEAD).');
+    const arbol = arbolDeHead(repo);
+    for (const n of Object.keys({ ...repo.indice, ...arbol })) {
+      if (n in arbol) { repo.indice[n] = arbol[n]; repo.trabajo[n] = arbol[n]; } else { delete repo.indice[n]; delete repo.trabajo[n]; }
+    }
+    repo.fusion = null;
+    return ok(repo);
+  }
+  if (args.includes('--continue')) return commit(repo, ['--no-edit']);
+  if (repo.fusion) return falla(repo, 'error: No has concluido la fusión (existe MERGE_HEAD).\nayuda: Por favor, realiza un commit con los cambios antes de fusionar.\nfatal: Saliendo por una fusión no concluida.');
+  const sinFf = args.includes('--no-ff');
+  const ref = args.find((a) => !a.startsWith('-'));
+  if (!ref) return falla(repo, 'fatal: no se especificó ningún commit para fusionar');
+  const otro = resolverCommit(repo, ref);
+  if (!otro) return falla(repo, `merge: ${ref} - no es algo que podamos fusionar`);
+  const actual = commitDeHead(repo);
+  if (!actual) return falla(repo, 'fatal: tu rama actual no tiene commits todavía');
+  if (ancestros(repo, actual).has(otro)) return ok(repo, 'Ya está actualizado.');
+
+  // Fast-forward: la rama actual está entera dentro de la otra; basta con mover la etiqueta
+  if (ancestros(repo, otro).has(actual) && !sinFf) {
+    const m = actualizarArbol(repo, repo.commits[otro].arbol, 'al fusionar');
+    if (m) return m;
+    avanzarHead(repo, otro, `merge ${ref}: Fast-forward`);
+    const cambiados = Object.keys(diferencias(repo.commits[actual].arbol, repo.commits[otro].arbol));
+    return ok(repo, `Actualizando ${actual}..${otro}\nFast-forward\n${cambiados.map((n) => ` ${n}`).join('\n')}`);
+  }
+
+  const base = baseDeFusion(repo, actual, otro);
+  const o = base ? repo.commits[base].arbol : {};
+  const a = repo.commits[actual].arbol;
+  const b = repo.commits[otro].arbol;
+  const resultado: Archivos = {};
+  const conflictos: string[] = [];
+  const marcados: Archivos = {};
+  for (const n of [...new Set([...Object.keys(o), ...Object.keys(a), ...Object.keys(b)])].sort()) {
+    const [vo, va, vb] = [o[n], a[n], b[n]];
+    if (va === vb) { if (va !== undefined) resultado[n] = va; }
+    else if (va === vo) { if (vb !== undefined) resultado[n] = vb; }
+    else if (vb === vo) { if (va !== undefined) resultado[n] = va; }
+    else {
+      conflictos.push(n);
+      marcados[n] = `<<<<<<< HEAD\n${va ?? ''}\n=======\n${vb ?? ''}\n>>>>>>> ${ref}`;
+      if (va !== undefined) resultado[n] = va;
+    }
+  }
+  const m = actualizarArbol(repo, resultado, 'al fusionar');
+  if (m) return m;
+  if (conflictos.length) {
+    for (const n of conflictos) repo.trabajo[n] = marcados[n];
+    repo.fusion = { commit: otro, rama: ref, conflictos };
+    return falla(repo, `${conflictos.map((n) => `Auto-fusionando ${n}\nCONFLICTO (contenido): Conflicto de fusión en ${n}`).join('\n')}\nFusión automática falló; arregla los conflictos y luego realiza un commit con el resultado.`);
+  }
+  const msj = mensajeFusion(repo, ref);
+  const id = nuevoCommit(repo, [actual, otro], msj, resultado);
+  avanzarHead(repo, id, `merge ${ref}: Merge made by the 'ort' strategy.`);
+  return ok(repo, `Merge hecho por la estrategia 'ort'.`);
+}
+
+// ---------- diferencias ----------
+
+/** Archivos que cambian entre dos árboles */
+function diferencias(a: Archivos, b: Archivos): Record<string, true> {
+  const r: Record<string, true> = {};
+  for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[n] !== b[n]) r[n] = true;
+  return r;
+}
+
+/** Diferencia línea a línea (subsecuencia común más larga), con las marcas de git */
+export function diffLineas(a: string[], b: string[]): string[] {
+  const m = a.length, n = b.length;
+  const t = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) {
+    t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  }
+  const r: string[] = [];
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { r.push(` ${a[i]}`); i++; j++; }
+    else if (t[i + 1][j] >= t[i][j + 1]) r.push(`-${a[i++]}`);
+    else r.push(`+${b[j++]}`);
+  }
+  while (i < m) r.push(`-${a[i++]}`);
+  while (j < n) r.push(`+${b[j++]}`);
+  return r;
+}
+
+function diffArchivo(nombre: string, a: string | undefined, b: string | undefined): string {
+  const la = a === undefined ? [] : a.split('\n');
+  const lb = b === undefined ? [] : b.split('\n');
+  const cab = [`diff --git a/${nombre} b/${nombre}`];
+  if (a === undefined) cab.push('new file mode 100644');
+  if (b === undefined) cab.push('deleted file mode 100644');
+  cab.push(`--- ${a === undefined ? '/dev/null' : `a/${nombre}`}`, `+++ ${b === undefined ? '/dev/null' : `b/${nombre}`}`);
+  cab.push(`@@ -${la.length ? 1 : 0},${la.length} +${lb.length ? 1 : 0},${lb.length} @@`);
+  return [...cab, ...diffLineas(la, lb)].join('\n');
+}
+
+function diffArboles(a: Archivos, b: Archivos): string {
+  return Object.keys(diferencias(a, b)).sort().map((n) => diffArchivo(n, a[n], b[n])).join('\n');
+}
+
+function diff(repo: Repo, args: string[]): Resultado {
+  const preparado = args.includes('--staged') || args.includes('--cached');
+  const soloNombres = args.includes('--stat') || args.includes('--name-only');
+  const sep = args.indexOf('--');
+  const rutas = sep >= 0 ? args.slice(sep + 1) : [];
+  const refs = (sep >= 0 ? args.slice(0, sep) : args).filter((a) => !a.startsWith('-'));
+  let a: Archivos, b: Archivos;
+  if (refs.length === 1 && refs[0].includes('..')) refs.splice(0, 1, ...refs[0].split('..'));
+  if (refs.length >= 2) {
+    const [x, y] = refs.map((r) => resolverCommit(repo, r));
+    if (!x || !y) return falla(repo, `fatal: argumento ambiguo '${!x ? refs[0] : refs[1]}': revisión desconocida`);
+    a = repo.commits[x].arbol; b = repo.commits[y].arbol;
+  } else if (refs.length === 1) {
+    const x = resolverCommit(repo, refs[0]);
+    if (!x) return falla(repo, `fatal: argumento ambiguo '${refs[0]}': revisión desconocida`);
+    a = repo.commits[x].arbol; b = preparado ? repo.indice : seguidos(repo);
+  } else if (preparado) {
+    a = arbolDeHead(repo); b = repo.indice;
+  } else {
+    // Sin opciones: lo que cambiaste y aún no preparaste (los archivos sin seguimiento no salen)
+    a = repo.indice; b = seguidos(repo);
+  }
+  if (rutas.length) {
+    const filtro = (x: Archivos) => Object.fromEntries(Object.entries(x).filter(([n]) => rutas.includes(n)));
+    a = filtro(a); b = filtro(b);
+  }
+  if (soloNombres) return ok(repo, Object.keys(diferencias(a, b)).sort().join('\n'));
+  return ok(repo, diffArboles(a, b));
+}
+
+/** El directorio de trabajo sin los archivos que Git no sigue */
+function seguidos(repo: Repo): Archivos {
+  const r: Archivos = {};
+  for (const n of Object.keys(repo.indice)) if (n in repo.trabajo) r[n] = repo.trabajo[n];
+  return r;
 }
 
 // ---------- salidas informativas ----------
@@ -363,35 +950,112 @@ function status(repo: Repo): string {
   const trab = Object.entries(estadoTrabajo(repo));
   const mod = trab.filter(([, e]) => e === 'modificado' || e === 'eliminado');
   const nuevos = trab.filter(([, e]) => e === 'sin-seguimiento');
+  const conflicto = trab.filter(([, e]) => e === 'conflicto');
   const nombre: Record<string, string> = { nuevo: 'nuevos archivos', modificado: 'modificados', eliminado: 'borrados' };
-  if (prep.length) l.push('', 'Cambios a ser confirmados:', ...prep.map(([n, e]) => `\t${(nombre[e] + ':').padEnd(17)}${n}`));
-  if (mod.length) l.push('', 'Cambios no rastreados para el commit:', ...mod.map(([n, e]) => `\t${(nombre[e] + ':').padEnd(17)}${n}`));
-  if (nuevos.length) l.push('', 'Archivos sin seguimiento:', ...nuevos.map(([n]) => `\t${n}`));
-  if (!prep.length && !mod.length && !nuevos.length) l.push('nada para hacer commit, el árbol de trabajo está limpio');
+  if (repo.fusion) {
+    l.push(conflicto.length ? 'Tienes rutas no fusionadas.\n  (arregla los conflictos y ejecuta "git commit")\n  (usa "git merge --abort" para abortar la fusion)' : 'Todos los conflictos resueltos pero sigues fusionando.\n  (usa "git commit" para concluir la fusión)');
+  }
+  if (prep.length) l.push('', 'Cambios a ser confirmados:', '  (usa "git restore --staged <archivo>..." para sacar del área de stage)', ...prep.map(([n, e]) => `\t${(nombre[e] + ':').padEnd(17)}${n}`));
+  if (conflicto.length) l.push('', 'Rutas no fusionadas:', '  (usa "git add <archivo>..." para marcar una resolución)', ...conflicto.map(([n]) => `\t${'ambos modificados:'.padEnd(19)}${n}`));
+  if (mod.length) l.push('', 'Cambios no rastreados para el commit:', '  (usa "git add <archivo>..." para actualizar lo que será confirmado)', '  (usa "git restore <archivo>..." para descartar los cambios en el directorio de trabajo)', ...mod.map(([n, e]) => `\t${(nombre[e] + ':').padEnd(17)}${n}`));
+  if (nuevos.length) l.push('', 'Archivos sin seguimiento:', '  (usa "git add <archivo>..." para incluirlo a lo que será confirmado)', ...nuevos.map(([n]) => `\t${n}`));
+  if (!prep.length && !mod.length && !nuevos.length && !conflicto.length) l.push(repo.fusion ? '' : 'nada para hacer commit, el árbol de trabajo está limpio');
+  return l.join('\n').replace(/\n+$/, '');
+}
+
+function statusCorto(repo: Repo): string {
+  const prep = cambiosPreparados(repo);
+  const trab = estadoTrabajo(repo);
+  const letra: Record<string, string> = { nuevo: 'A', modificado: 'M', eliminado: 'D' };
+  const r: string[] = [];
+  for (const n of [...new Set([...Object.keys(prep), ...Object.keys(trab)])].sort()) {
+    const t = trab[n];
+    if (t === 'ignorado') continue;
+    if (t === 'conflicto') { r.push(`UU ${n}`); continue; }
+    if (t === 'sin-seguimiento') { r.push(`?? ${n}`); continue; }
+    const x = prep[n] ? letra[prep[n]] : ' ';
+    const y = t === 'modificado' ? 'M' : t === 'eliminado' ? 'D' : ' ';
+    if (x !== ' ' || y !== ' ') r.push(`${x}${y} ${n}`);
+  }
+  return r.join('\n');
+}
+
+function decoracion(repo: Repo, id: string): string {
+  const r = repo.ordenRamas.filter((n) => repo.ramas[n] === id).sort();
+  const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
+  const partes = r.filter((n) => n !== actual);
+  if (actual && repo.ramas[actual] === id) partes.unshift(`HEAD -> ${actual}`);
+  if (repo.head.tipo === 'suelto' && repo.head.commit === id) partes.unshift('HEAD');
+  return partes.length ? ` (${partes.join(', ')})` : '';
+}
+
+const DIAS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function cabeceraLarga(repo: Repo, c: Commit): string {
+  // Fecha inventada pero estable: un commit cada pocos minutos de un lunes de diciembre
+  const min = c.orden * 7;
+  const hora = `${String(9 + Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00`;
+  const nombre = repo.config['user.name'] ?? AUTOR.nombre;
+  const correo = repo.config['user.email'] ?? AUTOR.correo;
+  const l = [`commit ${c.id}${decoracion(repo, c.id)}`];
+  if (c.padres.length > 1) l.push(`Merge: ${c.padres.join(' ')}`);
+  l.push(`Author: ${nombre} <${correo}>`, `Date:   ${DIAS[0]} Dec 7 ${hora} 2026 -0500`, '', `    ${c.mensaje}`);
   return l.join('\n');
 }
 
-/** Equivale a git log --oneline desde HEAD (solo primeros padres y fusiones, en orden de creación) */
-function log(repo: Repo): string {
-  const inicio = commitDeHead(repo);
-  if (!inicio) return `fatal: tu rama actual '${repo.head.tipo === 'rama' ? repo.head.rama : 'HEAD'}' no tiene ningún commit todavía`;
-  const vistos = new Set<string>();
-  const pila = [inicio];
-  while (pila.length) {
-    const id = pila.pop()!;
-    if (vistos.has(id)) continue;
-    vistos.add(id);
-    pila.push(...repo.commits[id].padres);
+/** git log: por defecto el formato largo; también --oneline, -n, --all y una rama o commit de inicio */
+function log(repo: Repo, args: string[]): Resultado {
+  let corto = false;
+  let limite = Infinity;
+  let todas = false;
+  let grafo = false;
+  const refs: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--oneline') corto = true;
+    else if (a === '--all') todas = true;
+    else if (a === '--graph') grafo = true;
+    else if (a === '-n') limite = Number(args[++i]);
+    else if (/^-\d+$/.test(a)) limite = Number(a.slice(1));
+    else if (a.startsWith('-')) return falla(repo, `git log ${a}: opción aún no simulada en este visualizador`);
+    else refs.push(a);
   }
-  const etiquetas = (id: string) => {
-    const r = repo.ordenRamas.filter((n) => repo.ramas[n] === id);
-    const partes = r.map((n) => (repo.head.tipo === 'rama' && repo.head.rama === n ? `HEAD -> ${n}` : n));
-    if (repo.head.tipo === 'suelto' && repo.head.commit === id) partes.unshift('HEAD');
-    return partes.length ? ` (${partes.join(', ')})` : '';
-  };
-  return [...vistos]
-    .map((id) => repo.commits[id])
-    .sort((a, b) => b.orden - a.orden)
-    .map((c) => `${c.id}${etiquetas(c.id)} ${c.mensaje}`)
-    .join('\n');
+  const inicios: string[] = [];
+  if (todas) inicios.push(...Object.values(repo.ramas));
+  for (const r of refs) {
+    const id = resolverCommit(repo, r);
+    if (!id) return falla(repo, `fatal: argumento ambiguo '${r}': revisión desconocida o ruta fuera del árbol de trabajo.`);
+    inicios.push(id);
+  }
+  if (!inicios.length) {
+    const h = commitDeHead(repo);
+    if (!h) return falla(repo, `fatal: tu rama actual '${repo.head.tipo === 'rama' ? repo.head.rama : 'HEAD'}' no tiene ningún commit todavía`);
+    inicios.push(h);
+  } else if (todas && commitDeHead(repo)) inicios.push(commitDeHead(repo)!);
+  const vistos = new Set<string>();
+  for (const i of inicios) for (const id of ancestros(repo, i)) vistos.add(id);
+  const lista = [...vistos].map((id) => repo.commits[id]).sort((a, b) => b.orden - a.orden).slice(0, limite);
+  const lineal = lista.every((c) => c.padres.length <= 1) && new Set(lista.map((c) => c.padres[0])).size === lista.length;
+  if (grafo && !lineal) return falla(repo, 'git log --graph: este visualizador solo lo dibuja en historias sin bifurcaciones');
+  const pre = grafo ? '* ' : '';
+  if (corto) return ok(repo, lista.map((c) => `${pre}${c.id}${decoracion(repo, c.id)} ${c.mensaje}`).join('\n'));
+  return ok(repo, lista.map((c) => cabeceraLarga(repo, c)).join('\n\n'));
+}
+
+function show(repo: Repo, args: string[]): Resultado {
+  const ref = args.find((a) => !a.startsWith('-')) ?? 'HEAD';
+  // git show <commit>:<archivo> muestra ese archivo tal como estaba en ese commit
+  const dos = /^(.+):(.+)$/.exec(ref);
+  if (dos) {
+    const id = resolverCommit(repo, dos[1]);
+    if (!id) return falla(repo, `fatal: argumento ambiguo '${dos[1]}': revisión desconocida`);
+    const arbol = repo.commits[id].arbol;
+    if (!(dos[2] in arbol)) return falla(repo, `fatal: la ruta '${dos[2]}' no existe en '${dos[1]}'`);
+    return ok(repo, arbol[dos[2]]);
+  }
+  const id = resolverCommit(repo, ref);
+  if (!id) return falla(repo, `fatal: argumento ambiguo '${ref}': revisión desconocida o ruta fuera del árbol de trabajo.`);
+  const c = repo.commits[id];
+  const padre = c.padres[0] ? repo.commits[c.padres[0]].arbol : {};
+  const cambios = c.padres.length > 1 ? '' : diffArboles(padre, c.arbol);
+  return ok(repo, cabeceraLarga(repo, c) + (cambios ? `\n\n${cambios}` : ''));
 }

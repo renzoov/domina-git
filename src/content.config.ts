@@ -25,7 +25,7 @@ const lecciones = defineCollection({
       /** Cómo deshacerlo, si aplica */
       antidoto: z.string().optional(),
     })).default([]),
-    /** Síntomas que resuelve: alimentan «Si la lías» y «Socorro, la lié» */
+    /** Síntomas que resuelve: alimentan «Si algo sale mal» y «Socorro, algo salió mal» */
     sintomas: z.array(z.object({ sintoma: z.string(), solucion: z.string() })).default([]),
   }),
 });

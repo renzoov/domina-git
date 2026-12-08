@@ -121,7 +121,7 @@ test('switch -c en un repo sin commits renombra la rama por nacer', () => {
 });
 
 test('log --oneline marca HEAD y las ramas', () => {
-  const r = ejecutarTodo(base(), ['git switch -c postres', 'echo b > b', 'git add b', 'git commit -m "B"', 'git log']);
+  const r = ejecutarTodo(base(), ['git switch -c postres', 'echo b > b', 'git add b', 'git commit -m "B"', 'git log --oneline']);
   const [primera, segunda] = r.salida.split('\n');
   assert.match(primera, /^[0-9a-f]{7} \(HEAD -> postres\) B$/);
   assert.match(segunda, /^[0-9a-f]{7} \(main\) Primera versión$/);
@@ -130,8 +130,8 @@ test('log --oneline marca HEAD y las ramas', () => {
 test('status resume las tres áreas', () => {
   const r = ejecutarTodo(base(), ['echo x >> index.html', 'echo y > nuevo.txt', 'git status']);
   assert.match(r.salida, /^En la rama main/);
-  assert.match(r.salida, /Cambios no rastreados para el commit:\n\tmodificados:\s+index\.html/);
-  assert.match(r.salida, /Archivos sin seguimiento:\n\tnuevo\.txt/);
+  assert.match(r.salida, /Cambios no rastreados para el commit:\n(?: {2}\(.*\n)+\tmodificados:\s+index\.html/);
+  assert.match(r.salida, /Archivos sin seguimiento:\n(?: {2}\(.*\n)+\tnuevo\.txt/);
 });
 
 test('resolverCommit acepta ramas, HEAD y prefijos', () => {

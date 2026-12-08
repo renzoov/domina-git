@@ -101,7 +101,7 @@ const siguiente = vecina(s.lecciones[idx + 1]);
 
       {d.sintomas.length > 0 && (
         <section class="ficha lias" aria-labelledby="titulo-lias">
-          <h2 id="titulo-lias">Si la lías</h2>
+          <h2 id="titulo-lias">Si algo sale mal</h2>
           {d.sintomas.map((x) => (
             <details>
               <summary set:html={x.sintoma} />

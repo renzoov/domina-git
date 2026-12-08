@@ -2,7 +2,7 @@
 // Son funciones puras que devuelven texto, así el primer paso se dibuja en el servidor y los
 // demás en el navegador con el mismo código.
 
-import { cambiosPreparados, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
+import { alcanzables, cambiosPreparados, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
 
 /** Colores de línea por orden de creación de la rama (main, la segunda, la tercera…) */
 export const COLORES_LINEA = ['#F5A524', '#5B9DFF', '#45C08A', '#B48CF0', '#F25F5C', '#4FC3C8'];
@@ -33,9 +33,14 @@ function carriles(repo: Repo): Map<string, number> {
       id = repo.commits[id].padres[0];
     }
   });
-  // Commits sin rama (HEAD desacoplado): carril propio debajo de todo
+  // Commits sin rama (HEAD desacoplado, o huérfanos tras un reset o un amend): carril propio debajo
   const libre = repo.ordenRamas.length;
-  for (const id of Object.keys(repo.commits)) if (!r.has(id)) r.set(id, libre);
+  for (const c of Object.values(repo.commits).sort((a, b) => a.orden - b.orden)) {
+    if (r.has(c.id)) continue;
+    // Un commit suelto sigue en la fila de su padre suelto, si lo tiene
+    const p = c.padres[0];
+    r.set(c.id, p && r.get(p)! >= libre ? r.get(p)! : libre);
+  }
   return r;
 }
 
@@ -45,6 +50,8 @@ export interface OpcionesDibujo {
   /** Título accesible del grafo */
   etiqueta?: string;
 }
+
+const colorRama = (repo: Repo, rama: string) => COLORES_LINEA[(repo.colores?.[rama] ?? repo.ordenRamas.indexOf(rama)) % COLORES_LINEA.length];
 
 export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
   const commits = Object.values(repo.commits).sort((a, b) => a.orden - b.orden);
@@ -66,11 +73,11 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
 
   // Etiquetas por commit: HEAD primero (si está desacoplado) y luego las ramas
   const etiquetas = new Map<string, { texto: string; color: string; head: boolean }[]>();
-  repo.ordenRamas.forEach((rama, i) => {
+  repo.ordenRamas.forEach((rama) => {
     const id = repo.ramas[rama];
     if (!id) return;
     const lista = etiquetas.get(id) ?? [];
-    lista.push({ texto: rama, color: COLORES_LINEA[i % COLORES_LINEA.length], head: rama === ramaHead });
+    lista.push({ texto: rama, color: colorRama(repo, rama), head: rama === ramaHead });
     etiquetas.set(id, lista);
   });
   if (repo.head.tipo === 'suelto') {
@@ -87,7 +94,8 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
     nodos.set(c.id, { id: c.id, carril: k, x: MARGEN_X + i * COLX, y: arriba + fila.get(k)! * FILA });
   });
 
-  const color = (k: number) => (k >= repo.ordenRamas.length ? TENUE : COLORES_LINEA[k % COLORES_LINEA.length]);
+  const color = (k: number) => (k >= repo.ordenRamas.length ? TENUE : colorRama(repo, repo.ordenRamas[k]));
+  const vivos = alcanzables(repo);
   const ancho = MARGEN_X * 2 + (commits.length - 1) * COLX + 90;
   const alto = arriba + (usados.length - 1) * FILA + 46;
 
@@ -108,7 +116,7 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
         const x1 = h.x - COLX;
         d = `M${pa.x} ${pa.y}${x1 > pa.x ? ` H${x1}` : ''} C${x1 + COLX * 0.5} ${pa.y} ${h.x - COLX * 0.5} ${h.y} ${h.x} ${h.y}`;
       }
-      vias.push(`<path d="${d}" stroke="${col}" class="g-via"/>`);
+      vias.push(`<path d="${d}" stroke="${col}" class="g-via${vivos.has(c.id) ? '' : ' es-huerfano'}"/>`);
     });
   }
 
@@ -121,7 +129,7 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
   commits.forEach((c, col) => {
     const n = nodos.get(c.id)!;
     const esHead = c.id === headId;
-    const clase = ['g-estacion', esHead ? 'es-head' : '', c.id === op.nuevo ? 'es-nuevo' : ''].join(' ').trim();
+    const clase = ['g-estacion', esHead ? 'es-head' : '', c.id === op.nuevo ? 'es-nuevo' : '', vivos.has(c.id) ? '' : 'es-huerfano', c.padres.length > 1 ? 'es-fusion' : ''].filter(Boolean).join(' ');
     estaciones.push(`<g class="${clase}"><title>${esc(`${c.id} · ${c.mensaje}`)}</title>
       ${esHead ? `<circle cx="${n.x}" cy="${n.y}" r="17" class="g-aro"/>` : ''}
       <circle cx="${n.x}" cy="${n.y}" r="11" class="g-punto"/>
@@ -178,10 +186,12 @@ export function describir(repo: Repo): string {
   const n = Object.keys(repo.commits).length;
   const ramas = repo.ordenRamas.map((r) => `${r} en ${repo.ramas[r]}`).join(', ');
   const head = repo.head.tipo === 'rama' ? `HEAD en la rama ${repo.head.rama}` : `HEAD desacoplado en ${repo.head.commit}`;
-  return `${n} commit${n === 1 ? '' : 's'}. Ramas: ${ramas || 'ninguna'}. ${head}.`;
+  const vivos = alcanzables(repo);
+  const huerfanos = Object.keys(repo.commits).filter((id) => !vivos.has(id)).length;
+  return `${n} commit${n === 1 ? '' : 's'}${huerfanos ? ` (${huerfanos} sin rama, solo en el reflog)` : ''}. Ramas: ${ramas || 'ninguna'}. ${head}.`;
 }
 
-const NOMBRE_TRABAJO: Record<string, string> = { 'sin-seguimiento': 'nuevo', modificado: 'modificado', eliminado: 'borrado' };
+const NOMBRE_TRABAJO: Record<string, string> = { 'sin-seguimiento': 'nuevo', ignorado: 'ignorado', modificado: 'modificado', eliminado: 'borrado', conflicto: 'conflicto' };
 const NOMBRE_INDICE: Record<string, string> = { nuevo: 'nuevo', modificado: 'modificado', eliminado: 'borrado' };
 
 function archivo(nombre: string, contenido: string | undefined, marca?: string, tipo?: string): string {
@@ -198,6 +208,7 @@ export function dibujarAreas(repo: Repo): string {
   const enTrabajo = Object.entries(trabajo).map(([n, e]) =>
     e === 'igual' ? archivo(n, repo.trabajo[n]) : archivo(n, repo.trabajo[n], NOMBRE_TRABAJO[e], e));
   const enIndice = Object.entries(prep).map(([n, e]) => archivo(n, repo.indice[n], NOMBRE_INDICE[e], `i-${e}`));
+  for (const n of repo.fusion?.conflictos ?? []) enIndice.push(archivo(n, undefined, 'sin fusionar', 'conflicto'));
   const enRepo = headId ? Object.keys(repo.commits[headId].arbol).sort().map((n) => archivo(n, repo.commits[headId].arbol[n])) : [];
   const ref = repo.head.tipo === 'rama' ? repo.head.rama : 'HEAD';
 
@@ -207,6 +218,7 @@ export function dibujarAreas(repo: Repo): string {
     <section class="area area-staging"><h4>Staging</h4><ul>${enIndice.join('') || vacio('nada preparado')}</ul></section>
     <section class="area area-repo"><h4>Repositorio</h4>
       ${headId ? `<p class="a-ref"><b>${esc(ref)}</b> → ${headId}</p>` : ''}
+      ${repo.fusion ? `<p class="a-fusion">Fusión a medias con <b>${esc(repo.fusion.rama)}</b></p>` : ''}
       <ul>${enRepo.join('') || vacio('sin commits')}</ul></section>
   </div>`;
 }

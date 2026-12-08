@@ -30,7 +30,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas. El temario com
 - La anatomía es la de domina-js: la primera pantalla tiene la intro, el visualizador, la guía y una nota; después van el cuerpo y los ejercicios. Se añaden cinco piezas propias de Git:
   1. **Pruébalo en tu terminal**: los comandos y su salida esperada.
   2. **Comandos de esta lección**: alimenta la chuleta.
-  3. **Si la lías**: alimenta "Socorro, la lié".
+  3. **Si algo sale mal**: alimenta "Socorro, algo salió mal".
   4. **Bajo el capó**: plegable.
   5. **Trabajar con IA**: solo donde aplique.
 - Cada sección cierra con el reto **Fin de línea**.
@@ -45,7 +45,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas. El temario com
 ## Ejercicios y páginas de apoyo
 
 - Ejercicios: preguntas sobre el grafo (opción múltiple o clic en un nodo) y "escribe el comando", validado contra respuestas aceptadas. El mini-git interactivo con estado objetivo queda para más adelante.
-- Páginas de apoyo: glosario, buscador Pagefind, Mi progreso (localStorage), chuleta y "Socorro, la lié". Las dos últimas se generan desde el frontmatter de las lecciones.
+- Páginas de apoyo: glosario, buscador Pagefind, Mi progreso (localStorage), chuleta y "Socorro, algo salió mal". Las dos últimas se generan desde el frontmatter de las lecciones.
 
 ## Proyectos
 

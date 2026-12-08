@@ -75,6 +75,10 @@ const primero = datos[0];
   .v-grafo { padding: 14px 18px; border-right: 2px solid var(--borde); overflow-x: auto; display: flex; align-items: center; }
   .grafo { display: block; width: 100%; max-width: var(--ancho, 100%); height: auto; margin: 0 auto; }
   .g-via { stroke-width: 10; stroke-linecap: round; transition: d .35s ease; }
+  /* Commits que ninguna rama alcanza (tras reset, amend o borrar una rama): siguen ahí, apagados */
+  .g-via.es-huerfano { stroke-dasharray: 2 14; opacity: .55; }
+  .g-estacion.es-huerfano { opacity: .4; }
+  .es-fusion .g-punto { stroke-width: 6; }
   .g-punto { fill: #fff; stroke: var(--hondo); stroke-width: 4; }
   .g-aro { fill: none; stroke: var(--head); stroke-width: 4; }
   .es-nuevo .g-punto { animation: estacion-nueva .6s ease-out; transform-box: fill-box; transform-origin: center; }
@@ -108,6 +112,12 @@ const primero = datos[0];
   .a-sin-seguimiento .a-marca, .a-i-nuevo .a-marca { background: rgba(69, 192, 138, .2); color: #8FE0BC; }
   .a-modificado .a-marca, .a-i-modificado .a-marca { background: rgba(245, 165, 36, .2); color: var(--codigo); }
   .a-eliminado .a-marca, .a-i-eliminado .a-marca { background: rgba(242, 95, 92, .2); color: #FFA9A7; }
+  .a-ignorado { opacity: .55; }
+  .a-ignorado .a-marca { background: var(--borde); color: var(--tenue); }
+  .a-conflicto { border-color: var(--head) !important; }
+  .a-conflicto .a-marca { background: rgba(242, 95, 92, .25); color: #FFA9A7; }
+  .a-fusion { margin: 0 0 6px; font-size: 12px; color: #FFA9A7; }
+  .a-fusion b { color: var(--texto); }
   .a-vacio { color: var(--tenue); font-style: italic; }
 
   .v-paso { padding: 12px 18px; border-top: 2px solid var(--borde); display: grid; gap: 10px; min-height: 92px; }
