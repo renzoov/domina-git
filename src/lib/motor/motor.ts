@@ -24,6 +24,12 @@ export interface EntradaReflog { id: string; accion: string }
 /** Fusión a medias: hay conflictos sin resolver o falta el commit de fusión */
 export interface Fusion { commit: string; rama: string; conflictos: string[] }
 
+/** Etiqueta: un nombre fijo para un commit. Anotada si tiene mensaje */
+export interface Etiqueta { id: string; mensaje?: string }
+
+/** Cambios guardados con git stash: el staging y los archivos tal como estaban, y el commit de partida */
+export interface Guardado { mensaje: string; base: string; indice: Archivos; trabajo: Archivos; id: string }
+
 export interface Repo {
   commits: Record<string, Commit>;
   /** Rama → id del commit al que apunta */
@@ -45,6 +51,10 @@ export interface Repo {
   anterior: string | null;
   fusion: Fusion | null;
   config: Record<string, string>;
+  /** Etiquetas (tags): no se mueven nunca */
+  tags: Record<string, Etiqueta>;
+  /** Pila de stash, el más reciente primero */
+  stash: Guardado[];
 }
 
 export interface Resultado {
@@ -59,7 +69,7 @@ const AUTOR = { nombre: 'Ana García', correo: 'ana@ejemplo.com' };
 export function repoVacio(): Repo {
   return {
     commits: {}, ramas: {}, ordenRamas: [], colores: {}, head: { tipo: 'rama', rama: RAMA_INICIAL },
-    indice: {}, trabajo: {}, contador: 0, reflog: [], anterior: null, fusion: null, config: {},
+    indice: {}, trabajo: {}, contador: 0, reflog: [], anterior: null, fusion: null, config: {}, tags: {}, stash: [],
   };
 }
 
@@ -94,7 +104,7 @@ export function ancestros(repo: Repo, id: string): Set<string> {
 /** Commits que se pueden alcanzar desde alguna rama o desde HEAD; los demás quedaron huérfanos */
 export function alcanzables(repo: Repo): Set<string> {
   const r = new Set<string>();
-  const puntas = [...Object.values(repo.ramas)];
+  const puntas = [...Object.values(repo.ramas), ...Object.values(repo.tags ?? {}).map((t) => t.id)];
   const h = commitDeHead(repo);
   if (h) puntas.push(h);
   for (const p of puntas) for (const id of ancestros(repo, p)) r.add(id);
@@ -205,6 +215,7 @@ function resolverBase(repo: Repo, ref: string): string | null {
   const rl = /^HEAD@\{(\d+)\}$/.exec(ref);
   if (rl) return repo.reflog[Number(rl[1])]?.id ?? null;
   if (ref in repo.ramas) return repo.ramas[ref];
+  if (repo.tags && ref in repo.tags) return repo.tags[ref].id;
   if (/^[0-9a-f]{4,}$/.test(ref)) {
     const c = Object.keys(repo.commits).filter((id) => id.startsWith(ref));
     if (c.length === 1) return c[0];
@@ -290,6 +301,8 @@ export function ejecutar(original: Repo, linea: string): Resultado {
     case 'merge': return merge(repo, args);
     case 'rebase': return rebase(repo, args, plan ?? null);
     case 'cherry-pick': return cherryPick(repo, args);
+    case 'tag': return tag(repo, args);
+    case 'stash': return stash(repo, args);
     default: return falla(repo, `git ${sub ?? ''}: comando aún no simulado en este visualizador`);
   }
 }
@@ -1007,6 +1020,130 @@ function rebase(repo: Repo, args: string[], plan: string | null): Resultado {
   return ok(repo, `${mostrarPlan}${salidas.map((x) => x + '\n').join('')}Rebase aplicado satisfactoriamente y actualizado refs/heads/${rama}.`);
 }
 
+// ---------- git tag ----------
+
+function tag(repo: Repo, args: string[]): Resultado {
+  if (!args.length || args[0] === '-l' || args[0] === '--list') return ok(repo, Object.keys(repo.tags).sort().join('\n'));
+  if (args[0] === '-d' || args[0] === '--delete') {
+    const salidas: string[] = [];
+    for (const n of args.slice(1)) {
+      if (!repo.tags[n]) return falla(repo, `error: etiqueta '${n}' no encontrada.`);
+      salidas.push(`Etiqueta '${n}' eliminada (era ${repo.tags[n].id})`);
+      delete repo.tags[n];
+    }
+    return ok(repo, salidas.join('\n'));
+  }
+  let mensaje: string | undefined;
+  let anotada = false;
+  const resto: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-a' || a === '--annotate') anotada = true;
+    else if (a === '-m' || a === '--message') { mensaje = args[++i]; anotada = true; }
+    else if (a === '-am') { anotada = true; mensaje = args[++i]; }
+    else resto.push(a);
+  }
+  const [nombre, ref = 'HEAD'] = resto;
+  if (!nombre) return falla(repo, 'uso: git tag [-a] [-m <mensaje>] <nombre> [<commit>]');
+  if (!/^[\w.\-/]+$/.test(nombre) || nombre.includes('..')) return falla(repo, `fatal: '${nombre}' no es un nombre de etiqueta válido.`);
+  if (repo.tags[nombre]) return falla(repo, `fatal: la etiqueta '${nombre}' ya existe`);
+  if (anotada && !mensaje) return falla(repo, 'git tag -a abre un editor para el mensaje.\n(en este visualizador, añade -m "mensaje")');
+  const id = resolverCommit(repo, ref);
+  if (!id) return falla(repo, `fatal: Nombre de objeto no válido: '${ref}'.`);
+  repo.tags[nombre] = mensaje ? { id, mensaje } : { id };
+  return ok(repo);
+}
+
+// ---------- git stash ----------
+
+function stash(repo: Repo, args: string[]): Resultado {
+  const [sub = 'push', ...resto] = args[0]?.startsWith('-') ? ['push', ...args] : args;
+  const cual = (ref?: string): number | null => {
+    if (!ref) return 0;
+    const m = /^(?:stash@\{(\d+)\}|(\d+))$/.exec(ref);
+    return m ? Number(m[1] ?? m[2]) : null;
+  };
+  const etiqueta = (i: number) => `stash@{${i}}`;
+  const rama = nombreDeHead(repo);
+  switch (sub) {
+    case 'push': case 'save': {
+      if (repo.fusion) return falla(repo, 'error: no se puede guardar en el stash en medio de una fusión');
+      const head = commitDeHead(repo);
+      if (!head) return falla(repo, 'Aún no se puede guardar el stash: tu rama no tiene commits');
+      let mensaje: string | null = null;
+      let conNuevos = false;
+      for (let i = 0; i < resto.length; i++) {
+        if (resto[i] === '-m' || resto[i] === '--message') mensaje = resto[++i] ?? null;
+        else if (resto[i] === '-u' || resto[i] === '--include-untracked') conNuevos = true;
+        else if (sub === 'save' && !resto[i].startsWith('-')) mensaje = resto[i];
+      }
+      const arbol = arbolDeHead(repo);
+      const seguidos = new Set([...Object.keys(arbol), ...Object.keys(repo.indice)]);
+      const nuevos = Object.keys(repo.trabajo).filter((n) => !seguidos.has(n) && !ignorado(repo, n));
+      const cambios = [...seguidos].some((n) => repo.indice[n] !== arbol[n] || repo.trabajo[n] !== repo.indice[n]);
+      if (!cambios && !(conNuevos && nuevos.length)) return ok(repo, 'No hay cambios locales para guardar');
+      const trabajo: Archivos = {};
+      for (const n of [...seguidos, ...(conNuevos ? nuevos : [])]) if (n in repo.trabajo) trabajo[n] = repo.trabajo[n];
+      const texto = mensaje ? `On ${rama}: ${mensaje}` : `WIP on ${rama}: ${head} ${repo.commits[head].mensaje}`;
+      repo.contador++;
+      repo.stash.unshift({ mensaje: texto, base: head, indice: { ...repo.indice }, trabajo, id: hash(`stash|${repo.contador}|${texto}`) });
+      // Staging y archivos con seguimiento vuelven al último commit; lo nuevo se queda salvo con -u
+      for (const n of seguidos) {
+        if (n in arbol) { repo.indice[n] = arbol[n]; repo.trabajo[n] = arbol[n]; }
+        else { delete repo.indice[n]; delete repo.trabajo[n]; }
+      }
+      if (conNuevos) for (const n of nuevos) delete repo.trabajo[n];
+      return ok(repo, `Directorio de trabajo y estado de índice guardados ${texto}`);
+    }
+    case 'list':
+      return ok(repo, repo.stash.map((g, i) => `${etiqueta(i)}: ${g.mensaje}`).join('\n'));
+    case 'show': {
+      const i = cual(resto.find((a) => !a.startsWith('-')));
+      const g = i === null ? undefined : repo.stash[i];
+      if (!g) return falla(repo, 'error: no hay entradas en el stash');
+      const base = repo.commits[g.base].arbol;
+      return ok(repo, Object.keys(diferencias(base, g.trabajo)).sort().map((n) => ` ${n}`).join('\n'));
+    }
+    case 'apply': case 'pop': {
+      const ref = resto.find((a) => !a.startsWith('-'));
+      const i = cual(ref);
+      const g = i === null ? undefined : repo.stash[i];
+      if (!g || i === null) return falla(repo, ref ? `error: ${ref} no es una referencia válida` : 'No se encontraron entradas en el stash.');
+      const base = repo.commits[g.base].arbol;
+      const arbol = arbolDeHead(repo);
+      const tocados = Object.keys(diferencias(base, g.trabajo));
+      const pisados = tocados.filter((n) => repo.trabajo[n] !== arbol[n] && repo.trabajo[n] !== g.trabajo[n] && (n in arbol || n in repo.trabajo));
+      if (pisados.length) return falla(repo, `error: Los cambios locales de los siguientes archivos serían sobrescritos al aplicar el stash:\n${pisados.map((n) => `\t${n}`).join('\n')}\nPor favor confirma tus cambios o guárdalos en un stash antes.\nAbortando`);
+      const choques = tocados.filter((n) => arbol[n] !== base[n] && arbol[n] !== g.trabajo[n]);
+      if (choques.length) return falla(repo, `CONFLICTO (contenido): Conflicto de fusión en ${choques[0]}\n(este visualizador no simula conflictos al aplicar un stash)`);
+      for (const n of tocados) {
+        if (n in g.trabajo) repo.trabajo[n] = g.trabajo[n]; else delete repo.trabajo[n];
+        // Sin --index, lo preparado vuelve sin preparar, salvo los archivos nuevos, que siguen en el staging
+        if (!(n in base) && n in g.indice) repo.indice[n] = g.indice[n];
+      }
+      let salida = status(repo);
+      if (sub === 'pop') {
+        repo.stash.splice(i, 1);
+        salida += `\nDescartado refs/stash@{${i}} (${g.id})`;
+      }
+      return ok(repo, salida);
+    }
+    case 'drop': {
+      const ref = resto.find((a) => !a.startsWith('-'));
+      const i = cual(ref);
+      const g = i === null ? undefined : repo.stash[i];
+      if (!g || i === null) return falla(repo, ref ? `error: ${ref} no es una referencia válida` : 'No se encontraron entradas en el stash.');
+      repo.stash.splice(i, 1);
+      return ok(repo, `Descartado refs/stash@{${i}} (${g.id})`);
+    }
+    case 'clear':
+      repo.stash = [];
+      return ok(repo);
+    default:
+      return falla(repo, `git stash ${sub}: subcomando aún no simulado en este visualizador`);
+  }
+}
+
 // ---------- diferencias ----------
 
 /** Archivos que cambian entre dos árboles */
@@ -1136,6 +1273,7 @@ function decoracion(repo: Repo, id: string): string {
   const partes = r.filter((n) => n !== actual);
   if (actual && repo.ramas[actual] === id) partes.unshift(`HEAD -> ${actual}`);
   if (repo.head.tipo === 'suelto' && repo.head.commit === id) partes.unshift('HEAD');
+  for (const t of Object.keys(repo.tags ?? {}).sort()) if (repo.tags[t].id === id) partes.push(`tag: ${t}`);
   return partes.length ? ` (${partes.join(', ')})` : '';
 }
 

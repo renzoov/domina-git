@@ -7,6 +7,7 @@ import { alcanzables, cambiosPreparados, commitDeHead, estadoTrabajo, type Repo 
 /** Colores de línea por orden de creación de la rama (main, la segunda, la tercera…) */
 export const COLORES_LINEA = ['#F5A524', '#5B9DFF', '#45C08A', '#B48CF0', '#F25F5C', '#4FC3C8'];
 const HEAD = '#F25F5C';
+const ETIQUETA = '#E6DFC8'; // tags: carteles fijos, color hueso
 const TENUE = '#9CA1AA';
 
 const COLX = 96;
@@ -80,6 +81,12 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
     lista.push({ texto: rama, color: colorRama(repo, rama), head: rama === ramaHead });
     etiquetas.set(id, lista);
   });
+  // Etiquetas (tags): un cartel fijo, claro, que no se mueve con los commits
+  for (const [nombre, t] of Object.entries(repo.tags ?? {}).sort(([x], [y]) => x.localeCompare(y))) {
+    const lista = etiquetas.get(t.id) ?? [];
+    lista.push({ texto: `◆ ${nombre}`, color: ETIQUETA, head: false });
+    etiquetas.set(t.id, lista);
+  }
   if (repo.head.tipo === 'suelto') {
     const lista = etiquetas.get(repo.head.commit) ?? [];
     lista.unshift({ texto: 'HEAD', color: HEAD, head: true });
@@ -232,6 +239,7 @@ export function dibujarAreas(repo: Repo): string {
     <section class="area area-repo"><h4>Repositorio</h4>
       ${headId ? `<p class="a-ref"><b>${esc(ref)}</b> → ${headId}</p>` : ''}
       ${repo.fusion ? `<p class="a-fusion">Fusión a medias con <b>${esc(repo.fusion.rama)}</b></p>` : ''}
+      ${repo.stash?.length ? `<p class="a-stash">Stash: ${repo.stash.map((g, i) => `<span title="${esc(g.mensaje)}">stash@{${i}}</span>`).join(' ')}</p>` : ''}
       <ul>${enRepo.join('') || vacio('sin commits')}</ul></section>
   </div>`;
 }

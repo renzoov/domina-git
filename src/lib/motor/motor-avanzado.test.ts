@@ -302,3 +302,52 @@ test('los comentarios de shell se ignoran, salvo dentro de comillas', () => {
   const r = t(repoVacio(), ['git init', 'echo "# título" > notas.md # crea el archivo']);
   assert.equal(r.repo.trabajo['notas.md'], '# título');
 });
+
+// ---------- tag y stash ----------
+
+test('tag: ligera y anotada, se resuelve como commit, no se mueve y aparece en el log', () => {
+  let r = t(tres(), ['git tag v1.0 HEAD~1', 'git tag -a v2.0 -m "Versión 2"']).repo;
+  assert.equal(resolverCommit(r, 'v1.0'), resolverCommit(r, 'HEAD~1'));
+  assert.equal(r.tags['v2.0'].mensaje, 'Versión 2');
+  assert.equal(ejecutar(r, 'git tag').salida, 'v1.0\nv2.0');
+  assert.equal(ejecutar(r, 'git tag v1.0').error, true);
+  assert.equal(ejecutar(r, 'git tag -a v3.0').error, true); // sin -m abriría el editor
+  const antes = r.tags['v2.0'].id;
+  r = t(r, ['echo cuatro >> a.txt', 'git commit -am "Cuatro"']).repo;
+  assert.equal(r.tags['v2.0'].id, antes);
+  assert.match(ejecutar(r, 'git log --oneline').salida, /\(tag: v2\.0\) Tres/);
+  // una etiqueta mantiene vivo un commit aunque ninguna rama llegue a él
+  r = t(r, ['git reset --hard HEAD~3']).repo;
+  assert.ok(alcanzables(r).has(antes));
+  assert.match(ejecutar(r, 'git tag -d v1.0').salida, /^Etiqueta 'v1\.0' eliminada \(era \w+\)$/);
+});
+
+test('stash: guarda, deja limpio, lista y recupera con pop', () => {
+  let r = t(tres(), ['echo cambio > a.txt', 'echo nuevo > b.txt', 'git add b.txt', 'echo suelto > c.txt']).repo;
+  const s = ejecutar(r, 'git stash');
+  assert.match(s.salida, /^Directorio de trabajo y estado de índice guardados WIP on main: \w+ Tres$/);
+  r = s.repo;
+  assert.equal(r.trabajo['a.txt'], 'uno\ndos\ntres');
+  assert.ok(!('b.txt' in r.trabajo) && !('b.txt' in r.indice));
+  assert.equal(r.trabajo['c.txt'], 'suelto'); // sin -u, lo que no tiene seguimiento se queda
+  assert.match(ejecutar(r, 'git stash list').salida, /^stash@\{0\}: WIP on main:/);
+  assert.equal(ejecutar(r, 'git stash').salida, 'No hay cambios locales para guardar');
+  const p = ejecutar(r, 'git stash pop');
+  assert.equal(p.error, false, p.salida);
+  assert.match(p.salida, /Descartado refs\/stash@\{0\} \(\w+\)$/);
+  assert.equal(p.repo.trabajo['a.txt'], 'cambio');
+  assert.equal(p.repo.indice['b.txt'], 'nuevo'); // el archivo nuevo vuelve preparado
+  assert.equal(p.repo.stash.length, 0);
+});
+
+test('stash: -m, -u, apply en otra rama, drop y clear', () => {
+  let r = t(tres(), ['echo cambio > a.txt', 'git stash push -m "a medias"', 'echo x > nuevo.txt', 'git stash -u']).repo;
+  assert.ok(!('nuevo.txt' in r.trabajo));
+  assert.deepEqual(ejecutar(r, 'git stash list').salida.split('\n').map((l) => l.replace(/ \w+ Tres$/, '')), ['stash@{0}: WIP on main:', 'stash@{1}: On main: a medias']);
+  r = t(r, ['git switch -c otra', 'git stash apply stash@{1}']).repo;
+  assert.equal(r.trabajo['a.txt'], 'cambio');
+  assert.equal(r.stash.length, 2); // apply no lo quita
+  assert.match(ejecutar(r, 'git stash drop').salida, /^Descartado refs\/stash@\{0\}/);
+  assert.equal(ejecutar(r, 'git stash clear').repo.stash.length, 0);
+  assert.equal(ejecutar(repoVacio(), 'git stash pop').error, true);
+});
