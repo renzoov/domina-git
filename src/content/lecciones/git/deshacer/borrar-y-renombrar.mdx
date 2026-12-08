@@ -1,0 +1,102 @@
+---
+titulo: Borrar y renombrar archivos
+bloque: git
+seccion: deshacer
+tema: borrar-y-renombrar
+minutos: 8
+resumen: 'Cómo borrar y renombrar archivos con seguimiento: git rm, git rm --cached y git mv, y qué equivalencia tienen con rm y mv normales seguidos de git add.'
+intro: 'Borrar o renombrar un archivo también es un cambio que hay que confirmar. Puedes hacerlo con los comandos de siempre y después avisar a Git, o en un solo paso con <code>git rm</code> y <code>git mv</code>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Fíjate en que <code>git rm</code> y <code>git mv</code> dejan el cambio <b>ya preparado</b> en el staging, listo para el commit.'
+comandos:
+  - comando: git rm <archivo>
+    que: Borra el archivo de tu carpeta y prepara el borrado.
+    antidoto: 'Antes del commit: <code>git restore --staged --worktree &lt;archivo&gt;</code> lo trae de vuelta.'
+  - comando: git rm --cached <archivo>
+    que: Deja de seguir el archivo, pero lo conserva en tu carpeta.
+  - comando: git mv <origen> <destino>
+    que: Renombra o mueve el archivo y prepara el cambio.
+sintomas:
+  - sintoma: 'Renombré un archivo y Git lo muestra como borrado y otro nuevo'
+    solucion: 'Es normal antes de preparar los cambios. Haz <code>git add</code> de los dos (o <code>git add .</code>) y <code>git status</code> lo mostrará como <code>renombrado</code>.'
+  - sintoma: '<code>git rm</code> se niega porque el archivo tiene modificaciones locales'
+    solucion: 'Git te protege de borrar trabajo sin confirmar. Si de verdad quieres borrarlo, usa <code>git rm -f</code>; si quieres conservar el archivo y solo dejar de seguirlo, <code>git rm --cached</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-rm-mv"
+  preparacion={['git init', 'echo "Recetario" > index.html', 'echo "Ceviche" > ceviche.htm', 'echo "receta vieja" > borrador.html', 'git add .', 'git commit -m "Primera versión del recetario"']}
+  inicio="Tres archivos confirmados. Uno tiene mal la extensión y otro sobra."
+  pasos={[
+    { cmd: 'git rm borrador.html', texto: '<code>git rm</code> borra el archivo de tu carpeta <b>y</b> prepara el borrado: aparece en el staging como <b>borrado</b>.' },
+    { cmd: 'git mv ceviche.htm ceviche.html', texto: '<code>git mv</code> renombra y prepara el cambio en un paso.' },
+    { cmd: 'git status', texto: 'Los dos cambios están listos para el commit.' },
+    { cmd: 'git commit -m "Ordena los archivos del recetario"', texto: 'Confirmado. El último commit ya no tiene <code>borrador.html</code> y tiene <code>ceviche.html</code> con su nombre correcto.' },
+  ]}
+/>
+
+## Borrar: `git rm`
+
+<Terminal codigo={`
+$ git rm borrador.html
+rm 'borrador.html'
+$ git status -s
+D  borrador.html
+`} />
+
+Es lo mismo que hacer `rm borrador.html` y luego `git add borrador.html` (sí, `git add` también sirve para «preparar un borrado»). Elige el camino que prefieras: el resultado es idéntico.
+
+Si el archivo tiene cambios sin confirmar, `git rm` se niega para no perderlos. Con `-f` lo fuerzas.
+
+## Dejar de seguir sin borrar: `git rm --cached`
+
+Ya lo usaste en la lección de `.gitignore`: quita el archivo del proyecto pero lo deja en tu carpeta, como sin seguimiento.
+
+<Terminal codigo={`
+$ git rm --cached .env
+rm '.env'
+$ git status -s
+D  .env
+?? .env
+`} />
+
+## Renombrar y mover: `git mv`
+
+<Terminal codigo={`
+$ git mv ceviche.htm ceviche.html
+$ git mv ceviche.html recetas/ceviche.html
+$ git status
+En la rama main
+Cambios a ser confirmados:
+	renombrados:      ceviche.htm -> recetas/ceviche.html
+`} />
+
+<Nota titulo="Git no guarda renombres: los deduce">
+
+Por dentro, Git solo ve que un archivo desapareció y apareció otro con un contenido casi idéntico, y deduce que es un renombre. Por eso da igual usar `git mv` o `mv` más `git add`. Un consejo: si renombras y además cambias mucho el contenido, hazlo en dos commits, así Git (y quien lea la historia) puede seguir el archivo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="deshacer-rm-equivalente"
+    pregunta="¿A qué equivale <code>git rm notas.txt</code>?"
+    opciones={['<code>rm notas.txt</code> seguido de <code>git add notas.txt</code>', '<code>rm notas.txt</code> solamente', '<code>git rm --cached notas.txt</code>', '<code>git restore notas.txt</code>']}
+    correcta={0}
+    explicacion="<code>git rm</code> borra el archivo y prepara el borrado; con <code>rm</code> tendrías que prepararlo tú con <code>git add</code>."
+  />
+  <EscribeComando
+    id="deshacer-mv-renombrar"
+    enunciado="Renombra <code>postre.html</code> a <code>postres.html</code> dejando el cambio preparado en un solo paso."
+    respuestas={['git mv postre.html postres.html']}
+    pista="Como <code>mv</code>, pero con <code>git</code> delante."
+    explicacion="<code>git mv</code> renombra el archivo y prepara el cambio."
+  />
+</Ejercicios>

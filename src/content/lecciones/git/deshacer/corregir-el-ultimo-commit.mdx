@@ -1,0 +1,99 @@
+---
+titulo: Corregir el último commit
+bloque: git
+seccion: deshacer
+tema: corregir-el-ultimo-commit
+minutos: 9
+resumen: 'Arreglar el mensaje del último commit o añadirle un archivo olvidado con git commit --amend, y por qué no conviene hacerlo con commits que ya compartiste.'
+intro: 'Acabas de confirmar y te das cuenta: una falta de ortografía en el mensaje, o un archivo que olvidaste preparar. <code>git commit --amend</code> reemplaza el último commit por uno corregido.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Atento al <b>hash</b> del último commit: después de <code>--amend</code> es otro. El commit viejo no desaparece: queda <b>apagado</b>, sin ninguna rama que lo alcance.'
+comandos:
+  - comando: git commit --amend -m "Mensaje nuevo"
+    que: Reemplaza el último commit por uno con el mensaje nuevo (y con lo que haya en el staging).
+  - comando: git commit --amend --no-edit
+    que: Reemplaza el último commit añadiendo lo que preparaste, sin cambiar el mensaje.
+    antidoto: '<code>git reset --soft HEAD@{1}</code> vuelve al commit de antes del amend (lo entenderás con reflog).'
+sintomas:
+  - sintoma: 'Me olvidé de añadir un archivo al último commit'
+    solucion: '<code>git add &lt;archivo&gt;</code> y luego <code>git commit --amend --no-edit</code>. Solo si todavía no lo compartiste.'
+  - sintoma: 'El mensaje del último commit tiene un error'
+    solucion: '<code>git commit --amend -m "Mensaje correcto"</code>. Solo si todavía no lo compartiste.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-amend"
+  preparacion={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"']}
+  inicio="Un commit en <code>main</code>. Vas a hacer otro con dos errores."
+  pasos={[
+    { cmd: 'echo "Ceviche" > ceviche.html', texto: 'Escribes la receta de ceviche…' },
+    { cmd: 'echo "Leche de tigre" > leche-de-tigre.html', texto: '…y la de su salsa, que va junto.' },
+    { cmd: 'git add ceviche.html', texto: 'Pero preparas solo una (primer error).' },
+    { cmd: 'git commit -m "Añade la recta de ceviche"', texto: 'Y confirmas con una errata en el mensaje: «recta» (segundo error).' },
+    { cmd: 'git commit --amend -m "Añade la receta de ceviche"', texto: 'Corriges el mensaje. Mira el mapa: el commit nuevo <b>reemplaza</b> al anterior. El viejo queda apagado, ninguna rama lo alcanza.' },
+    { cmd: 'git add leche-de-tigre.html', texto: 'Ahora preparas el archivo olvidado.' },
+    { cmd: 'git commit --amend --no-edit', texto: 'Y lo metes en el mismo commit, sin tocar el mensaje. Otro reemplazo, otro hash. Para la historia de <code>main</code>, es como si lo hubieras hecho bien a la primera.' },
+  ]}
+/>
+
+## Arreglar el mensaje
+
+<Terminal codigo={`
+$ git commit -m "Añade la recta de ceviche"
+[main 4e8a1b2] Añade la recta de ceviche
+$ git commit --amend -m "Añade la receta de ceviche"
+[main 7c0f3d9] Añade la receta de ceviche
+`} />
+
+Sin `-m`, `--amend` abre tu editor con el mensaje actual para que lo edites.
+
+## Añadir lo que olvidaste
+
+<Terminal codigo={`
+$ git add leche-de-tigre.html
+$ git commit --amend --no-edit
+[main b51e6a4] Añade la receta de ceviche
+`} />
+
+`--amend` usa **lo que haya en el staging**, igual que un commit normal. `--no-edit` conserva el mensaje.
+
+## No es una edición: es un reemplazo
+
+Recuerda «Qué es de verdad un commit»: un commit no se puede modificar, porque su hash depende de todo su contenido. `--amend` crea un **commit nuevo** con el mismo padre y mueve la rama hacia él. El viejo sigue existiendo un tiempo, sin rama, y por eso el visualizador lo muestra apagado. (Podrás rescatarlo con `reflog` si hace falta.)
+
+<Nota tipo="cuidado" titulo="Solo con commits que no compartiste">
+
+Si ya subiste el commit a GitHub y alguien lo descargó, reemplazarlo crea dos historias distintas que luego chocan. Regla práctica: **amend solo para el último commit, y solo si todavía está solo en tu computadora**. Para lo que ya es público, haz un commit nuevo que corrija (o usa `git revert`, dos lecciones más adelante).
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="deshacer-amend-hash"
+    pregunta="Después de <code>git commit --amend</code>, ¿qué pasa con el hash del último commit?"
+    opciones={['Cambia: es un commit nuevo que reemplaza al anterior', 'Se mantiene: el commit se edita', 'Se le añade un sufijo', 'Desaparece']}
+    correcta={0}
+    explicacion="Los commits son inalterables. <code>--amend</code> crea uno nuevo y mueve la rama a él."
+  />
+  <Opciones
+    id="deshacer-amend-compartido"
+    pregunta="Ya subiste el commit a GitHub y tu compañera lo descargó. Ves una errata en el mensaje. ¿Qué haces?"
+    opciones={['Dejarlo así o corregirlo con un commit nuevo; no usar <code>--amend</code>', 'Usar <code>--amend</code> sin más', 'Borrar el repositorio', 'Usar <code>--amend</code> dos veces']}
+    correcta={0}
+    explicacion="Reemplazar commits compartidos desincroniza las historias. Con lo público, se corrige hacia adelante."
+  />
+  <EscribeComando
+    id="deshacer-amend-noedit"
+    enunciado="Ya preparaste el archivo que olvidaste. Inclúyelo en el último commit sin cambiar el mensaje."
+    respuestas={['git commit --amend --no-edit']}
+    pista="<code>git commit</code> con la opción de enmendar y la de no editar el mensaje."
+    explicacion="<code>--amend --no-edit</code> reemplaza el último commit con el staging actual y el mismo mensaje."
+  />
+</Ejercicios>

@@ -1,0 +1,111 @@
+---
+titulo: 'reflog: la red de seguridad'
+bloque: git
+seccion: deshacer
+tema: reflog
+minutos: 10
+resumen: 'El reflog registra cada movimiento de HEAD: con él recuperas commits «perdidos» tras un reset, un amend o una rama borrada, usando HEAD@{n}.'
+intro: 'Hiciste un <code>git reset --hard</code> y desaparecieron commits que sí querías. Respira: Git apunta en un diario cada sitio por el que pasó HEAD. Ese diario es el <b>reflog</b>, y casi siempre te salva.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Los commits apagados no se borraron: siguen ahí, sin rama. Mira cómo el reflog los encuentra y cómo <code>main</code> vuelve a ellos.'
+comandos:
+  - comando: git reflog
+    que: Lista todos los movimientos recientes de HEAD, del más nuevo (<code>HEAD@{0}</code>) al más antiguo.
+  - comando: git reset --hard HEAD@{n}
+    que: Devuelve tu rama a donde estaba HEAD n movimientos atrás.
+  - comando: git branch <nombre> <commit>
+    que: Crea una rama en un commit perdido para rescatarlo sin mover la actual.
+sintomas:
+  - sintoma: 'Hice <code>git reset --hard</code> y perdí commits'
+    solucion: '<code>git reflog</code>, busca la línea de antes del reset y <code>git reset --hard HEAD@{n}</code> con ese número.'
+  - sintoma: 'Borré una rama con commits que no estaban fusionados'
+    solucion: 'Git te dijo el hash al borrarla (<code>era abc1234</code>). Si no lo tienes, búscalo en <code>git reflog</code> y recupérala con <code>git branch &lt;nombre&gt; &lt;hash&gt;</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-reflog"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+  ]}
+  inicio="Tres commits en <code>main</code>. Vas a cometer el error más temido de Git."
+  pasos={[
+    { cmd: 'git reset --hard HEAD~2', texto: 'Querías deshacer un commit y pusiste <code>~2</code>. El ceviche y el lomo desaparecen de <code>main</code> y de tu carpeta. En el mapa, sus estaciones quedan <b>apagadas</b>: siguen existiendo, solo que ninguna rama llega a ellas.' },
+    { cmd: 'git log --oneline', texto: '<code>git log</code> ya no los muestra, porque solo sigue lo alcanzable desde HEAD.' },
+    { cmd: 'git reflog', texto: 'Pero el reflog lo recuerda todo: <code>HEAD@{0}</code> es el reset, y <code>HEAD@{1}</code> es donde estabas justo antes, en el commit del lomo.' },
+    { cmd: 'git reset --hard HEAD@{1}', texto: '<code>main</code> vuelve al commit del lomo. Las estaciones se encienden de nuevo y los archivos regresan. Rescate completo.' },
+  ]}
+/>
+
+## Qué registra el reflog
+
+Cada vez que HEAD se mueve (un commit, un cambio de rama, un reset, un amend o una fusión), Git anota una línea en el reflog:
+
+<Terminal codigo={`
+$ git reflog
+9d1a188 HEAD@{0}: reset: moving to HEAD~2
+f3b9c21 HEAD@{1}: commit: Añade la receta de lomo saltado
+353c5e1 HEAD@{2}: commit: Añade la receta de ceviche
+9d1a188 HEAD@{3}: commit (initial): Primera versión del recetario
+`} />
+
+- `HEAD@{0}` es el estado actual; `HEAD@{1}`, el anterior, y así hacia atrás.
+- Cada línea tiene el hash del commit en el que quedó HEAD y qué lo movió.
+- Los mensajes salen en inglés aunque tu Git esté en español.
+
+## Recuperar
+
+Dos formas, según lo que quieras:
+
+<Terminal codigo={`
+$ git reset --hard HEAD@{1}
+# La rama actual vuelve a ese punto
+$ git branch rescate f3b9c21
+# O crea una rama nueva en el commit perdido, sin tocar la actual
+`} />
+
+La segunda es más prudente cuando no estás seguro: el commit queda a salvo en `rescate` y decides después qué hacer.
+
+## Límites de la red
+
+- El reflog es **local**: solo existe en tu computadora y no se comparte.
+- Las entradas caducan: por defecto, a los **90 días** (30 para commits que ya no alcanza ninguna rama). Después, Git puede limpiar esos commits.
+- Solo registra **commits**. Los cambios que nunca confirmaste no aparecen.
+
+<Nota titulo="La moraleja">
+
+Con Git, **casi todo lo que confirmaste se puede recuperar**. Por eso la mejor protección es hacer commits a menudo, aunque sean provisionales: un commit es un punto al que siempre puedes volver.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="deshacer-reflog-que"
+    pregunta="Tras un <code>git reset --hard HEAD~3</code> por error, ¿dónde encuentras los commits que «desaparecieron»?"
+    opciones={['En <code>git reflog</code>', 'En <code>git log</code>', 'En la papelera', 'No se pueden recuperar']}
+    correcta={0}
+    explicacion="<code>git log</code> solo muestra lo alcanzable desde HEAD. El reflog recuerda dónde estuvo HEAD antes del reset."
+  />
+  <Opciones
+    id="deshacer-reflog-limite"
+    pregunta="¿Qué <b>no</b> puede recuperar el reflog?"
+    opciones={['Cambios que nunca confirmaste', 'Un commit tras un <code>reset --hard</code>', 'Un commit reemplazado con <code>--amend</code>', 'Los commits de una rama borrada']}
+    correcta={0}
+    explicacion="El reflog registra commits a los que apuntó HEAD. Lo que nunca se confirmó, Git nunca lo guardó."
+  />
+  <EscribeComando
+    id="deshacer-reflog-volver"
+    enunciado="El reflog muestra que justo antes del último movimiento estabas en <code>HEAD@{1}</code>. Devuelve tu rama (y tus archivos) a ese punto."
+    respuestas={['git reset --hard HEAD@{1}', 'git reset --hard "HEAD@{1}"', "git reset --hard 'HEAD@{1}'"]}
+    pista="<code>git reset</code> en modo <code>--hard</code> con la referencia del reflog."
+    explicacion="<code>git reset --hard HEAD@{1}</code> mueve la rama al commit en el que estaba HEAD un movimiento atrás."
+  />
+</Ejercicios>

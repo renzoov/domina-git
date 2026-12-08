@@ -1,0 +1,120 @@
+---
+titulo: 'Descartar cambios: git restore'
+bloque: git
+seccion: deshacer
+tema: descartar-cambios
+minutos: 10
+resumen: 'Tirar los cambios que no confirmaste en un archivo con git restore, recuperar un archivo que borraste, y traer la versión de un commit antiguo con --source.'
+intro: 'Editaste una receta, la dejaste peor que antes y quieres volver a como estaba en el último commit. Para eso existe <code>git restore</code>: es el «deshacer» de los cambios que todavía no confirmaste.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Mira el <b>directorio de trabajo</b>: <code>git restore</code> lo devuelve a como está en el staging. El mapa de commits no se mueve en ningún paso.'
+comandos:
+  - comando: git restore <archivo>
+    que: 'Descarta los cambios sin preparar de ese archivo: vuelve a como está en el staging (o en el último commit, si no lo preparaste).'
+  - comando: git restore .
+    que: Descarta los cambios sin preparar de <b>todos</b> los archivos con seguimiento.
+  - comando: git restore --source=<commit> <archivo>
+    que: Trae el archivo tal como estaba en ese commit.
+sintomas:
+  - sintoma: 'Rompí un archivo y quiero volver a la última versión confirmada'
+    solucion: '<code>git restore &lt;archivo&gt;</code>. Si ya lo habías preparado con <code>git add</code>, primero <code>git restore --staged &lt;archivo&gt;</code> y luego <code>git restore &lt;archivo&gt;</code>.'
+  - sintoma: 'Borré un archivo por error con <code>rm</code>'
+    solucion: 'Si estaba confirmado, <code>git restore &lt;archivo&gt;</code> lo trae de vuelta.'
+  - sintoma: 'Usé <code>git restore</code> y perdí cambios que sí quería'
+    solucion: 'Los cambios que nunca preparaste ni confirmaste no los guardó Git, así que no puede recuperarlos. Tu editor quizá tenga un historial local (en VS Code: «Timeline» o deshacer con <kbd>Ctrl</kbd> + <kbd>Z</kbd> si el archivo sigue abierto).'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-descartar"
+  preparacion={[
+    'git init', 'echo "Recetario de la familia" > index.html', 'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche clásico" > ceviche.html', 'git commit -am "Mejora el título del ceviche"',
+  ]}
+  inicio="Dos commits, todo limpio. Vas a estropear cosas y deshacerlas."
+  pasos={[
+    { cmd: 'echo "asdfgh" > index.html', texto: 'Un accidente: sobrescribes la portada con basura. Aparece como <b>modificado</b>.' },
+    { cmd: 'git diff', texto: 'Confirmas el desastre.' },
+    { cmd: 'git restore index.html', texto: '<code>git restore</code> devuelve el archivo a como está en el staging, que coincide con el último commit. El cambio malo desaparece.' },
+    { cmd: 'rm ceviche.html', texto: 'Otro accidente: borras un archivo confirmado. Aparece como <b>borrado</b>.' },
+    { cmd: 'git restore ceviche.html', texto: 'Vuelve, con su contenido del último commit.' },
+    { cmd: 'git restore --source=HEAD~1 ceviche.html', texto: 'Con <code>--source</code> traes la versión de otro commit: la receta tal como estaba antes de mejorar el título. Ahora aparece modificada respecto al último commit.' },
+    { cmd: 'git restore ceviche.html', texto: '¿No te convenció? Un <code>restore</code> normal la devuelve a la última versión.' },
+  ]}
+/>
+
+## Volver a la última versión
+
+<Terminal codigo={`
+$ git status -s
+ M index.html
+$ git restore index.html
+$ git status
+En la rama main
+nada para hacer commit, el árbol de trabajo está limpio
+`} />
+
+Fíjate en que el propio `git status` te lo sugiere cuando hay cambios: `(usa "git restore <archivo>..." para descartar los cambios en el directorio de trabajo)`.
+
+<Nota tipo="cuidado" titulo="Esto no se puede deshacer">
+
+`git restore` tira cambios que Git **nunca guardó**. Es de los pocos comandos con los que puedes perder trabajo de verdad. Antes de usarlo, mira qué vas a perder con `git diff <archivo>`.
+
+</Nota>
+
+## Restore respeta el staging
+
+`git restore archivo` devuelve el archivo a como está **en el staging**. Normalmente coincide con el último commit, pero si ya habías hecho `git add`, lo que recuperas es la versión preparada. Para volver del todo al último commit, primero sácalo del staging (próxima lección) o usa:
+
+<Terminal codigo={`
+$ git restore --staged --worktree index.html
+# Staging y directorio de trabajo, los dos, como en HEAD
+`} />
+
+## Traer un archivo del pasado
+
+`--source` te deja elegir de qué commit sacar el archivo:
+
+<Terminal codigo={`
+$ git restore --source=HEAD~3 index.html
+$ git restore --source=9d1a188 ceviche.html
+`} />
+
+Solo cambia ese archivo en tu directorio de trabajo; la historia queda igual. Si te gusta cómo quedó, confírmalo con un commit nuevo como cualquier otro cambio.
+
+<Nota titulo="¿Y git checkout -- archivo?">
+
+En tutoriales antiguos verás `git checkout -- index.html` para lo mismo. Funciona, pero `restore` se creó justamente para separar esta tarea de `checkout` y que sea más difícil equivocarse.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="deshacer-restore-mapa"
+    pregunta="Ejecutas <code>git restore index.html</code>. ¿Qué cambia en el mapa de commits?"
+    opciones={['Nada: solo cambia el archivo en tu directorio de trabajo', 'Se borra el último commit', 'HEAD retrocede un commit', 'Se crea un commit nuevo']}
+    correcta={0}
+    explicacion="<code>git restore</code> trabaja sobre archivos, no sobre commits. La historia no se toca."
+  />
+  <EscribeComando
+    id="deshacer-restore-archivo"
+    enunciado="Descarta los cambios sin preparar de <code>ceviche.html</code>."
+    respuestas={['git restore ceviche.html']}
+    alternativas={[{ respuesta: 'git checkout -- ceviche.html', comentario: 'Funciona, pero es la forma antigua. Hoy se usa git restore.' }, { respuesta: 'git checkout ceviche.html', comentario: 'Funciona, pero es la forma antigua y ambigua. Hoy se usa git restore.' }]}
+    pista="El comando cuyo nombre significa «restaurar»."
+    explicacion="<code>git restore ceviche.html</code> lo devuelve a como está en el staging."
+  />
+  <EscribeComando
+    id="deshacer-restore-source"
+    enunciado="Trae <code>index.html</code> tal como estaba dos commits atrás."
+    respuestas={['git restore --source=HEAD~2 index.html', 'git restore --source HEAD~2 index.html', 'git restore -s HEAD~2 index.html']}
+    pista="<code>git restore</code> con la opción <code>--source</code> y un nombre relativo como <code>HEAD~2</code>."
+    explicacion="<code>--source=HEAD~2</code> indica de qué commit sacar el archivo."
+  />
+</Ejercicios>

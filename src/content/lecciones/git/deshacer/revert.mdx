@@ -1,0 +1,97 @@
+---
+titulo: 'Deshacer publicando: git revert'
+bloque: git
+seccion: deshacer
+tema: revert
+minutos: 10
+resumen: 'Deshacer un commit, aunque ya lo hayas compartido, con git revert: crea un commit nuevo que aplica el cambio contrario, sin reescribir la historia.'
+intro: 'Hace tres commits añadiste algo que ahora sobra, y ese commit ya está en GitHub. No puedes borrarlo de la historia sin causar problemas a otros, pero sí puedes <b>deshacer su efecto</b> con un commit nuevo. Eso es <code>git revert</code>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Fíjate en que <code>git revert</code> <b>añade</b> una estación al final; no borra ni cambia ninguna. Y mira qué archivo desaparece del directorio de trabajo.'
+comandos:
+  - comando: git revert <commit>
+    que: Crea un commit nuevo que deshace los cambios de ese commit.
+    antidoto: '<code>git revert</code> del commit de revert lo vuelve a aplicar.'
+  - comando: git revert --no-edit <commit>
+    que: Lo mismo, con el mensaje automático <code>Revert "…"</code> sin abrir el editor.
+sintomas:
+  - sintoma: 'Un commit que ya subí rompió algo y tengo que quitarlo'
+    solucion: '<code>git revert &lt;commit&gt;</code> y sube el commit nuevo. La historia queda intacta y el cambio, deshecho.'
+  - sintoma: '<code>git revert</code> dice que hay un conflicto'
+    solucion: 'Commits posteriores tocaron las mismas líneas. Se resuelve como un conflicto de fusión (lo verás en «Ramas»): edita el archivo, <code>git add</code> y <code>git revert --continue</code>. Para cancelar: <code>git revert --abort</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-revert"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'echo "Música de fondo" > musica.html', 'git add .', 'git commit -m "Añade música de fondo"',
+    'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+  ]}
+  inicio="Cuatro commits. El tercero añadió música de fondo, que resultó ser una pésima idea. Y todo ya está publicado."
+  pasos={[
+    { cmd: 'git log --oneline', texto: 'Localizas el commit culpable: «Añade música de fondo».' },
+    { cmd: 'git revert --no-edit HEAD~1', texto: 'Un commit <b>nuevo</b> al final que hace lo contrario: borra <code>musica.html</code>. Los cuatro commits anteriores siguen exactamente igual, y el lomo saltado, que vino después, se queda.' },
+    { cmd: 'git log --oneline', texto: 'La historia cuenta la verdad: se añadió la música y luego se quitó.' },
+  ]}
+/>
+
+## Cómo funciona
+
+`git revert` mira qué cambió en el commit que le indicas y crea un **commit nuevo con el cambio contrario**: lo que se añadió se quita, y lo que se quitó vuelve.
+
+<Terminal codigo={`
+$ git revert 5a9d3f1
+[main 8e2c4b0] Revert "Añade música de fondo"
+ 1 archivo cambiado, 1 deleción(-)
+ delete mode 100644 musica.html
+`} />
+
+Sin `--no-edit`, Git abre el editor con el mensaje `Revert "Añade música de fondo"` para que añadas el porqué. Es buena idea explicarlo: «La música automática molestaba a los usuarios».
+
+## Por qué es la forma segura
+
+- **No reescribe la historia**: solo añade. Nadie que haya descargado el proyecto tendrá problemas.
+- **Deja constancia**: dentro de un año verás qué se quitó y por qué.
+- **Es reversible**: si cambias de idea, haces revert del revert.
+
+Por eso, para cualquier cosa que ya hayas **compartido**, revert es la herramienta. La próxima lección, `reset`, es para lo que todavía está solo en tu computadora.
+
+<Nota titulo="Revert deshace un commit, no «vuelve atrás hasta él»">
+
+`git revert HEAD~3` no devuelve el proyecto a como estaba hace tres commits: deshace **solo** los cambios de ese commit concreto. Lo que vino después se queda. Si quieres deshacer varios commits, puedes revertirlos uno por uno, del más nuevo al más antiguo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="deshacer-revert-historia"
+    pregunta="Tienes 5 commits y haces <code>git revert HEAD~2</code>. ¿Cuántos commits hay después?"
+    opciones={['6: se añade uno que deshace el tercero', '3: se borran los dos últimos', '4: se borra el tercero', '5: el tercero se modifica']}
+    correcta={0}
+    explicacion="Revert nunca borra ni modifica commits: añade uno nuevo con el cambio contrario."
+  />
+  <Opciones
+    id="deshacer-revert-cuando"
+    pregunta="¿Cuándo usar <code>git revert</code> en vez de reescribir la historia?"
+    opciones={['Cuando el commit ya está compartido con otras personas', 'Nunca, siempre es mejor reescribir', 'Solo en el commit raíz', 'Cuando hay archivos sin seguimiento']}
+    correcta={0}
+    explicacion="Reescribir lo que otros ya tienen desincroniza las historias. Revert solo añade, así que es seguro."
+  />
+  <EscribeComando
+    id="deshacer-revert-ultimo"
+    enunciado="Deshaz el último commit creando uno nuevo que lo revierta, sin abrir el editor."
+    respuestas={['git revert --no-edit HEAD', 'git revert HEAD --no-edit', 'git revert --no-edit @']}
+    alternativas={[{ respuesta: 'git revert HEAD', comentario: 'Correcto, aunque abrirá el editor para el mensaje; con --no-edit usa el automático.' }]}
+    pista="<code>git revert</code>, la opción para no editar el mensaje, y el nombre del último commit."
+    explicacion="<code>git revert --no-edit HEAD</code> crea el commit <code>Revert &quot;…&quot;</code> directamente."
+  />
+</Ejercicios>

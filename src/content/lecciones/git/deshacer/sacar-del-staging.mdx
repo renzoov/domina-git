@@ -1,0 +1,86 @@
+---
+titulo: Sacar del staging
+bloque: git
+seccion: deshacer
+tema: sacar-del-staging
+minutos: 7
+resumen: 'Quitar un archivo del staging sin perder tus cambios con git restore --staged, para que no entre en el próximo commit.'
+intro: 'Hiciste <code>git add .</code> y se coló un archivo que todavía no está listo. No hace falta deshacer nada drástico: sácalo del staging y tus cambios seguirán intactos en tu carpeta.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Observa cómo el archivo sale del <b>staging</b> pero sigue <b>modificado</b> en el directorio de trabajo: no pierdes nada.'
+comandos:
+  - comando: git restore --staged <archivo>
+    que: Saca el archivo del staging. Tus cambios se quedan en el directorio de trabajo.
+    antidoto: '<code>git add &lt;archivo&gt;</code> lo vuelve a preparar.'
+  - comando: git reset <archivo>
+    que: La forma clásica de lo mismo. Funciona, pero <code>restore --staged</code> es más clara.
+sintomas:
+  - sintoma: 'Preparé un archivo que no quería en este commit'
+    solucion: '<code>git restore --staged &lt;archivo&gt;</code>. Si ya hiciste el commit, mira «Corregir el último commit».'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-sacar-staging"
+  preparacion={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"']}
+  inicio="Un commit con la portada. Vas a preparar dos cambios y confirmar solo uno."
+  pasos={[
+    { cmd: 'echo "Recetario de la familia" > index.html', texto: 'Arreglas el título de la portada: este cambio está listo.' },
+    { cmd: 'echo "Postres (a medias)" > postres.html', texto: 'Y empiezas una página de postres que todavía no está terminada.' },
+    { cmd: 'git add .', texto: '<code>git add .</code> prepara los dos. Pero los postres no deberían entrar aún.' },
+    { cmd: 'git restore --staged postres.html', texto: '<code>postres.html</code> sale del staging y vuelve a estar sin seguimiento. Su contenido sigue en tu carpeta.' },
+    { cmd: 'git commit -m "Cambia el título de la portada"', texto: 'El commit lleva solo la portada. Los postres siguen esperando su momento.' },
+  ]}
+/>
+
+## `git restore --staged`
+
+<Terminal codigo={`
+$ git add .
+$ git status -s
+M  index.html
+A  postres.html
+$ git restore --staged postres.html
+$ git status -s
+M  index.html
+?? postres.html
+`} />
+
+`--staged` le dice a `restore` que actúe sobre el **staging** en vez de sobre tus archivos. El staging vuelve a tener la versión del último commit (o nada, si el archivo era nuevo) y tus cambios quedan exactamente donde estaban.
+
+| Comando | Staging | Tu archivo |
+|---|---|---|
+| `git restore --staged archivo` | Vuelve a como estaba en el último commit | **No cambia** |
+| `git restore archivo` | No cambia | Vuelve a como está en el staging |
+
+El primero es inofensivo. El segundo tira cambios. No los confundas.
+
+<Nota titulo="git reset archivo">
+
+Verás mucho `git reset HEAD archivo` o `git reset archivo` para esto mismo, y funciona. Es la forma de antes de que existiera `restore`. `git reset` también sirve para cosas mucho más drásticas (lo verás al final de esta sección), por eso conviene reservar ese comando para cuando sabes exactamente lo que haces.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="deshacer-staged-que-pasa"
+    pregunta="Tras <code>git restore --staged receta.html</code>, ¿qué pasa con los cambios que habías hecho en el archivo?"
+    opciones={['Siguen en tu archivo, solo que ya no están preparados', 'Se pierden', 'Se confirman', 'Pasan a otra rama']}
+    correcta={0}
+    explicacion="<code>--staged</code> solo toca el staging. Tu archivo no cambia."
+  />
+  <EscribeComando
+    id="deshacer-staged-sacar"
+    enunciado="Saca <code>postres.html</code> del staging sin perder tus cambios."
+    respuestas={['git restore --staged postres.html', 'git restore -S postres.html']}
+    alternativas={[{ respuesta: 'git reset postres.html', comentario: 'Funciona, pero hoy se prefiere git restore --staged, que es más claro.' }, { respuesta: 'git reset HEAD postres.html', comentario: 'Funciona, pero hoy se prefiere git restore --staged, que es más claro.' }]}
+    pista="<code>git restore</code> con la opción que actúa sobre el staging."
+    explicacion="<code>git restore --staged postres.html</code> lo quita del staging y deja tu archivo como estaba."
+  />
+</Ejercicios>

@@ -1,0 +1,138 @@
+---
+titulo: 'Deshacer reescribiendo: git reset'
+bloque: git
+seccion: deshacer
+tema: reset
+minutos: 14
+resumen: 'Mover la rama hacia atrás con git reset, y qué pasa con tus cambios en cada modo: --soft los deja preparados, --mixed sin preparar y --hard los descarta.'
+intro: '<code>git reset</code> mueve tu rama a otro commit, como si los commits posteriores nunca se hubieran hecho. Es la herramienta para rehacer commits locales que salieron mal. También es la más temida, porque con <code>--hard</code> puede tirar trabajo. Aquí aprendes a usarla sin sustos.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'En los tres resets la etiqueta <code>main</code> retrocede igual. Lo que cambia es dónde quedan tus cambios: mira el <b>staging</b> y el <b>directorio de trabajo</b> justo después de cada uno.'
+comandos:
+  - comando: git reset --soft <commit>
+    que: Mueve la rama a ese commit. Los cambios de los commits deshechos quedan <b>preparados</b>.
+  - comando: git reset <commit>
+    que: (Modo <code>--mixed</code>, el de por defecto). Mueve la rama; los cambios quedan en tu carpeta, <b>sin preparar</b>.
+  - comando: git reset --hard <commit>
+    que: Mueve la rama y deja staging y carpeta como en ese commit. <b>Descarta</b> los cambios sin confirmar.
+    antidoto: '<code>git reset --hard HEAD@{1}</code> vuelve a donde estabas (lo explica la próxima lección, reflog).'
+sintomas:
+  - sintoma: 'Hice commits que no debía y todavía no los subí'
+    solucion: '<code>git reset --soft HEAD~n</code> (n = cuántos commits) los deshace dejando todo preparado, listo para rehacer el commit bien.'
+  - sintoma: 'Hice <code>git reset --hard</code> y perdí commits'
+    solucion: 'Los commits no se pierden enseguida. <code>git reflog</code> te muestra dónde estabas y <code>git reset --hard HEAD@{1}</code> (o el que corresponda) te devuelve allí. Lo que <b>nunca</b> se confirmó, en cambio, no se puede recuperar.'
+  - sintoma: 'Hice reset de commits que ya había subido a GitHub'
+    solucion: 'Tu rama local ya no coincide con la de GitHub. Si nadie más trabaja en ella, se puede forzar la subida (lo verás en el bloque de GitHub). Si es compartida, vuelve atrás con <code>reflog</code> y usa <code>git revert</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-reset"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade ceviche"',
+    'echo "Leche de tigre" > ceviche.html', 'git commit -am "Arregla ceviche"',
+  ]}
+  inicio="Tres commits. Los dos últimos deberían haber sido uno solo («Añade ceviche» y «Arregla ceviche»). No los has compartido: puedes rehacerlos."
+  pasos={[
+    { cmd: 'git reset --soft HEAD~2', texto: '<b>--soft</b>: <code>main</code> retrocede dos commits. Los dos commits quedan apagados (sin rama), y sus cambios están <b>preparados</b> en el staging.' },
+    { cmd: 'git commit -m "Añade la receta de ceviche"', texto: 'Un solo commit limpio con todo. La historia de <code>main</code> ahora cuenta lo que querías.' },
+    { cmd: 'echo "Lomo saltado" > lomo.html', texto: 'Sigues trabajando.' },
+    { cmd: 'git add .', texto: 'Preparas.' },
+    { cmd: 'git commit -m "Añade lomo"', texto: 'Y confirmas. Pero el commit era prematuro.' },
+    { cmd: 'git reset HEAD~1', texto: '<b>--mixed</b> (el modo por defecto): <code>main</code> retrocede, y <code>lomo.html</code> queda en tu carpeta <b>sin preparar</b>, como antes del <code>git add</code>.' },
+    { cmd: 'git add .', texto: 'Lo vuelves a preparar…' },
+    { cmd: 'git commit -m "Añade la receta de lomo saltado"', texto: '…y confirmas bien.' },
+    { cmd: 'echo "experimento fallido" > index.html', texto: 'Ahora estropeas la portada sin confirmar.' },
+    { cmd: 'git reset --hard HEAD', texto: '<b>--hard</b> al commit actual: staging y carpeta vuelven a ese commit. El experimento <b>desaparece</b> y no hay forma de recuperarlo, porque nunca se guardó.' },
+  ]}
+/>
+
+## Los tres modos
+
+`git reset <commit>` siempre hace lo mismo con la historia: **mueve la rama** (y HEAD con ella) a ese commit. La diferencia está en qué hace con tus archivos:
+
+| Modo | Rama | Staging | Directorio de trabajo | Úsalo para… |
+|---|---|---|---|---|
+| `--soft` | Retrocede | **Conserva** los cambios | No cambia | Juntar commits o rehacer el último |
+| `--mixed` (por defecto) | Retrocede | Vuelve al commit | **Conserva** los cambios | Deshacer commits y repensar qué preparar |
+| `--hard` | Retrocede | Vuelve al commit | **Vuelve al commit** | Tirar todo y empezar limpio |
+
+Los dos primeros **no pierden nada**: los cambios de los commits deshechos quedan esperando en el staging o en tu carpeta. Solo `--hard` descarta.
+
+<Terminal codigo={`
+$ git log --oneline
+e1f2a3b (HEAD -> main) Arregla ceviche
+c4d5e6f Añade ceviche
+9d1a188 Primera versión del recetario
+$ git reset --soft HEAD~2
+$ git status -s
+A  ceviche.html
+$ git commit -m "Añade la receta de ceviche"
+`} />
+
+## Cuándo usar reset (y cuándo no)
+
+- **Sí**: commits que todavía están solo en tu computadora. Rehacerlos es tu historia, y nadie más la tiene.
+- **No**: commits que ya compartiste. Reset los «borra» de tu rama, pero otros los siguen teniendo, y al sincronizar aparecerán de nuevo o causarán conflictos. Para eso está `git revert`.
+
+<Nota tipo="cuidado" titulo="--hard tira lo que no confirmaste">
+
+Los commits que «borras» con reset siguen recuperables un tiempo gracias al reflog (próxima lección). Pero los cambios que nunca confirmaste y que `--hard` descarta **no están en ningún sitio**. Antes de un `--hard`, haz `git status` y pregúntate si hay algo que quieras guardar.
+
+</Nota>
+
+<ConIA titulo="Cuando un asistente propone git reset --hard">
+
+Los asistentes de código a veces sugieren `git reset --hard` o `git checkout .` para «limpiar el estado» cuando algo sale mal. Antes de ejecutarlo:
+
+- Pregúntate si tienes cambios sin confirmar que te importen. El asistente no sabe qué trabajo tuyo hay en la carpeta.
+- Prefiere opciones reversibles: un commit provisional, `git stash` (sección 6) o un `reset` sin `--hard`.
+- Si un agente trabaja solo en tu repositorio, revisa su configuración: lo prudente es que comandos destructivos como este necesiten tu confirmación.
+
+</ConIA>
+
+<BajoElCapo titulo="Reset solo reescribe un archivo de 41 bytes">
+
+Una rama es un archivo con un hash (lo viste en «Crear y cambiar de rama»). `git reset --soft HEAD~2` simplemente escribe otro hash en `.git/refs/heads/main`. Los commits «deshechos» siguen en `.git/objects`, intactos; solo ninguna rama apunta a ellos. Con el tiempo, si nadie los reclama, Git los limpia (normalmente tras 30 días o más).
+
+</BajoElCapo>
+
+<Ejercicios>
+  <Opciones
+    id="deshacer-reset-soft"
+    pregunta="Después de <code>git reset --soft HEAD~1</code>, ¿dónde están los cambios del commit deshecho?"
+    opciones={['Preparados en el staging', 'En tu carpeta, sin preparar', 'Perdidos', 'En una rama nueva']}
+    correcta={0}
+    explicacion="<code>--soft</code> solo mueve la rama: el staging conserva todo, listo para volver a confirmar."
+  />
+  <Opciones
+    id="deshacer-reset-hard"
+    pregunta="¿Qué modo de <code>git reset</code> puede hacerte perder cambios que nunca confirmaste?"
+    opciones={['<code>--hard</code>', '<code>--soft</code>', '<code>--mixed</code>', 'Ninguno']}
+    correcta={0}
+    explicacion="<code>--hard</code> sobrescribe el staging y el directorio de trabajo con el commit de destino."
+  />
+  <Opciones
+    id="deshacer-reset-compartido"
+    pregunta="El commit que quieres deshacer ya está en GitHub y otras personas trabajan sobre él. ¿Qué usas?"
+    opciones={['<code>git revert</code>', '<code>git reset --hard</code>', '<code>git reset --soft</code>', '<code>git commit --amend</code>']}
+    correcta={0}
+    explicacion="Con lo compartido no se reescribe la historia: <code>revert</code> añade un commit que deshace el cambio."
+  />
+  <EscribeComando
+    id="deshacer-reset-juntar"
+    enunciado="Deshaz los dos últimos commits (aún no compartidos) dejando sus cambios preparados para rehacerlos en uno solo."
+    respuestas={['git reset --soft HEAD~2', 'git reset --soft HEAD^^', 'git reset --soft @~2']}
+    pista="<code>git reset</code> en el modo que deja todo preparado, dos commits atrás."
+    explicacion="<code>git reset --soft HEAD~2</code> mueve la rama dos commits atrás y deja los cambios en el staging."
+  />
+</Ejercicios>
