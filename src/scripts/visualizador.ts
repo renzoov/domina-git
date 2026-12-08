@@ -1,6 +1,7 @@
 // Da vida a cada visualizador: botones, pasos, teclado. El dibujo es el mismo que en el servidor.
-import { dibujarAreas, dibujarGrafo } from '../lib/visualizador/dibujar';
+import { columnasDe, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../lib/visualizador/dibujar';
 import type { Paso } from '../lib/visualizador/pasos';
+import type { Quien } from '../lib/visualizador/quien';
 
 export function iniciarVisualizadores() {
   document.querySelectorAll<HTMLElement>('[data-visualizador]:not([data-listo])').forEach(iniciar);
@@ -8,7 +9,11 @@ export function iniciarVisualizadores() {
 
 function iniciar(raiz: HTMLElement) {
   raiz.dataset.listo = '';
-  const pasos: Paso[] = JSON.parse(raiz.querySelector('[data-pasos]')!.textContent!);
+  const pasos: (Paso & Quien)[] = JSON.parse(raiz.querySelector('[data-pasos]')!.textContent!);
+  const doble = raiz.hasAttribute('data-doble');
+  const github = raiz.querySelector<HTMLElement>('[data-github]');
+  const ghUrl = raiz.querySelector<HTMLElement>('[data-gh-url]');
+  const prompt = raiz.querySelector<HTMLElement>('[data-prompt]')!;
   const $ = <T extends Element>(s: string) => raiz.querySelector<T>(s)!;
   const grafo = $<HTMLElement>('[data-grafo]');
   const areas = $<HTMLElement>('[data-areas]');
@@ -25,7 +30,13 @@ function iniciar(raiz: HTMLElement) {
   function ir(i: number) {
     actual = Math.max(0, Math.min(pasos.length - 1, i));
     const p = pasos[actual];
-    grafo.innerHTML = dibujarGrafo(p.repo, { nuevo: p.nuevo });
+    const columnas = doble ? columnasDe(p.repo, repoDeGithub(p.repo)?.srv) : undefined;
+    grafo.innerHTML = dibujarGrafo(p.repo, { nuevo: p.nuevo, columnas });
+    if (github) github.innerHTML = dibujarGithub(p.repo, { nuevo: p.nuevoGh, columnas });
+    if (ghUrl) ghUrl.textContent = repoDeGithub(p.repo)?.url.replace(/^https?:\/\//, '') ?? 'todavía no hay repositorio';
+    if (doble) igualarEscala(raiz);
+    prompt.textContent = p.prompt;
+    prompt.className = `v-prompt${p.quien ? ` es-${p.quien}` : ''}`;
     areas.innerHTML = dibujarAreas(p.repo);
     terminal.hidden = !p.cmd;
     cmd.textContent = p.cmd ?? '';
@@ -43,6 +54,10 @@ function iniciar(raiz: HTMLElement) {
     });
   }
 
+  if (doble) {
+    igualarEscala(raiz);
+    new ResizeObserver(() => igualarEscala(raiz)).observe(grafo);
+  }
   anterior.addEventListener('click', () => ir(actual - 1));
   siguiente.addEventListener('click', () => ir(actual + 1));
   vias.forEach((v) => v.addEventListener('click', () => ir(Number(v.dataset.ir))));
@@ -51,4 +66,20 @@ function iniciar(raiz: HTMLElement) {
     if (e.key === 'ArrowRight') { ir(actual + 1); e.preventDefault(); }
     if (e.key === 'ArrowLeft') { ir(actual - 1); e.preventDefault(); }
   });
+}
+
+/**
+ * Andén doble: los dos grafos (GitHub y tu computadora) con la misma escala, la que hace entrar
+ * al más ancho en la columna de tu computadora. Así un mismo commit queda en la misma columna.
+ */
+export function igualarEscala(raiz: HTMLElement) {
+  const svgs = [...raiz.querySelectorAll<SVGSVGElement>('[data-github] svg.grafo, [data-grafo] svg.grafo')];
+  const local = raiz.querySelector<HTMLElement>('[data-grafo]');
+  if (!local || !svgs.length) return;
+  const estilo = getComputedStyle(local);
+  const disponible = local.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight);
+  const anchoDe = (s: SVGSVGElement) => s.viewBox.baseVal?.width || 0;
+  const maximo = Math.max(...svgs.map(anchoDe));
+  const escala = maximo > 0 ? Math.min(1, disponible / maximo) : 1;
+  for (const s of svgs) s.style.width = `${anchoDe(s) * escala}px`;
 }

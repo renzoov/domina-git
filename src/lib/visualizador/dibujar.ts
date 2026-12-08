@@ -27,7 +27,7 @@ interface Nodo { id: string; x: number; y: number; carril: number }
  * Asigna a cada commit el carril de la rama "dueña": la primera rama (en orden de creación)
  * cuya cadena de primeros padres lo contiene. Así main siempre va en la línea de arriba.
  */
-function carriles(repo: Repo): Map<string, number> {
+function carriles(repo: Repo, remotas: string[] = []): Map<string, number> {
   const r = new Map<string, number>();
   repo.ordenRamas.forEach((rama, i) => {
     let id: string | undefined = repo.ramas[rama];
@@ -36,8 +36,16 @@ function carriles(repo: Repo): Map<string, number> {
       id = repo.commits[id].padres[0];
     }
   });
+  // Commits que solo alcanza una rama de seguimiento (traídos con fetch, aún sin integrar): fila propia
+  remotas.forEach((k, j) => {
+    let id: string | undefined = repo.seguimiento?.[k];
+    while (id && id in repo.commits && !r.has(id)) {
+      r.set(id, repo.ordenRamas.length + j);
+      id = repo.commits[id].padres[0];
+    }
+  });
   // Commits sin rama (HEAD desacoplado, o huérfanos tras un reset o un amend): carril propio debajo
-  const libre = repo.ordenRamas.length;
+  const libre = repo.ordenRamas.length + remotas.length;
   for (const c of Object.values(repo.commits).sort((a, b) => a.orden - b.orden)) {
     if (r.has(c.id)) continue;
     // Un commit suelto sigue en la fila de su padre suelto, si lo tiene
@@ -52,37 +60,68 @@ export interface OpcionesDibujo {
   nuevo?: string | null;
   /** Título accesible del grafo */
   etiqueta?: string;
+  /** Orden de columnas compartido con otro grafo (el de GitHub): un mismo commit cae en la misma columna */
+  columnas?: string[];
+  /** Sin HEAD ni aro: el repositorio de GitHub no tiene a nadie trabajando en él */
+  sinHead?: boolean;
+  /** Colores de rama de otro repositorio (el tuyo), para que postres tenga el mismo color en los dos */
+  colores?: Record<string, number>;
+  /** Texto si no hay commits */
+  vacio?: string;
 }
 
-const colorRama = (repo: Repo, rama: string) => COLORES_LINEA[(repo.colores?.[rama] ?? repo.ordenRamas.indexOf(rama)) % COLORES_LINEA.length];
+const colorRama = (repo: Repo, rama: string, propios?: Record<string, number>) =>
+  COLORES_LINEA[(propios?.[rama] ?? repo.colores?.[rama] ?? repo.ordenRamas.indexOf(rama)) % COLORES_LINEA.length];
+
+/** Orden de columnas para varios repositorios a la vez: todos sus commits, del más viejo al más nuevo */
+export function columnasDe(...repos: (Repo | null | undefined)[]): string[] {
+  const todos = new Map<string, number>();
+  for (const r of repos) for (const c of Object.values(r?.commits ?? {})) todos.set(c.id, c.orden);
+  return [...todos].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).map(([id]) => id);
+}
 
 export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
   const commits = Object.values(repo.commits).sort((a, b) => a.orden - b.orden);
-  const headId = commitDeHead(repo);
-  const ramaHead = repo.head.tipo === 'rama' ? repo.head.rama : null;
+  const headId = op.sinHead ? null : commitDeHead(repo);
+  const ramaHead = op.sinHead ? null : repo.head.tipo === 'rama' ? repo.head.rama : null;
+  const colorDe = (rama: string) => colorRama(repo, rama, op.colores);
 
   if (commits.length === 0) {
     const rama = ramaHead ?? 'main';
-    return `<svg class="grafo" viewBox="0 0 420 120" role="img" aria-label="${esc(op.etiqueta ?? 'Repositorio sin commits')}">
-      <text x="210" y="56" text-anchor="middle" class="g-vacio">Aún no hay commits</text>
-      <text x="210" y="84" text-anchor="middle" class="g-hash">HEAD → ${esc(rama)} (la rama nacerá con el primer commit)</text>
+    const sub = op.sinHead ? 'Nadie subió nada todavía' : `HEAD → ${esc(rama)} (la rama nacerá con el primer commit)`;
+    return `<svg class="grafo" viewBox="0 0 420 ${op.sinHead ? 96 : 120}" role="img" aria-label="${esc(op.etiqueta ?? 'Repositorio sin commits')}">
+      <text x="210" y="${op.sinHead ? 44 : 56}" text-anchor="middle" class="g-vacio">${esc(op.vacio ?? 'Aún no hay commits')}</text>
+      <text x="210" y="${op.sinHead ? 72 : 84}" text-anchor="middle" class="g-hash">${sub}</text>
     </svg>`;
   }
+  // Columna de cada commit: su lugar en el orden compartido, o en el propio
+  const orden = op.columnas?.length ? op.columnas : commits.map((c) => c.id);
+  const posicion = new Map(orden.map((id, i) => [id, i]));
+  const colDe = (id: string) => posicion.get(id) ?? 0;
 
-  const carril = carriles(repo);
+  const remotas = Object.keys(repo.seguimiento ?? {}).sort();
+  const carril = carriles(repo, remotas);
   // Compacta los carriles usados para no dejar filas vacías
   const usados = [...new Set(commits.map((c) => carril.get(c.id)!))].sort((a, b) => a - b);
   const fila = new Map(usados.map((c, i) => [c, i]));
 
   // Etiquetas por commit: HEAD primero (si está desacoplado) y luego las ramas
-  const etiquetas = new Map<string, { texto: string; color: string; head: boolean }[]>();
+  const etiquetas = new Map<string, { texto: string; color: string; head: boolean; remota?: boolean }[]>();
   repo.ordenRamas.forEach((rama) => {
     const id = repo.ramas[rama];
     if (!id) return;
     const lista = etiquetas.get(id) ?? [];
-    lista.push({ texto: rama, color: colorRama(repo, rama), head: rama === ramaHead });
+    lista.push({ texto: rama, color: colorDe(rama), head: rama === ramaHead });
     etiquetas.set(id, lista);
   });
+  // Ramas de seguimiento (origin/main): tu foto de GitHub, un cartel punteado del color de su rama
+  for (const [k, id] of Object.entries(repo.seguimiento ?? {}).sort(([x], [y]) => x.localeCompare(y))) {
+    if (!(id in repo.commits)) continue;
+    const rama = k.slice(k.indexOf('/') + 1);
+    const lista = etiquetas.get(id) ?? [];
+    lista.push({ texto: k, color: rama in repo.colores || repo.ordenRamas.includes(rama) ? colorDe(rama) : TENUE, head: false, remota: true });
+    etiquetas.set(id, lista);
+  }
   // Etiquetas (tags): un cartel fijo, claro, que no se mueve con los commits
   for (const [nombre, t] of Object.entries(repo.tags ?? {}).sort(([x], [y]) => x.localeCompare(y))) {
     const lista = etiquetas.get(t.id) ?? [];
@@ -108,14 +147,20 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
   const arriba = 34 + maxEtiquetas * ALTO_ETIQUETA;
 
   const nodos = new Map<string, Nodo>();
-  commits.forEach((c, i) => {
+  commits.forEach((c) => {
     const k = carril.get(c.id)!;
-    nodos.set(c.id, { id: c.id, carril: k, x: MARGEN_X + i * COLX, y: arriba + fila.get(k)! * FILA });
+    nodos.set(c.id, { id: c.id, carril: k, x: MARGEN_X + colDe(c.id) * COLX, y: arriba + fila.get(k)! * FILA });
   });
 
-  const color = (k: number) => (k >= repo.ordenRamas.length ? TENUE : colorRama(repo, repo.ordenRamas[k]));
+  const nombreCarril = (k: number) => repo.ordenRamas[k] ?? remotas[k - repo.ordenRamas.length]?.replace(/^[^/]+\//, '');
+  const color = (k: number) => {
+    const n = nombreCarril(k);
+    return n && (n in repo.colores || repo.ordenRamas.includes(n) || op.colores?.[n] !== undefined) ? colorDe(n) : TENUE;
+  };
+  const esRemota = (k: number) => k >= repo.ordenRamas.length && k < repo.ordenRamas.length + remotas.length;
   const vivos = alcanzables(repo);
-  const ancho = MARGEN_X * 2 + (commits.length - 1) * COLX + 90;
+  const ultima = Math.max(orden.length - 1, ...commits.map((c) => colDe(c.id)));
+  const ancho = MARGEN_X * 2 + ultima * COLX + 90;
   const alto = arriba + (usados.length - 1) * FILA + 46;
 
   const vias: string[] = [];
@@ -135,18 +180,20 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
         const x1 = h.x - COLX;
         d = `M${pa.x} ${pa.y}${x1 > pa.x ? ` H${x1}` : ''} C${x1 + COLX * 0.5} ${pa.y} ${h.x - COLX * 0.5} ${h.y} ${h.x} ${h.y}`;
       }
-      vias.push(`<path d="${d}" stroke="${col}" class="g-via${vivos.has(c.id) ? '' : ' es-huerfano'}"/>`);
+      const remota = i === 0 ? esRemota(h.carril) : false;
+      vias.push(`<path d="${d}" stroke="${col}" class="g-via${vivos.has(c.id) ? '' : ' es-huerfano'}${remota ? ' es-remota' : ''}"/>`);
     });
   }
 
   // Celdas ocupadas (fila, columna), para saber si a la derecha de una estación hay sitio
-  const ocupadas = new Set(commits.map((c, i) => `${fila.get(carril.get(c.id)!)}:${i}`));
+  const ocupadas = new Set(commits.map((c) => `${fila.get(carril.get(c.id)!)}:${colDe(c.id)}`));
 
   const estaciones: string[] = [];
   const carteles: string[] = [];
   let derechaMax = 0;
   let abajoMax = 0;
-  commits.forEach((c, col) => {
+  commits.forEach((c) => {
+    const col = colDe(c.id);
     const n = nodos.get(c.id)!;
     const esHead = c.id === headId;
     const clase = ['g-estacion', esHead ? 'es-head' : '', c.id === op.nuevo ? 'es-nuevo' : '', vivos.has(c.id) ? '' : 'es-huerfano', c.padres.length > 1 ? 'es-fusion' : ''].filter(Boolean).join(' ');
@@ -159,7 +206,7 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
     const lista = etiquetas.get(c.id);
     if (!lista) return;
     // HEAD va pegado a la rama a la que apunta
-    const items: { texto: string; color: string; head: boolean; pastilla: boolean }[] = [];
+    const items: { texto: string; color: string; head: boolean; pastilla: boolean; remota?: boolean }[] = [];
     for (const e of lista) {
       if (e.head && e.texto !== 'HEAD') items.push({ texto: 'HEAD', color: HEAD, head: true, pastilla: true });
       items.push({ ...e, pastilla: e.texto === 'HEAD' });
@@ -169,8 +216,8 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
     // si la siguiente columna de esa fila está libre (encima pasan las curvas que llegan)
     // Si de esta estación sale una vía por la derecha en su fila (hacia un hijo de la misma fila o
     // hacia una fusión más adelante), un cartel a la derecha la taparía: entonces va debajo
-    const viaALaDerecha = commits.some((h, k) => k > col && h.padres.some((p, i) =>
-      p === c.id && (fila.get(carril.get(h.id)!) === filaN || (i > 0 && k > col + 1))));
+    const viaALaDerecha = commits.some((h) => colDe(h.id) > col && h.padres.some((p, i) =>
+      p === c.id && (fila.get(carril.get(h.id)!) === filaN || (i > 0 && colDe(h.id) > col + 1))));
     const aLaDerecha = filaN > 0 && !ocupadas.has(`${filaN}:${col + 1}`) && !viaALaDerecha;
     if (filaN > 0 && viaALaDerecha) {
       let y = n.y + 58;
@@ -199,13 +246,20 @@ export function dibujarGrafo(repo: Repo, op: OpcionesDibujo = {}): string {
     }
   });
 
-  return `<svg class="grafo" viewBox="0 0 ${Math.max(ancho, derechaMax)} ${Math.max(alto, abajoMax)}" style="--ancho:${ancho}px" role="img" aria-label="${esc(op.etiqueta ?? describir(repo))}">
+  return `<svg class="grafo" viewBox="0 0 ${Math.max(ancho, derechaMax)} ${Math.max(alto, abajoMax)}" style="--ancho:${ancho}px;--vb:${Math.max(ancho, derechaMax)}px" role="img" aria-label="${esc(op.etiqueta ?? describir(repo))}">
     <g fill="none">${vias.join('')}</g>${estaciones.join('')}${carteles.join('')}
   </svg>`;
 }
 
 /** Un cartel: x es su borde izquierdo e y su centro vertical */
-function cartel(x: number, y: number, w: number, e: { texto: string; color: string; head: boolean; pastilla: boolean }): string {
+function cartel(x: number, y: number, w: number, e: { texto: string; color: string; head: boolean; pastilla: boolean; remota?: boolean }): string {
+  if (e.remota) {
+    // Rama de seguimiento: solo el borde, punteado, y el texto en su color. No se mueve sola
+    return `<g class="g-cartel g-remota">
+    <rect x="${x}" y="${y - 11}" width="${w}" height="22" rx="5" fill="#141518" stroke="${e.color}"/>
+    <text x="${x + w / 2}" y="${y + 6}" text-anchor="middle" class="g-rama" fill="${e.color}" style="fill:${e.color}">${esc(e.texto)}</text>
+  </g>`;
+  }
   const clase = e.pastilla ? 'g-cartel g-head' : `g-cartel${e.head ? ' con-head' : ''}`;
   return `<g class="${clase}">
     <rect x="${x}" y="${y - 11}" width="${w}" height="22" rx="${e.pastilla ? 11 : 5}" fill="${e.color}"/>
@@ -213,14 +267,38 @@ function cartel(x: number, y: number, w: number, e: { texto: string; color: stri
   </g>`;
 }
 
+/** El repositorio de GitHub que se muestra arriba: el de origin, o el único que haya */
+export function repoDeGithub(repo: Repo): { url: string; srv: Repo } | null {
+  const servidor = repo.servidor ?? {};
+  const url = repo.remotos?.origin ?? Object.keys(servidor)[0];
+  if (!url) return null;
+  const clave = url.replace(/\.git$/, '').replace(/\/$/, '');
+  const srv = servidor[clave];
+  return srv ? { url: clave, srv } : null;
+}
+
+/** El andén de GitHub: el grafo del repositorio remoto, sin HEAD, alineado con el tuyo */
+export function dibujarGithub(repo: Repo, op: OpcionesDibujo = {}): string {
+  const g = repoDeGithub(repo);
+  if (!g) {
+    return `<p class="gh-sin">Todavía no hay un repositorio en GitHub.</p>`;
+  }
+  const ramas = Object.keys(g.srv.ramas).length;
+  return dibujarGrafo(g.srv, {
+    ...op, sinHead: true, colores: repo.colores, vacio: 'Repositorio vacío',
+    etiqueta: `GitHub, ${g.url}: ${ramas ? describir(g.srv).replace(/ HEAD [^.]*\.$/, '') : 'repositorio vacío, sin commits'}`,
+  });
+}
+
 /** Descripción en texto del grafo, para lectores de pantalla */
 export function describir(repo: Repo): string {
   const n = Object.keys(repo.commits).length;
   const ramas = repo.ordenRamas.map((r) => `${r} en ${repo.ramas[r]}`).join(', ');
   const head = repo.head.tipo === 'rama' ? `HEAD en la rama ${repo.head.rama}` : `HEAD desacoplado en ${repo.head.commit}`;
+  const seg = Object.entries(repo.seguimiento ?? {}).map(([k, id]) => `${k} en ${id}`).join(', ');
   const vivos = alcanzables(repo);
   const huerfanos = Object.keys(repo.commits).filter((id) => !vivos.has(id)).length;
-  return `${n} commit${n === 1 ? '' : 's'}${huerfanos ? ` (${huerfanos} sin rama, solo en el reflog)` : ''}. Ramas: ${ramas || 'ninguna'}. ${head}.`;
+  return `${n} commit${n === 1 ? '' : 's'}${huerfanos ? ` (${huerfanos} sin rama, solo en el reflog)` : ''}. Ramas: ${ramas || 'ninguna'}.${seg ? ` Seguimiento: ${seg}.` : ''} ${head}.`;
 }
 
 const NOMBRE_TRABAJO: Record<string, string> = { 'sin-seguimiento': 'nuevo', ignorado: 'ignorado', modificado: 'modificado', eliminado: 'borrado', conflicto: 'conflicto' };

@@ -37,7 +37,18 @@ export type Comprobacion =
   | { tipo: 'tag'; nombre: string; mensaje?: string; anotada?: boolean; en?: string }
   | { tipo: 'stash'; cantidad: number }
   /** Sin búsqueda de git bisect en curso */
-  | { tipo: 'sin-bisect' };
+  | { tipo: 'sin-bisect' }
+  /** Remoto configurado (con esa URL, si se da); con `existe: false`, que no esté */
+  | { tipo: 'remoto'; nombre: string; url?: string; existe?: boolean }
+  /** En GitHub (el repositorio de origin): la rama existe (o no), tiene un commit con ese texto,
+   *  contiene la punta de una rama local, o su historia es lineal */
+  | { tipo: 'github'; rama: string; existe?: boolean; mensaje?: string; contieneLocal?: string; lineal?: boolean }
+  /** La rama local, su rama de seguimiento y la de GitHub apuntan al mismo commit */
+  | { tipo: 'sincronizada'; rama: string }
+  /** La rama local sigue a esa rama remota (origin/main) */
+  | { tipo: 'upstream'; rama: string; de: string }
+  /** La rama de seguimiento (origin/x) existe en tu repositorio, o ya no (tras podar) */
+  | { tipo: 'seguimiento'; nombre: string; existe?: boolean };
 
 export interface Objetivo {
   /** Lo que ve el alumno (HTML simple) */
@@ -46,6 +57,12 @@ export interface Objetivo {
 }
 
 const incluye = (texto: string, aguja: string) => texto.toLowerCase().includes(aguja.toLowerCase());
+
+/** El repositorio de GitHub al que apunta origin */
+function github(repo: Repo): Repo | null {
+  const url = repo.remotos?.origin;
+  return url ? repo.servidor?.[url.replace(/\.git$/, '').replace(/\/$/, '')] ?? null : null;
+}
 
 function punta(repo: Repo, rama?: string): string | null {
   if (!rama) return commitDeHead(repo);
@@ -122,6 +139,32 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
     }
     case 'stash': return (repo.stash?.length ?? 0) === c.cantidad;
     case 'sin-bisect': return !repo.bisect;
+    case 'remoto': {
+      const url = repo.remotos?.[c.nombre];
+      if ((url !== undefined) !== (c.existe ?? true)) return false;
+      return !c.url || url === undefined || url.replace(/\.git$/, '') === c.url.replace(/\.git$/, '');
+    }
+    case 'github': {
+      const srv = github(repo);
+      const p = srv?.ramas[c.rama];
+      if (Boolean(p) !== (c.existe ?? true)) return false;
+      if (!p || !srv) return true;
+      const h = [...ancestros(srv, p)];
+      if (c.mensaje !== undefined && !h.some((id) => incluye(srv.commits[id].mensaje, c.mensaje!))) return false;
+      if (c.contieneLocal !== undefined) {
+        const local = punta(repo, c.contieneLocal);
+        if (!local || !h.includes(local)) return false;
+      }
+      return !c.lineal || h.every((id) => srv.commits[id].padres.length <= 1);
+    }
+    case 'sincronizada': {
+      const local = repo.ramas[c.rama];
+      const up = repo.upstream?.[c.rama];
+      const srv = github(repo);
+      return Boolean(local && up && repo.seguimiento?.[up] === local && srv?.ramas[up.slice(up.indexOf('/') + 1)] === local);
+    }
+    case 'upstream': return repo.upstream?.[c.rama] === c.de;
+    case 'seguimiento': return (c.nombre in (repo.seguimiento ?? {})) === (c.existe ?? true);
   }
 }
 

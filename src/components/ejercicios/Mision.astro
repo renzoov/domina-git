@@ -4,7 +4,7 @@
 // Al compilar se comprueba que la solución propuesta cumple todos los objetivos.
 import { ejecutar, repoVacio, resolverCommit, type Repo } from '../../lib/motor/motor';
 import { evaluar, type Objetivo } from '../../lib/motor/objetivos';
-import { dibujarAreas, dibujarGrafo } from '../../lib/visualizador/dibujar';
+import { columnasDe, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../../lib/visualizador/dibujar';
 import '../../styles/anden.css';
 
 interface Props {
@@ -59,6 +59,10 @@ if (respuesta && !aceptadas.length) throw new Error(`Misión «${id}»: la pregu
 const esHash = aceptadas.length > 0 && aceptadas.every((a) => /^[0-9a-f]{7}$/.test(a));
 const datos = JSON.stringify({ inicial, objetivos: objetivos.map((o) => o.comprobar), aceptadas, hash: esHash }).replace(/</g, '\\u003c');
 const limpia = (l: string) => l.replace(/\s*# falla\s*$/, '');
+// Con GitHub en juego (al empezar o al resolverla), el andén es doble
+const doble = Boolean(repoDeGithub(inicial) || repoDeGithub(final));
+const columnas = columnasDe(inicial, repoDeGithub(inicial)?.srv);
+const urlGh = repoDeGithub(inicial)?.url.replace(/^https?:\/\//, '') ?? 'todavía no hay repositorio';
 ---
 <section class="ejercicio mision" id={`ej-${id}`} data-ejercicio={id} data-tipo="mision">
   <p class="ej-tipo">Misión · en el andén</p>
@@ -72,9 +76,16 @@ const limpia = (l: string) => l.replace(/\s*# falla\s*$/, '');
     {respuesta && <li data-objetivo-respuesta><span class="m-check" aria-hidden="true"></span><span set:html={respuesta.pregunta} /><span class="solo-lector" data-estado> (pendiente)</span></li>}
   </ul>
 
-  <div class:list={['viz m-anden', { 'solo-archivos': soloArchivos }]}>
+  <div class:list={['viz m-anden', { 'solo-archivos': soloArchivos, 'es-doble': doble }]} data-doble={doble ? '' : undefined}>
+    {doble && (
+      <div class="v-github">
+        <p class="gh-barra"><span class="gh-titulo">GitHub</span> <span class="gh-url" data-gh-url>{urlGh}</span></p>
+        <div class="v-grafo gh-grafo" data-github set:html={dibujarGithub(inicial, { columnas })} />
+      </div>
+      <p class="v-local-barra">Tu computadora</p>
+    )}
     <div class="v-cuerpo">
-      <div class="v-grafo" data-grafo set:html={dibujarGrafo(inicial)} />
+      <div class="v-grafo" data-grafo set:html={dibujarGrafo(inicial, doble ? { columnas } : {})} />
       <div class="v-areas" data-areas set:html={dibujarAreas(inicial)} />
     </div>
     <div class="m-consola">

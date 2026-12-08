@@ -425,8 +425,11 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 function comoLuis(repo: Repo, linea: string): Resultado {
   const suyo: Repo = repo.luis ? clonar(repo.luis) : { ...repoVacio(), config: { 'user.name': LUIS.nombre, 'user.email': LUIS.correo }, sal: 'luis' };
   suyo.servidor = repo.servidor;
+  // Un solo reloj para los dos: lo que Luis hace ahora va después de lo que Ana ya hizo, y al revés
+  suyo.contador = Math.max(suyo.contador, repo.contador);
   const r = ejecutar(suyo, linea);
   repo.servidor = r.repo.servidor;
+  repo.contador = Math.max(repo.contador, r.repo.contador);
   const { servidor: _s, ...resto } = r.repo;
   repo.luis = resto as Repo;
   return { repo, salida: r.salida, error: r.error };

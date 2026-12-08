@@ -1,6 +1,7 @@
 ---
 import { calcularPasos, type PasoEntrada } from '../lib/visualizador/pasos';
-import { dibujarAreas, dibujarGrafo, esc } from '../lib/visualizador/dibujar';
+import { columnasDe, dibujarAreas, dibujarGithub, dibujarGrafo, esc, repoDeGithub } from '../lib/visualizador/dibujar';
+import { quienDe } from '../lib/visualizador/quien';
 import '../styles/anden.css';
 
 interface Props {
@@ -19,25 +20,37 @@ if (errores.length) {
   // Un comando que falla sin estar marcado como fallo intencional es un error al escribir la lección
   throw new Error(`Visualizador «${id}»: falló «${errores[0].cmd}»: ${errores[0].salida}`);
 }
-// «# falla» y «# plan: …» son notas para el motor: no se muestran en el comando
-const datos = calculados.map((p) => ({ ...p, cmd: p.cmd?.replace(/\s*# falla\s*$/, '').replace(/\s+#\s*plan:.*$/, '') ?? null }));
+// «# falla» y «# plan: …» son notas para el motor: no se muestran en el comando.
+// «luis: …» y «github: …» dicen quién lo hace: se muestran con otro prompt
+const datos = calculados.map((p) => ({ ...p, ...quienDe(p.cmd?.replace(/\s*# falla\s*$/, '').replace(/\s+#\s*plan:.*$/, '') ?? null, p.salida) }));
 const total = datos.length;
 const primero = datos[0];
+// Con GitHub en algún paso, el andén es doble: GitHub arriba y tu computadora abajo
+const doble = calculados.some((p) => repoDeGithub(p.repo));
+const columnas = (repo: typeof primero.repo) => columnasDe(repo, repoDeGithub(repo)?.srv);
+const urlDe = (repo: typeof primero.repo) => repoDeGithub(repo)?.url.replace(/^https?:\/\//, '') ?? 'todavía no hay repositorio';
 ---
-<section class="viz" id={id} aria-label={titulo} data-visualizador>
+<section class:list={['viz', { 'es-doble': doble }]} id={id} aria-label={titulo} data-visualizador data-doble={doble ? '' : undefined}>
   <div class="v-barra">
     <span class="v-titulo">{titulo}</span>
     <span class="v-contador" aria-live="polite"><span data-num>1</span> / {total}</span>
   </div>
 
+  {doble && (
+    <div class="v-github">
+      <p class="gh-barra"><span class="gh-titulo">GitHub</span> <span class="gh-url" data-gh-url>{urlDe(primero.repo)}</span></p>
+      <div class="v-grafo gh-grafo" data-github set:html={dibujarGithub(primero.repo, { columnas: columnas(primero.repo) })} />
+    </div>
+    <p class="v-local-barra">Tu computadora</p>
+  )}
   <div class="v-cuerpo">
-    <div class="v-grafo" data-grafo set:html={dibujarGrafo(primero.repo)} />
+    <div class="v-grafo" data-grafo set:html={dibujarGrafo(primero.repo, doble ? { columnas: columnas(primero.repo) } : {})} />
     <div class="v-areas" data-areas set:html={dibujarAreas(primero.repo)} />
   </div>
 
   <div class="v-paso">
     <div class="v-terminal" data-terminal hidden={!primero.cmd}>
-      <div class="v-cmd"><span class="v-prompt">$</span> <span data-cmd>{primero.cmd}</span></div>
+      <div class="v-cmd"><span class:list={['v-prompt', primero.quien && `es-${primero.quien}`]} data-prompt>{primero.prompt}</span> <span data-cmd>{primero.cmd}</span></div>
       <pre class="v-salida" data-salida hidden={!primero.salida}>{primero.salida}</pre>
     </div>
     <p class="v-texto" data-texto set:html={primero.texto} />

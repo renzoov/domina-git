@@ -12,6 +12,9 @@
 /* Commits que ninguna rama alcanza (tras reset, amend o borrar una rama): siguen ahí, apagados */
 .g-via.es-huerfano { stroke-dasharray: 2 14; opacity: .55; }
 .g-estacion.es-huerfano { opacity: .4; }
+/* Commits traídos con fetch que solo alcanza origin/…: todavía no están en ninguna rama tuya */
+.g-via.es-remota { stroke-dasharray: 12 9; stroke-linecap: butt; opacity: .8; }
+.g-remota rect { stroke-width: 2; stroke-dasharray: 5 3; }
 .es-fusion .g-punto { stroke-width: 6; }
 .g-punto { fill: #fff; stroke: var(--hondo); stroke-width: 4; }
 .g-aro { fill: none; stroke: var(--head); stroke-width: 4; }
@@ -55,6 +58,23 @@
 .a-stash span { display: inline-block; margin: 2px 4px 0 0; padding: 1px 6px; border-radius: 5px; background: rgba(180, 140, 240, .18); color: #D7C2FA; }
 .a-fusion b { color: var(--texto); }
 .a-vacio { color: var(--tenue); font-style: italic; }
+
+/* Andén doble: GitHub arriba (su grafo, sin HEAD) y tu computadora abajo */
+.v-github { border-bottom: 2px solid var(--borde); background: color-mix(in srgb, #B48CF0 4%, var(--superficie)); }
+.gh-barra, .v-local-barra { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 8px 18px 0; font: 400 19px/1 var(--pixel); letter-spacing: .05em; }
+.gh-titulo { color: #D7C2FA; }
+.gh-url { font: 400 12px var(--mono); color: var(--tenue); letter-spacing: 0; }
+.v-local-barra { color: var(--texto); }
+.gh-grafo { border-right: 0; padding-top: 4px; }
+.gh-sin { margin: 10px 0 14px; color: var(--tenue); font-style: italic; }
+.es-doble .v-cuerpo .v-grafo { padding-top: 4px; }
+/* En el andén doble, los dos grafos van a tamaño real y pegados a la izquierda:
+   así un mismo commit cae en la misma columna arriba y abajo */
+.es-doble .v-grafo { align-items: flex-start; }
+.es-doble .grafo { width: var(--vb); max-width: none; margin: 0; flex: none; }
+/* Quién escribe en la terminal: Luis o alguien en la web de GitHub */
+.v-prompt.es-luis { color: #D7C2FA; }
+.v-prompt.es-web { color: #D7C2FA; font-family: var(--pixel); font-size: 17px; }
 
 @media (max-width: 860px) {
   .v-cuerpo { grid-template-columns: 1fr; }

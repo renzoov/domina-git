@@ -1,7 +1,8 @@
 // Da vida a cada misión: terminal con el motor simulado, mapa en vivo y objetivos que se marcan solos.
 import { ejecutar, type Repo } from '../lib/motor/motor';
 import { cumple, type Comprobacion } from '../lib/motor/objetivos';
-import { dibujarAreas, dibujarGrafo } from '../lib/visualizador/dibujar';
+import { columnasDe, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../lib/visualizador/dibujar';
+import { igualarEscala } from './visualizador';
 import { ejercicioResuelto, marcarEjercicio } from './progreso';
 
 interface Datos { inicial: Repo; objetivos: Comprobacion[]; aceptadas: string[]; hash: boolean }
@@ -51,11 +52,21 @@ function iniciar(ej: HTMLElement) {
     }
   }
 
+  const anden = $<HTMLElement>('.m-anden')!;
+  const doble = anden.hasAttribute('data-doble');
+  const github = $<HTMLElement>('[data-github]');
+  const ghUrl = $<HTMLElement>('[data-gh-url]');
+
   function pintar() {
-    grafo.innerHTML = dibujarGrafo(repo);
+    const columnas = doble ? columnasDe(repo, repoDeGithub(repo)?.srv) : undefined;
+    grafo.innerHTML = dibujarGrafo(repo, { columnas });
+    if (github) github.innerHTML = dibujarGithub(repo, { columnas });
+    if (ghUrl) ghUrl.textContent = repoDeGithub(repo)?.url.replace(/^https?:\/\//, '') ?? 'todavía no hay repositorio';
+    if (doble) igualarEscala(anden);
     areas.innerHTML = dibujarAreas(repo);
     revisar();
   }
+  if (doble) new ResizeObserver(() => igualarEscala(anden)).observe(grafo);
 
   function escribir(cmd: string, salida: string, error: boolean) {
     const c = document.createElement('p');
@@ -81,6 +92,8 @@ function iniciar(ej: HTMLElement) {
     if (linea === 'clear') { log.innerHTML = ''; return; }
     // Comandos de la terminal que el andén no necesita: se aceptan sin hacer nada
     if (/^(cd|pwd|code|clear|git\s+--version)\b/.test(linea)) { escribir(linea, linea.startsWith('pwd') ? '/c/Users/ana/recetario' : '', false); return; }
+    // Lo que hacen Luis o la web de GitHub no se escribe en tu terminal
+    if (/^(luis|github):/.test(linea)) { escribir(linea, 'Eso no se escribe en tu terminal: es lo que hacen Luis o la web de GitHub.', true); return; }
     const r = ejecutar(repo, linea);
     escribir(linea, r.salida, r.error);
     repo = r.repo;

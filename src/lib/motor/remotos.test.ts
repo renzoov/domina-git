@@ -164,3 +164,16 @@ test('github: edit hace un commit en la web; los hashes de Luis y Ana no chocan'
   const luis = t(subido(), [`luis: git clone ${URL}`, 'luis: echo x > x', 'luis: git add .', 'luis: git commit -m "X"']);
   assert.notEqual(ana.ramas.main, luis.luis!.ramas.main);
 });
+
+test('objetivos de remotos: remoto, github, sincronizada, upstream y seguimiento', async () => {
+  const { cumple } = await import('./objetivos.ts');
+  const r = conLuis();
+  assert.ok(cumple(r, { tipo: 'remoto', nombre: 'origin', url: 'https://github.com/ana/recetario' }));
+  assert.ok(cumple(r, { tipo: 'upstream', rama: 'main', de: 'origin/main' }));
+  assert.ok(cumple(r, { tipo: 'github', rama: 'main', mensaje: 'ceviche', lineal: true }));
+  assert.ok(!cumple(r, { tipo: 'sincronizada', rama: 'main' })); // Luis empujó y Ana no lo trajo
+  const al = t(r, ['git pull']);
+  assert.ok(cumple(al, { tipo: 'sincronizada', rama: 'main' }));
+  assert.ok(cumple(al, { tipo: 'github', rama: 'main', contieneLocal: 'main' }));
+  assert.ok(cumple(al, { tipo: 'seguimiento', nombre: 'origin/postres', existe: false }));
+});

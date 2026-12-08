@@ -1,6 +1,7 @@
 // Calcula, al compilar, el estado de cada paso de un visualizador a partir de sus comandos.
 
 import { commitDeHead, ejecutar, ejecutarTodo, repoVacio, type Repo } from '../motor/motor.ts';
+import { repoDeGithub } from './dibujar.ts';
 
 export interface PasoEntrada {
   /** Línea de comando que se ejecuta en este paso */
@@ -17,6 +18,16 @@ export interface Paso {
   repo: Repo;
   /** Commit creado en este paso, para resaltarlo */
   nuevo: string | null;
+  /** Commit que llegó a GitHub en este paso (un push), para resaltarlo arriba */
+  nuevoGh?: string | null;
+}
+
+/** El commit más reciente que está en GitHub ahora y no estaba antes */
+export function nuevoEnGithub(antes: Repo, despues: Repo): string | null {
+  const a = repoDeGithub(antes)?.srv.commits ?? {};
+  const d = repoDeGithub(despues)?.srv.commits ?? {};
+  const nuevos = Object.values(d).filter((c) => !(c.id in a)).sort((x, y) => y.orden - x.orden);
+  return nuevos[0]?.id ?? null;
 }
 
 /**
@@ -30,9 +41,10 @@ export function calcularPasos(preparacion: string[], pasos: PasoEntrada[], inici
   for (const p of pasos) {
     const antes = new Set(Object.keys(repo.commits));
     const res = ejecutar(repo, p.cmd);
+    const previo = repo;
     repo = res.repo;
     const id = commitDeHead(repo);
-    r.push({ cmd: p.cmd, texto: p.texto, salida: res.salida, error: res.error, repo, nuevo: id && !antes.has(id) ? id : null });
+    r.push({ cmd: p.cmd, texto: p.texto, salida: res.salida, error: res.error, repo, nuevo: id && !antes.has(id) ? id : null, nuevoGh: nuevoEnGithub(previo, repo) });
   }
   return r;
 }
