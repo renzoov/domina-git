@@ -126,16 +126,41 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
     </div>
     <aside class="lado-practica" aria-label="Ejercicios de la lección" data-lado-practica></aside>
   </main>
+  <script is:inline>
+    // En línea (no diferido): se ejecuta antes del primer pintado, así nada salta al cargar.
+    // Con pantalla ancha la práctica va a la columna derecha, fija y con su scroll (como en domina-js);
+    // con pantalla angosta se queda al final de la lección, donde está en el HTML.
+    (function () {
+      var practica = document.getElementById('practica');
+      var lado = document.querySelector('[data-lado-practica]');
+      if (practica && lado) {
+        var origen = document.createComment('practica');
+        practica.before(origen);
+        var ancho = matchMedia('(min-width: 1440px)');
+        var ubicar = function () {
+          if (ancho.matches && practica.parentElement !== lado) lado.append(practica);
+          else if (!ancho.matches && practica.parentElement === lado) origen.after(practica);
+          lado.classList.toggle('con-practica', ancho.matches);
+        };
+        ubicar();
+        ancho.addEventListener('change', ubicar);
+      }
+      // Lecciones ya visitadas, marcadas en el menú desde el principio
+      try {
+        var p = JSON.parse(localStorage.getItem('domina-git:progreso:v1') || 'null');
+        var vistas = p && Array.isArray(p.visitadas) ? p.visitadas : [];
+        document.querySelectorAll('.parada[data-ruta]').forEach(function (el) {
+          if (vistas.indexOf(el.dataset.ruta) >= 0) el.classList.add('visitada');
+        });
+      } catch (e) {}
+    })();
+  </script>
 </Base>
 
 <script>
-  import { marcarVisitada, visitadas } from '../../../scripts/progreso';
+  import { marcarVisitada } from '../../../scripts/progreso';
   const main = document.querySelector<HTMLElement>('main[data-ruta]');
   if (main) marcarVisitada(main.dataset.ruta!);
-  const vistas = visitadas();
-  document.querySelectorAll<HTMLElement>('.parada[data-ruta]').forEach((p) => {
-    if (vistas.has(p.dataset.ruta!)) p.classList.add('visitada');
-  });
 
   // En el teléfono el menú empieza plegado
   const abrir = document.querySelector<HTMLButtonElement>('[data-abrir-menu]');
@@ -146,22 +171,6 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
     menu?.classList.toggle('abierto', !abierto);
   });
 
-  // Como en domina-js: con pantalla ancha la práctica va en la columna derecha, fija y con su scroll;
-  // con pantalla angosta vuelve al final de la lección, donde está en el HTML.
-  const practica = document.getElementById('practica');
-  const lado = document.querySelector<HTMLElement>('[data-lado-practica]');
-  if (practica && lado) {
-    const origen = document.createComment('practica');
-    practica.before(origen);
-    const ancho = matchMedia('(min-width: 1440px)');
-    const ubicar = () => {
-      if (ancho.matches && practica.parentElement !== lado) lado.append(practica);
-      else if (!ancho.matches && practica.parentElement === lado) origen.after(practica);
-      lado.classList.toggle('con-practica', ancho.matches);
-    };
-    ubicar();
-    ancho.addEventListener('change', ubicar);
-  }
 </script>
 
 <style>

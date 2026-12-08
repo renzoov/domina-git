@@ -98,6 +98,7 @@ const { titulo = '¡A practicar!' } = Astro.props;
     activar(tope());
     el.querySelector<HTMLElement>('[data-mover]')!.hidden = false;
     pasos.hidden = retos.length < 2;
+    el.classList.add('lista');
   });
 </script>
 
@@ -114,6 +115,10 @@ const { titulo = '¡A practicar!' } = Astro.props;
   .pr-cuenta.completo { color: var(--linea-3); }
   .pr-pasos { display: flex; gap: 8px; margin: 16px 0 4px; }
   .pr-pasos[hidden] { display: none; }
+  /* Antes de que corra el script: un solo ejercicio visible y el hueco de los pasos reservado,
+     para que el panel no se pinte entero y luego se encoja */
+  .practica:not(.lista) .pr-pasos { min-height: 40px; }
+  .practica:not(.lista) [data-ejercicio] ~ [data-ejercicio] { display: none; }
   .pr-paso {
     width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--main); background: var(--hondo);
     color: var(--texto); font: 400 20px/1 var(--pixel); cursor: pointer; display: grid; place-items: center;
