@@ -117,11 +117,38 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
         </section>
       )}
 
-      <nav class="vecinas" aria-label="Lecciones vecinas">
-        {anterior ? <a href={anterior.ruta} class="vecina"><span class="v-pre">Estación anterior</span>← {anterior.titulo}</a> : <span />}
-        {siguiente
-          ? <a href={siguiente.ruta} class="vecina sig"><span class="v-pre">{siguiente.seccion.slug !== s.slug ? `Sección ${siguiente.seccion.n} · ${siguiente.seccion.titulo}` : 'Siguiente estación'}</span>{siguiente.titulo} →</a>
-          : <span class="vecina proxima">{proxima ? `Siguiente estación: ${proxima.titulo} (próximamente)` : 'Fin de la línea'}</span>}
+      <nav class="vecinas" aria-label="Lecciones vecinas" style={`--color:${b.color}`}>
+        {anterior ? (
+          <a href={anterior.ruta} class="vecina ant" rel="prev">
+            <span class="v-flecha" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span>
+            <span class="v-texto">
+              <span class="v-pre">{anterior.seccion.slug !== s.slug ? `Transbordo · Sección ${anterior.seccion.n}` : 'Estación anterior'}</span>
+              <span class="v-titulo">{anterior.titulo}</span>
+            </span>
+          </a>
+        ) : (
+          <a href={`/${b.slug}`} class="vecina ant">
+            <span class="v-flecha" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span>
+            <span class="v-texto"><span class="v-pre">Inicio de la línea</span><span class="v-titulo">Todas las estaciones</span></span>
+          </a>
+        )}
+        {siguiente ? (
+          <a href={siguiente.ruta} class="vecina sig" rel="next">
+            <span class="v-texto">
+              <span class="v-pre">{siguiente.seccion.slug !== s.slug ? `Transbordo · Sección ${siguiente.seccion.n} · ${siguiente.seccion.titulo}` : 'Próxima estación'}</span>
+              <span class="v-titulo">{siguiente.titulo}</span>
+            </span>
+            <span class="v-flecha" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </a>
+        ) : (
+          <span class="vecina sig cerrada">
+            <span class="v-texto">
+              <span class="v-pre">{proxima ? 'Próxima estación · en obras' : 'Fin de la línea'}</span>
+              <span class="v-titulo">{proxima ? proxima.titulo : '¡Llegaste al final!'}</span>
+            </span>
+            <span class="v-flecha" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></span>
+          </span>
+        )}
       </nav>
     </div>
     <aside class="lado-practica" aria-label="Ejercicios de la lección" data-lado-practica></aside>
@@ -296,9 +323,41 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
   .lias summary::marker { color: #FF8A87; }
   .lias details p { margin: 8px 0 0; color: var(--cuerpo); }
 
-  .vecinas { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 56px; padding-top: 20px; border-top: 2px solid var(--borde); max-width: var(--medida); }
-  .vecina { font: 400 22px/1.2 var(--pixel); text-decoration: none; }
-  .vecina.sig { margin-left: auto; text-align: right; }
-  .v-pre { display: block; font: 400 13px/1.4 var(--mono); color: var(--tenue); margin-bottom: 2px; }
-  .vecina.proxima { margin-left: auto; color: var(--tenue); }
+  /* Vecinas: dos carteles de andén. El de la próxima estación va en el color de la línea y con
+     más peso; el de la anterior, apagado. Fondo teñido y borde fino, nunca subrayado. */
+  .vecinas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 14px; margin-top: 56px; }
+  .vecina {
+    --c: var(--tenue);
+    display: flex; align-items: center; gap: 16px; min-height: 92px; padding: 16px 18px;
+    border-radius: 12px; text-decoration: none !important; color: var(--texto);
+    background: color-mix(in srgb, var(--c) 7%, var(--hondo));
+    border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+    transition: border-color .15s, background-color .15s, box-shadow .15s;
+  }
+  .vecina.sig { --c: var(--color); justify-content: space-between; text-align: right; }
+  a.vecina:hover { background: color-mix(in srgb, var(--c) 13%, var(--hondo)); border-color: color-mix(in srgb, var(--c) 70%, transparent); color: var(--texto); }
+  a.vecina.sig:hover { box-shadow: 0 0 22px color-mix(in srgb, var(--c) 18%, transparent); }
+  a.vecina:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
+  .v-texto { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .sig .v-texto { align-items: flex-end; }
+  .v-pre { font: 400 16px/1.1 var(--pixel); letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
+  .ant .v-pre { color: var(--tenue); }
+  .v-titulo { font: 400 25px/1.15 var(--pixel); color: var(--texto); overflow-wrap: anywhere; }
+  .ant .v-titulo { font-size: 22px; color: var(--cuerpo); }
+  .v-flecha {
+    flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); color: var(--c);
+    transition: transform .15s;
+  }
+  .sig .v-flecha { background: var(--c); border-color: var(--c); color: var(--hondo); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
+  .v-flecha svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  a.sig:hover .v-flecha { transform: translateX(4px); }
+  a.ant:hover .v-flecha { transform: translateX(-4px); }
+  .vecina.cerrada { --c: var(--tenue); border-style: dashed; }
+  .cerrada .v-titulo { color: var(--tenue); }
+  .cerrada .v-flecha { background: transparent; border-color: color-mix(in srgb, var(--c) 45%, transparent); color: var(--tenue); box-shadow: none; }
+  @media (max-width: 700px) {
+    .vecinas { grid-template-columns: minmax(0, 1fr); }
+    .vecina.sig { order: -1; }
+  }
 </style>
