@@ -1,0 +1,45 @@
+---
+// Portada de cada bloque disponible. Provisional: la versión con el mapa de metro como menú llega después.
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { BLOQUES, ruta, type Bloque } from '../data/temario';
+
+export function getStaticPaths() {
+  return BLOQUES.filter((b) => b.disponible).map((b) => ({ params: { bloque: b.slug }, props: { b } }));
+}
+
+interface Props { b: Bloque }
+const { b } = Astro.props;
+const publicadas = new Set((await getCollection('lecciones')).map((l) => ruta(l.data.bloque, l.data.seccion, l.data.tema)));
+---
+<Base titulo={`Línea ${b.titulo} · domina.git`} descripcion={`Todas las estaciones de la línea ${b.titulo}.`} bloque={b.slug} intensidad={0.16}>
+  <main id="contenido" class="portada" style={`--color:${b.color}`}>
+    <h1>Línea {b.titulo}</h1>
+    <ol class="secciones">
+      {b.secciones.map((s) => (
+        <li class:list={['seccion', { opcional: s.opcional }]}>
+          <h2><span class="n">{s.n}</span> {s.titulo}{s.opcional && <small> · opcional</small>}</h2>
+          <ol>
+            {s.lecciones.map((l) => {
+              const r = ruta(b.slug, s.slug, l.slug);
+              return <li>{publicadas.has(r) ? <a href={r}>{l.titulo}</a> : <span class="proxima">{l.titulo}</span>}</li>;
+            })}
+          </ol>
+        </li>
+      ))}
+    </ol>
+  </main>
+</Base>
+
+<style>
+  .portada { max-width: 1100px; margin: 0 auto; padding: 36px 28px 80px; }
+  h1 { font-size: 64px; margin-bottom: 24px; }
+  .secciones { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .seccion { background: rgba(29, 31, 35, .92); border: 2px solid var(--borde); border-top: 6px solid var(--color); border-radius: var(--radio); padding: 14px 18px; }
+  .seccion.opcional { border-top-style: dashed; }
+  h2 { font-size: 28px; }
+  .n { color: var(--tenue); }
+  small { font-size: 18px; color: var(--tenue); }
+  .seccion ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: var(--cuerpo); }
+  .proxima { color: var(--tenue); }
+</style>

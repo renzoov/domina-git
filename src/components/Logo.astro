@@ -1,0 +1,26 @@
+---
+interface Props { compacto?: boolean }
+const { compacto = false } = Astro.props;
+---
+<a class="logo" href="/" aria-label="domina.git, inicio">
+  <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+    <rect x="1.5" y="1.5" width="37" height="37" rx="9" fill="#0E0F11" stroke="#F5A524" stroke-width="3" />
+    <path d="M15 31V9" stroke="#F5A524" stroke-width="5" stroke-linecap="round" />
+    <path d="M15 23c0-7 11-5 11-13" stroke="#5B9DFF" stroke-width="5" fill="none" stroke-linecap="round" />
+    <circle cx="15" cy="30" r="3.6" fill="#FFFFFF" />
+    <circle cx="26" cy="10" r="3.6" fill="#FFFFFF" />
+  </svg>
+  <span class="texto">
+    <b>domina<span>.</span>git</b>
+    {!compacto && <small>GIT PASO A PASO</small>}
+  </span>
+</a>
+
+<style>
+  .logo { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; color: var(--texto); }
+  .logo svg { flex: none; }
+  .texto { display: flex; flex-direction: column; line-height: 1; }
+  b { font: 400 32px/1 var(--pixel); }
+  b span { color: var(--main); }
+  small { font: 600 10px/1 var(--mono); letter-spacing: .2em; color: var(--enlace); margin-top: 3px; }
+</style>

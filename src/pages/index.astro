@@ -1,11 +1,26 @@
 ---
-import Welcome from '../components/Welcome.astro';
-import Layout from '../layouts/Layout.astro';
-
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+// Portada provisional del recorrido vertical. La definitiva usa el mapa de metro como menú del curso.
+import Base from '../layouts/Base.astro';
 ---
+<Base titulo="domina.git · Git paso a paso" descripcion="Curso de Git, GitHub y GitHub Actions en español, con un visualizador paso a paso de lo que pasa dentro de tu repositorio." intensidad={0.2}>
+  <main id="contenido" class="hero">
+    <p class="kicker">GIT · GITHUB · ACTIONS</p>
+    <h1>Entiende Git<br />viendo cómo se mueve</h1>
+    <p class="bajada">Cada comando, paso a paso: las ramas son líneas de metro, los commits son estaciones y HEAD te dice dónde estás.</p>
+    <a class="empezar" href="/git/ramas/crear-y-cambiar">Prueba una lección →</a>
+    <p class="nota">Recorrido vertical: por ahora solo está publicada «Crear y cambiar de rama».</p>
+  </main>
+</Base>
 
-<Layout>
-	<Welcome />
-</Layout>
+<style>
+  .hero { max-width: 900px; margin: 0 auto; padding: 12vh 28px 80px; }
+  .kicker { font: 400 22px/1 var(--pixel); color: var(--main); letter-spacing: .2em; margin: 0; }
+  h1 { font-size: clamp(52px, 9vw, 96px); margin: 14px 0 18px; }
+  .bajada { font-size: 17px; color: var(--cuerpo); max-width: 60ch; }
+  .empezar {
+    display: inline-block; margin-top: 18px; padding: 12px 22px; border-radius: 999px;
+    background: var(--main); color: var(--hondo); text-decoration: none; font: 400 24px/1 var(--pixel);
+  }
+  .empezar:hover { color: var(--hondo); filter: brightness(1.08); }
+  .nota { margin-top: 28px; color: var(--tenue); font-size: 13px; }
+</style>

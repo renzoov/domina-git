@@ -1,0 +1,203 @@
+---
+titulo: Crear y cambiar de rama
+bloque: git
+seccion: ramas
+tema: crear-y-cambiar
+minutos: 12
+resumen: Cómo crear ramas con git branch, moverte entre ellas con git switch, hacer las dos cosas a la vez con git switch -c, y qué les pasa a tus archivos cada vez que cambias de rama.
+intro: 'Ya sabes que una rama es solo una etiqueta que apunta a un commit. Ahora toca usarlas: vas a abrir una línea nueva para trabajar en los postres del recetario sin tocar <code>main</code>, viajar entre líneas con <code>git switch</code> y ver qué pasa con tus archivos cada vez que cambias de andén.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Sigue el cartel rojo <b>HEAD</b>: marca dónde estás. Fíjate en qué comandos lo mueven y cuáles no, y en cómo cambia el <b>directorio de trabajo</b> cuando HEAD salta de una línea a otra.'
+comandos:
+  - comando: git branch <nombre>
+    que: Crea una rama que apunta al commit actual. <b>No</b> te cambia de rama.
+    antidoto: '<code>git branch -d &lt;nombre&gt;</code> la borra (lo verás en «Borrar y renombrar ramas»).'
+  - comando: git branch
+    que: Lista las ramas; el asterisco marca en la que estás.
+  - comando: git switch <rama>
+    que: Te cambia a esa rama. HEAD pasa a apuntar a ella y tus archivos se ponen como en su último commit.
+    antidoto: '<code>git switch -</code> te devuelve a la rama en la que estabas antes.'
+  - comando: git switch -c <nombre>
+    que: Crea la rama y te cambia a ella en un solo paso.
+sintomas:
+  - sintoma: 'Hice commits pensando que estaba en mi rama nueva, pero estaban en <code>main</code>'
+    solucion: 'Seguramente creaste la rama con <code>git branch</code> y olvidaste cambiarte. Mira siempre <code>git status</code> antes de confirmar: su primera línea dice en qué rama estás. Para mover esos commits a otra rama hay un escenario completo en «Deshacer sin miedo».'
+  - sintoma: '<code>git switch</code> se niega: «Los cambios locales… serían sobrescritos»'
+    solucion: 'Tienes cambios sin confirmar en un archivo que también es distinto en la otra rama. Git no los pisa. Confírmalos con un commit (o guárdalos aparte con <code>git stash</code>, que verás en «Herramientas») y vuelve a intentarlo.'
+  - sintoma: 'Cambié de rama y desapareció un archivo'
+    solucion: 'No se perdió: ese archivo está confirmado en la otra rama. Vuelve a ella con <code>git switch</code> y reaparece. Lo que solo vive en tu carpeta sin confirmar, en cambio, sí conviene confirmarlo antes de hacer limpiezas.'
+  - sintoma: '«fatal: referencia no válida» al hacer <code>git switch</code>'
+    solucion: 'Esa rama no existe (revisa mayúsculas y guiones con <code>git branch</code>). Si querías crearla, usa <code>git switch -c</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-crear-y-cambiar"
+  preparacion={[
+    'git init',
+    'echo "Recetario" > index.html',
+    'git add index.html',
+    'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html',
+    'git add ceviche.html',
+    'git commit -m "Añade la receta de ceviche"',
+  ]}
+  inicio="El recetario tiene dos commits en <code>main</code>. HEAD apunta a <code>main</code>: estás en esa línea."
+  pasos={[
+    { cmd: 'git branch postres', texto: 'Aparece una etiqueta nueva, <code>postres</code>, en el mismo commit. Pero HEAD <b>no se movió</b>: crear una rama no te lleva a ella.' },
+    { cmd: 'git branch', texto: 'La lista lo confirma: el asterisco sigue en <code>main</code>.' },
+    { cmd: 'git switch postres', texto: 'Ahora sí: HEAD salta a <code>postres</code>. Tus archivos no cambian porque las dos ramas apuntan al mismo commit.' },
+    { cmd: 'echo "Tres leches" > postres.html', texto: 'Creas un archivo. De momento solo existe en tu carpeta, sin seguimiento.' },
+    { cmd: 'git add postres.html', texto: 'Lo preparas para el próximo commit.' },
+    { cmd: 'git commit -m "Añade la página de postres"', texto: 'Nuevo commit. La rama en la que estás, <code>postres</code>, avanza con él. <code>main</code> se queda en su estación.' },
+    { cmd: 'git switch main', texto: 'Vuelves a <code>main</code>. Mira el directorio de trabajo: <code>postres.html</code> <b>desapareció</b>, porque el commit de <code>main</code> no lo tiene. Sigue a salvo en el commit de <code>postres</code>.' },
+    { cmd: 'git switch -c bebidas', texto: 'Crear y cambiar en un solo paso: nace <code>bebidas</code> en el commit de <code>main</code> y HEAD ya está en ella.' },
+    { cmd: 'echo "Chicha morada" > bebidas.html', texto: 'Un archivo nuevo, ahora en la línea de bebidas.' },
+    { cmd: 'git add bebidas.html', texto: 'Al staging.' },
+    { cmd: 'git commit -m "Añade la página de bebidas"', texto: 'Ahora hay dos líneas que salen de la misma estación. Ninguna sabe nada de la otra: cada una guarda su propio trabajo.' },
+  ]}
+/>
+
+## Crear una rama: `git branch`
+
+`git branch postres` hace una sola cosa: pega una etiqueta nueva llamada `postres` en el commit donde estás. No copia archivos ni crea carpetas, y **no te cambia de rama**. Por eso es tan rápida: crear una rama cuesta lo mismo con diez archivos que con diez mil.
+
+Sin nombre, `git branch` lista las ramas y marca con `*` la actual:
+
+```
+* main
+  postres
+```
+
+Para el nombre, usa minúsculas y guiones (`menu-otono`, `arreglo-titulo`). No puede llevar espacios ni dos puntos seguidos (`..`).
+
+## Cambiar de rama: `git switch`
+
+`git switch postres` mueve **HEAD** a la rama `postres`. Desde ese momento:
+
+- Tus archivos quedan como en el último commit de `postres`.
+- Los commits que hagas harán avanzar `postres`, no `main`.
+
+Esa segunda idea es la clave de todo el trabajo con ramas: **un commit nuevo solo mueve la rama a la que apunta HEAD**. Las demás se quedan quietas.
+
+## Las dos cosas a la vez: `git switch -c`
+
+Casi siempre que creas una rama es para ponerte a trabajar en ella. `git switch -c bebidas` (la `c` es de *create*) hace las dos cosas de una vez. Es la forma más habitual de empezar algo nuevo.
+
+## Qué les pasa a tus archivos al cambiar de rama
+
+Al cambiar de rama, Git pone tus archivos como en el commit de destino. Hay tres casos:
+
+1. **Archivos confirmados que son distintos en la otra rama**: se reemplazan, o desaparecen si allí no existen. No se pierden: siguen guardados en su commit y vuelven cuando regresas.
+2. **Cambios sin confirmar que no chocan**: viajan contigo. Si editaste algo que es igual en las dos ramas, o creaste un archivo nuevo sin seguimiento, lo encontrarás igual en la otra rama.
+3. **Cambios sin confirmar que chocan**: si modificaste un archivo que también es distinto en la otra rama, Git **se niega a cambiar** para no pisar tu trabajo.
+
+El tercer caso asusta la primera vez, pero es Git protegiéndote:
+
+<Visualizador
+  id="viz-switch-se-niega"
+  titulo="Cuando Git se niega"
+  preparacion={[
+    'git init',
+    'echo "Recetario" > index.html',
+    'git add index.html',
+    'git commit -m "Primera versión"',
+    'git switch -c postres',
+    'echo "Sección de postres" >> index.html',
+    'git commit -am "Enlaza los postres desde la portada"',
+    'git switch main',
+  ]}
+  inicio="<code>index.html</code> es distinto en cada rama: en <code>postres</code> tiene una línea más. Estás en <code>main</code>."
+  pasos={[
+    { cmd: 'echo "Sección de bebidas" >> index.html', texto: 'Editas <code>index.html</code> en <code>main</code> y no confirmas el cambio.' },
+    { cmd: 'git switch postres # falla', texto: 'Git se niega. Para cambiar de rama tendría que reemplazar <code>index.html</code> por la versión de <code>postres</code>, y tu cambio sin confirmar se perdería.' },
+    { cmd: 'git commit -am "Enlaza las bebidas desde la portada"', texto: 'Confirmas el cambio. Ahora está guardado en un commit de <code>main</code>.' },
+    { cmd: 'git switch postres', texto: 'Ahora sí puedes cambiar: no hay nada sin guardar que se pueda perder.' },
+  ]}
+/>
+
+<Terminal codigo={`
+$ git switch -c postres
+Cambiado a nueva rama 'postres'
+$ echo "Tres leches" > postres.html
+$ git add postres.html
+$ git commit -m "Añade la página de postres"
+[postres 3f2a9c1] Añade la página de postres
+ 1 file changed, 1 insertion(+)
+ create mode 100644 postres.html
+$ git switch main
+Cambiado a rama 'main'
+$ ls
+# postres.html ya no aparece: está guardado en la rama postres
+ceviche.html  index.html
+$ git branch
+  bebidas
+* main
+  postres
+`} />
+
+Tu hash será distinto: depende de tu nombre, la fecha y el contenido. Si Git te responde en inglés, verás `Switched to a new branch 'postres'`; significa lo mismo.
+
+<BajoElCapo titulo="Una rama es un archivo de texto de 41 bytes">
+
+Dentro de tu repositorio, cada rama es un archivo en `.git/refs/heads/` que contiene un hash:
+
+```
+$ cat .git/refs/heads/postres
+3f2a9c1e8d0b7a6f5e4d3c2b1a0f9e8d7c6b5a49
+```
+
+Y HEAD es otro archivo, `.git/HEAD`, que normalmente no contiene un hash sino el nombre de una rama:
+
+```
+$ cat .git/HEAD
+ref: refs/heads/main
+```
+
+`git switch postres` reescribe esa línea para que diga `refs/heads/postres`, y luego actualiza tus archivos. Hacer un commit escribe el hash nuevo en el archivo de la rama a la que apunta HEAD. No hay más magia que esa.
+
+</BajoElCapo>
+
+## ¿Y `git checkout`?
+
+En tutoriales y respuestas antiguas verás `git checkout postres` y `git checkout -b postres`. Hacen lo mismo que `git switch postres` y `git switch -c postres`. El problema es que `checkout` hacía demasiadas cosas: también servía para descartar cambios en archivos, y un error de tipeo podía borrar trabajo. Por eso Git separó sus funciones en `switch` (cambiar de rama) y `restore` (restaurar archivos). Usa `switch`: es más clara y más segura.
+
+<Ejercicios>
+  <Opciones
+    id="ramas-crear-donde-estas"
+    pregunta="Acabas de ejecutar <code>git branch arreglo</code>. ¿En qué rama estás ahora?"
+    grafo={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión"', 'git branch arreglo']}
+    opciones={['En <code>main</code>', 'En <code>arreglo</code>', 'En las dos a la vez', 'En ninguna: HEAD quedó desacoplado']}
+    correcta={0}
+    explicacion="<code>git branch</code> solo crea la etiqueta. Fíjate en el grafo: el cartel HEAD sigue junto a <code>main</code>. Para ir a la rama nueva falta <code>git switch arreglo</code> (o crearla directamente con <code>git switch -c arreglo</code>)."
+  />
+  <Opciones
+    id="ramas-crear-archivo-desaparece"
+    pregunta="Estás en <code>postres</code>, donde confirmaste <code>postres.html</code>. <code>main</code> no tiene ese archivo. Si ejecutas <code>git switch main</code>, ¿qué pasa con <code>postres.html</code>?"
+    opciones={['Desaparece de tu carpeta, pero sigue guardado en el commit de <code>postres</code>', 'Se borra para siempre', 'Se queda en tu carpeta como archivo sin seguimiento', 'Git se niega a cambiar de rama']}
+    correcta={0}
+    explicacion="Al cambiar de rama, tus archivos quedan como en el commit de destino, y ese commit no tiene <code>postres.html</code>. Como estaba confirmado, no se pierde: vuelve en cuanto regresas a <code>postres</code>."
+  />
+  <EscribeComando
+    id="ramas-crear-switch-c"
+    enunciado="Crea una rama llamada <code>titulo-nuevo</code> y cámbiate a ella con un solo comando."
+    respuestas={['git switch -c titulo-nuevo', 'git switch --create titulo-nuevo']}
+    alternativas={[{ respuesta: 'git checkout -b titulo-nuevo', comentario: 'Funciona, pero es la forma antigua. Hoy se usa git switch -c.' }]}
+    pista="Es <code>git switch</code> con la opción que crea la rama (la inicial de <i>create</i>)."
+    explicacion="<code>git switch -c titulo-nuevo</code> crea la etiqueta en el commit actual y mueve HEAD a ella."
+  />
+  <EscribeComando
+    id="ramas-crear-volver-main"
+    enunciado="Estás en la rama <code>bebidas</code>. Vuelve a <code>main</code>."
+    respuestas={['git switch main']}
+    alternativas={[{ respuesta: 'git checkout main', comentario: 'Funciona, pero hoy se prefiere git switch para cambiar de rama.' }]}
+    pista="El mismo comando que usas para cambiar a cualquier rama que ya existe."
+    explicacion="<code>git switch main</code> mueve HEAD a <code>main</code> y pone tus archivos como en su último commit."
+  />
+</Ejercicios>

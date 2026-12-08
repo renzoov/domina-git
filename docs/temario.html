@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>domina.git — temario v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#141518;--deep:#0E0F11;--surf:#1D1F23;--line:#2C2F35;--line2:#3A3E46;--text:#F1F2F4;--body:#CDD0D6;--muted:#9CA1AA;--git:#F5A524;--gh:#5B9DFF;--act:#45C08A;--proy:#B48CF0;--head:#F25F5C;--code:#FFCB6B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--deep);color:var(--text);font:15px/1.6 'IBM Plex Mono',monospace;
+ background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),radial-gradient(1100px 380px at 50% -8%,rgba(245,165,36,.15),transparent 70%)}
+.wrap{max-width:1240px;margin:0 auto;padding:32px 28px 80px}
+header{display:flex;align-items:center;gap:14px;border-bottom:4px solid var(--git);padding-bottom:18px}
+.marca{display:flex;flex-direction:column;line-height:1}
+.marca b{font:400 34px 'VT323'} .marca b span{color:var(--git)} .marca small{font-size:10px;letter-spacing:2px;color:#9CC2FF}
+h1{font:400 56px/1 'VT323';margin:28px 0 8px}
+h2{font:400 38px/1 'VT323';margin:48px 0 6px}
+h3{font:400 26px/1.1 'VT323';margin:0}
+p{color:var(--body);max-width:900px}
+code{color:var(--code);background:#26292F;padding:0 5px;border-radius:4px}
+.mapa{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:12px;margin-top:22px}
+.mapa svg{width:100%;height:auto;display:block}
+.leyenda{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--muted);padding:6px 10px 2px}
+.leyenda i{display:inline-block;width:22px;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.bloque-tit{display:flex;align-items:center;gap:12px}
+.bloque-tit .pill{font:400 22px 'VT323';padding:2px 12px;border-radius:999px;color:var(--deep)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px;margin-top:16px}
+.sec{background:var(--surf);border:2px solid var(--line);border-radius:12px;padding:16px 18px;border-top-width:6px}
+.sec .num{font:400 20px 'VT323';color:var(--muted)}
+.sec ol{margin:10px 0 0;padding-left:22px;color:var(--body);font-size:14px}
+.sec li{margin:3px 0}
+.sec .meta{margin-top:10px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:4px;margin-right:4px}
+.t-proy{background:rgba(180,140,240,.16);color:#D3BBFA}
+.t-esc{background:rgba(242,95,92,.16);color:#FFA9A7}
+.t-nuevo{background:rgba(69,192,138,.18);color:#8FE0BC}
+.t-opc{background:rgba(156,161,170,.16);color:var(--body)}
+.ligero{opacity:.92}
+.dudas{background:var(--bg);border:2px dashed var(--head);border-radius:14px;padding:18px 22px;margin-top:20px}
+.dudas ol{color:var(--body);padding-left:22px} .dudas li{margin:8px 0} .dudas b{color:var(--text)}
+.tabla{overflow-x:auto;margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surf);border:2px solid var(--line);border-radius:12px;overflow:hidden}
+th{font:400 20px 'VT323';text-align:left;color:var(--muted);padding:10px 12px;border-bottom:2px solid var(--line)}
+td{padding:9px 12px;border-bottom:1px solid var(--line);color:var(--body);vertical-align:top}
+td:first-child{color:var(--text);white-space:nowrap}
+.est{display:inline-block;font-size:11px;padding:1px 7px;border-radius:4px;margin-right:6px}
+.e-obs{background:rgba(242,95,92,.18);color:#FFA9A7}.e-ant{background:rgba(245,165,36,.18);color:#FFCB6B}.e-cam{background:rgba(91,157,255,.18);color:#A9C8FF}.e-nue{background:rgba(180,140,240,.18);color:#D3BBFA}.e-ok{background:rgba(69,192,138,.18);color:#8FE0BC}
+.fuentes{font-size:13px;color:var(--muted)}
+footer{margin-top:40px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <svg width="44" height="44" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="37" rx="9" fill="#0E0F11" stroke="#F5A524" stroke-width="3"/><path d="M15 31V9" stroke="#F5A524" stroke-width="5" stroke-linecap="round"/><path d="M15 23c0-7 11-5 11-13" stroke="#5B9DFF" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="15" cy="30" r="3.6" fill="#fff"/><circle cx="26" cy="10" r="3.6" fill="#fff"/></svg>
+  <div class="marca"><b>domina<span>.</span>git</b><small>GIT PASO A PASO</small></div>
+</header>
+
+<h1>Temario (v2, aprobado)</h1>
+<p>Tres líneas de metro, una por bloque. Cada estación del mapa es una <b>sección</b>; debajo, las lecciones de cada una. Git y GitHub van detallados; Actions, en borrador ligero (se afinará cuando le toque). <b>Versión 2:</b> temas revisados por vigencia (12/2026), recorrido por las pestañas de GitHub y una sección para colaborar en repos ajenos. Los libros solo sirvieron para orientar el orden: el contenido será propio.</p>
+
+<div class="mapa">
+  <svg id="mapa" viewBox="0 0 1200 470" role="img" aria-label="Mapa de metro del curso: línea Git (secciones 0 a 7), línea GitHub (8 a 15) y línea Actions (16 a 21)"></svg>
+  <div class="leyenda">
+    <span><i style="background:var(--git)"></i>Línea Git</span>
+    <span><i style="background:var(--gh)"></i>Línea GitHub</span>
+    <span><i style="background:var(--act)"></i>Línea Actions</span>
+    <span><i style="background:var(--proy);height:4px"></i>el proyecto continuo avanza aquí</span>
+    <span>○ discontinua = sección opcional</span>
+  </div>
+</div>
+
+<div id="bloques"></div>
+
+<h2>Revisión de vigencia (diciembre 2026)</h2>
+<div class="tabla">
+<table>
+<thead><tr><th>Tema</th><th>Situación</th><th>Qué hace el curso</th></tr></thead>
+<tbody>
+<tr><td><code>git checkout</code> para todo</td><td><span class="est e-ant">anticuado</span> Desde 2025, <code>switch</code> y <code>restore</code> ya no se consideran experimentales.</td><td>Se enseñan <code>switch</code> y <code>restore</code>; <code>checkout</code> solo se menciona para entender tutoriales viejos.</td></tr>
+<tr><td>Rama <code>master</code></td><td><span class="est e-cam">cambiando</span> Git 3.0 (sin fecha cerrada) usará <code>main</code> por defecto, SHA-256 y quitará <code>git whatchanged</code>.</td><td>Configurar <code>init.defaultBranch main</code> desde el inicio y un recuadro "Git 3.0 viene en camino". El visualizador usa hashes cortos, que valen igual con SHA-256.</td></tr>
+<tr><td>Usuario y contraseña en HTTPS</td><td><span class="est e-obs">obsoleto</span> GitHub no acepta contraseñas desde 2021.</td><td>Git Credential Manager (viene con Git para Windows), <code>gh auth login</code> o SSH.</td></tr>
+<tr><td>"Evita <code>git pull</code>" (Head First)</td><td><span class="est e-cam">matizado</span> Hoy se configura <code>pull.rebase</code> o <code>pull.ff only</code>.</td><td>Se enseña <code>fetch</code> + <code>merge</code> para entender, y luego <code>pull</code> bien configurado.</td></tr>
+<tr><td>Projects (classic)</td><td><span class="est e-obs">retirado</span> Eliminado de GitHub.com en 2024.</td><td>Solo el Projects actual (tablero, tabla y roadmap).</td></tr>
+<tr><td>Protección de ramas clásica</td><td><span class="est e-cam">reemplazándose</span> Los rulesets cubren lo mismo y más.</td><td>Rulesets como opción principal; la protección clásica se menciona porque sigue existiendo.</td></tr>
+<tr><td>Git Flow</td><td><span class="est e-ant">desaconsejado para web</span> Su propio autor (2020) recomienda flujos más simples para entrega continua.</td><td>GitHub Flow y trunk-based como recomendados; Git Flow como contexto para software con versiones.</td></tr>
+<tr><td>Pestaña "Security"</td><td><span class="est e-cam">renombrada</span> Ahora es "Security and quality" (2026).</td><td>Sección 14 con el nombre y la organización actuales.</td></tr>
+<tr><td>Pestaña "Agents"</td><td><span class="est e-nue">nueva</span> Aparece desde enero de 2026 cuando está activo el agente de Copilot.</td><td>Lección explicativa en la sección 15.</td></tr>
+<tr><td>PR apilados (stacked PRs)</td><td><span class="est e-nue">nuevo</span> Disponibles para todos desde octubre de 2026.</td><td>Lección opcional en Pull requests.</td></tr>
+<tr><td>Precios de Actions</td><td><span class="est e-cam">cambiando</span> Bajaron los runners alojados en 2026; el cobro por runners propios está pospuesto.</td><td>La lección de costos se escribe al final y se revisa al publicarla.</td></tr>
+<tr><td>Acciones por etiqueta (<code>@v4</code>)</td><td><span class="est e-cam">matizado</span> Hoy se recomienda fijarlas por SHA por seguridad.</td><td>Se enseña desde la primera acción del Marketplace.</td></tr>
+<tr><td>Resto del bloque Git</td><td><span class="est e-ok">vigente</span> Ramas, merge, rebase, stash, tags, bisect, blame, reflog y hooks no cambian.</td><td>Sin cambios.</td></tr>
+</tbody></table>
+</div>
+
+<h2>Profundidad por pestaña de GitHub</h2>
+<div class="tabla">
+<table>
+<thead><tr><th>Pestaña</th><th>Profundidad</th><th>Dónde</th></tr></thead>
+<tbody>
+<tr><td>Code</td><td><span class="est e-ok">a fondo</span></td><td>9 (y todo el bloque)</td></tr>
+<tr><td>Issues</td><td><span class="est e-ok">a fondo</span> crear, editar, resolver y cerrar</td><td>10</td></tr>
+<tr><td>Pull requests</td><td><span class="est e-ok">a fondo</span></td><td>11 y 12</td></tr>
+<tr><td>Agents</td><td><span class="est e-cam">explicativo</span> qué es y cómo revisar lo que hace</td><td>15</td></tr>
+<tr><td>Actions</td><td><span class="est e-ok">a fondo</span> (es el bloque 3)</td><td>16–21</td></tr>
+<tr><td>Projects</td><td><span class="est e-nue">intermedio</span> tablero, campos y automatización</td><td>13</td></tr>
+<tr><td>Wiki</td><td><span class="est e-cam">explicativo</span> qué es y cuándo usarla frente a docs en el repo</td><td>9</td></tr>
+<tr><td>Security and quality</td><td><span class="est e-nue">intermedio</span> Dependabot y secretos a fondo; code scanning explicativo</td><td>14</td></tr>
+<tr><td>Insights</td><td><span class="est e-cam">explicativo</span> con el gráfico de red como puente al visualizador</td><td>9</td></tr>
+<tr><td>Settings</td><td><span class="est e-nue">intermedio</span> lo esencial en 9; colaboradores en 12; rulesets en 11; Pages en 15; secrets en 18</td><td>repartido</td></tr>
+<tr><td>Discussions <span style="color:var(--muted)">(si está activa)</span></td><td><span class="est e-cam">explicativo</span></td><td>9</td></tr>
+</tbody></table>
+</div>
+
+<h2>Dudas abiertas</h2>
+<div class="dudas">
+<p style="margin-top:0">Son las preguntas que te haré una a una después de que revises el borrador:</p>
+<ol>
+  <li><b>Remotos:</b> los puse al <b>inicio de GitHub</b> (sección 8). La alternativa es cerrarlos en el bloque Git con un remoto genérico.</li>
+  <li><b>"Por dentro de Git"</b> (sección 7): ¿sección opcional al final del bloque Git, o repartida como recuadros "bajo el capó" dentro de cada lección?</li>
+  <li><b>Tags:</b> en "Herramientas" (Git) y se retoman en Releases (GitHub). ¿O solo en uno de los dos?</li>
+  <li><b>Hooks locales:</b> una lección en Herramientas que sirva de puente hacia Actions. ¿Entran?</li>
+  <li><b>Agents (IA):</b> lo dejé explicativo en "GitHub a fondo". ¿Merece más peso, o incluso un bloque propio más adelante?</li>
+  <li><b>Proyecto continuo:</b> ¿qué construye el alumno? Propuesta: una web estática sencilla (un <i>recetario</i>), para que lo importante sea el historial, no el código.</li>
+  <li><b>Profundidad de Actions:</b> ¿llegamos a acciones propias, workflows reutilizables y runners propios (sección 21), o paramos en CI/CD para un proyecto personal?</li>
+  <li><b>Submódulos y worktrees:</b> son temas de nicho. ¿Lección opcional o fuera del curso?</li>
+</ol>
+</div>
+
+<h2>Fuentes consultadas</h2>
+<p class="fuentes">PG = Pro Git (ES) · HF = Head First Git · AG = Aprendiendo Git (ES) · BG = Beginning Git and GitHub (2.ª ed.) · LGA = Learning GitHub Actions · GAA = GitHub Actions in Action · MGA = Mastering GitHub Actions. Las referencias por sección indican de dónde salió el orden, no contenido copiado.</p>
+
+<footer>Borrador generado para revisión · domina-git · 2026-12-08</footer>
+</div>
+
+<script>
+const B = [
+ { id:'git', nombre:'Bloque 1 · Git', color:'#F5A524', detalle:true, secciones:[
+  { n:0, t:'Terminal mínima', opc:true, l:['Qué es una terminal y por qué usarla','Moverse: pwd, ls, cd','Crear, mover y borrar: mkdir, touch, mv, rm','Abrir tu editor desde la terminal (code .)'], f:'HF intro y cap. 1 · AG "Git y la línea de comandos"' },
+  { n:1, t:'Primeros commits', proy:'nace el proyecto: git init del recetario', l:['Qué es el control de versiones y por qué Git','Instalar y configurar Git (nombre, correo, editor, rama main)','Tu primer repositorio: git init y la carpeta .git','Las tres áreas: trabajo, staging y repositorio (git status)','Tu primer commit: git add y git commit','Qué es de verdad un commit: foto, hash y padre','Buenos mensajes de commit','Ignorar archivos: .gitignore'], f:'PG 1–2 · HF 1 · AG "Un poco de teoría", "Trabajando en local" · BG 1–5' },
+  { n:2, t:'Ver la historia', l:['git log y sus formatos (--oneline, --graph, --all)','git show: abrir un commit','git diff: trabajo, staging y entre commits','Nombrar commits: hashes cortos, HEAD~1, HEAD^'], f:'PG 2.3 · HF 3 · BG 4' },
+  { n:3, t:'Deshacer sin miedo', esc:['Commit en la rama equivocada','reset --hard por error: rescátalo con reflog'], l:['Descartar cambios del trabajo: git restore','Sacar del staging: git restore --staged','Corregir el último commit: --amend','Borrar y renombrar archivos: git rm, git mv','Deshacer publicando: git revert','Deshacer reescribiendo: git reset (soft, mixed, hard)','reflog: la red de seguridad'], f:'PG 2.4, 7.7 · HF 4 · AG "deshacer", "Errores comunes"' },
+  { n:4, t:'Ramas', proy:'primera rama de funcionalidad del recetario', esc:['Conflicto a medio resolver'], l:['Qué es una rama: una etiqueta que se mueve','Crear y cambiar de rama: git switch','HEAD desacoplado (detached HEAD)','Fusionar: fast-forward','Fusionar: commit de fusión (tres vías)','Conflictos de fusión, paso a paso','Borrar y renombrar ramas'], f:'PG 3 · HF 2 · AG "Ramas en Git" · BG 13–14' },
+  { n:5, t:'Reescribir la historia', esc:['Limpia este historial antes del PR'], l:['Rebase: mover una rama encima de otra','Merge o rebase: cuándo cada uno','Rebase interactivo: squash, reword, reordenar, drop','cherry-pick: copiar un commit','La regla de oro: no reescribir lo publicado'], f:'PG 3.6, 7.6 · HF apéndice · AG "Rebase", "Merge vs Rebase"' },
+  { n:6, t:'Herramientas del día a día', esc:['bisect: encuentra el commit que rompió la web'], l:['stash: guardar cambios a un lado','Etiquetas: ligeras y anotadas','Alias para tus comandos','¿Quién tocó esto? git blame','Buscar: git grep y git log -S','Cazar errores con git bisect','Hooks locales (puente hacia Actions)','Configuración útil del día a día'], f:'PG 2.6–2.7, 7, 8 · HF 7–8 · AG "Hooks", "Alias", "Stash", "Trucos"' },
+  { n:7, t:'Por dentro de Git', opc:true, l:['Objetos: blob, tree y commit','Referencias: ramas, HEAD y tags por dentro','Submódulos y worktrees'], f:'PG 7.11, 10' }
+ ]},
+ { id:'gh', nombre:'Bloque 2 · GitHub', color:'#5B9DFF', detalle:true, secciones:[
+  { n:8, t:'Remotos con GitHub', proy:'el recetario sube a GitHub', esc:['push rechazado: alguien empujó antes'], l:['Cuenta y primer repositorio en GitHub','Autenticación hoy: Git Credential Manager, gh auth login o SSH (ya no hay contraseñas)','clone, remote y push -u','fetch y pull (y cómo configurar pull: merge, rebase o solo fast-forward)','Ramas de seguimiento: origin/main','Push rechazado y cómo resolverlo','Limpiar ramas remotas: prune'], f:'PG 2.5, 3.5 · HF 5–6 · AG "Remoto", "SSH" · BG 7–9' },
+  { n:9, t:'Tu repo pestaña a pestaña', nuevo:true, l:['Recorrido por las pestañas: para qué sirve cada una','Code: navegar, README, historial, blame y Go to file','Editar archivos desde la web (y cuándo no hacerlo)','Settings esencial: nombre, visibilidad, rama por defecto, activar o desactivar pestañas y zona de peligro','Wiki y Discussions: qué son y cuándo usarlas (explicativo)','Insights: actividad, contribuidores y el gráfico de red (explicativo)'], f:'BG 8–9, 17 · PG 6.1, 6.3 · docs de GitHub (vigentes a 12/2026)' },
+  { n:10, t:'Issues', nuevo:true, l:['Qué es un issue y cómo escribir uno bueno','Etiquetas, asignados e hitos','Plantillas y formularios de issue','Sub-issues y tipos de issue','Editar, cerrar (completado, no planificado, duplicado), reabrir y transferir','Resolver un issue: crear la rama desde el issue y cerrarlo con "Closes #12"','Flujo típico: del reporte a la solución (triage)'], f:'BG 10 · PG 6.2–6.3 · docs de GitHub' },
+  { n:11, t:'Pull requests', proy:'primer PR del recetario', l:['GitHub Flow: rama, PR, revisión, merge','Abrir un buen PR (y los PR en borrador)','Revisar código: comentarios, sugerencias, aprobar o pedir cambios','Merge, squash o rebase al fusionar en GitHub','Proteger ramas con rulesets (y la protección clásica)','Conflictos dentro de un PR y "Update branch"','PR apilados (stacked PRs), opcional'], f:'PG 6.2 · HF 5 · AG "Buenas prácticas" · BG 11–12' },
+  { n:12, t:'Colaborar en repos ajenos', nuevo:true, proy:'un compañero colabora en el recetario', esc:['Tu PR quedó desactualizado: ponlo al día'], l:['Dos caminos: colaborador invitado o fork','En el repo de un amigo: invitación, clonar, ramas y PR (aunque puedas hacer push a main)','En código abierto: buscar proyecto, leer CONTRIBUTING y pedir el issue antes de trabajar','Fork, clone y el remoto upstream','Tu primer PR a un proyecto ajeno, paso a paso','Responder a la revisión: más commits en la misma rama','Mantener tu fork y tu PR al día (Sync fork, rebase y push --force-with-lease)','Normas de cortesía: PR pequeños, CI en verde, firmar commits (DCO o CLA) y paciencia','Del otro lado: recibir PR en tu repo'], f:'PG 5, 6.2 · AG "Contribuir a código abierto" · HF 5–6 · BG 11–12, 19' },
+  { n:13, t:'Organizar el trabajo', l:['Projects: tablero, tabla y roadmap','Campos personalizados, vistas y automatizaciones de Projects','Milestones','Releases y changelog (con tags)'], f:'BG 10, 17 · docs de GitHub' },
+  { n:14, t:'Seguridad y calidad', nuevo:true, l:['La pestaña "Security and quality": qué agrupa','Dependabot: alertas y actualizaciones automáticas','Secret scanning y push protection: si subes una clave por error','Code scanning (explicativo)','SECURITY.md y reportes privados de vulnerabilidades'], f:'docs de GitHub (renombrada en 2026)' },
+  { n:15, t:'GitHub a fondo', l:['GitHub CLI (gh)','GitHub Pages','Agents: delegar tareas a un agente de IA (explicativo)','Estrategias de ramas: GitHub Flow y trunk-based (Git Flow, como contexto)'], f:'AG "Flujos", "GitHub CLI" · BG 19 · docs de GitHub' }
+ ]},
+ { id:'act', nombre:'Bloque 3 · GitHub Actions', color:'#45C08A', detalle:false, secciones:[
+  { n:16, t:'Fundamentos de Actions', l:['Qué son CI/CD y GitHub Actions','Anatomía de un workflow: on, jobs, steps, runs-on','Tu primer workflow','Usar acciones del Marketplace (y fijarlas por SHA)','Leer logs y depurar'], f:'LGA 1–4 · GAA 1–4' },
+  { n:17, t:'Disparadores y control', l:['Eventos: push, pull_request, schedule, workflow_dispatch','Filtros por rama y por ruta','Condiciones con if','Matrices','Concurrencia'], f:'LGA 8 · MGA 2' },
+  { n:18, t:'Datos y secretos', l:['Contextos y variables','Secrets y variables de configuración','Permisos del GITHUB_TOKEN','Artefactos y caché','Salidas entre jobs'], f:'LGA 6–7' },
+  { n:19, t:'Integración continua', proy:'tests y lint en cada PR del recetario', l:['Tests y linters en cada PR','Checks obligatorios con rulesets','Insignias de estado'], f:'GAA 8 · MGA 8' },
+  { n:20, t:'Despliegue continuo', proy:'el recetario se publica solo', l:['Desplegar a GitHub Pages','Desplegar a Cloudflare Pages (como este sitio)','Environments y aprobaciones','Releases automáticas'], f:'GAA 9 · LGA 6' },
+  { n:21, t:'Más allá', opc:true, l:['Acciones propias (composite)','Workflows reutilizables','Seguridad: OIDC y los riesgos de pull_request_target','Runners: alojados y propios, y cuánto cuestan (precios de 2026)'], f:'LGA 9, 11–12 · GAA 5–7, 10–12 · MGA 3, 6, 11' }
+ ]}
+];
+
+// Mapa
+const svg = document.getElementById('mapa');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; };
+const pos = {};
+B[0].secciones.forEach((s, i) => pos[s.n] = [70 + i * 147, 90]);
+B[1].secciones.forEach((s, i) => pos[s.n] = [1060 - i * 135, 235]);
+B[2].secciones.forEach((s, i) => pos[s.n] = [150 + i * 180, 380]);
+const P = (n) => pos[n].join(' ');
+el('path', { d: `M${P(0)} H${pos[7][0]} C1170 90 1170 235 ${pos[8][0]} 235`, stroke: '#F5A524', 'stroke-width': 12, fill: 'none', 'stroke-linecap': 'round' });
+el('path', { d: `M${P(8)} H${pos[15][0]} C25 235 25 380 ${pos[13][0]} 380`, stroke: '#5B9DFF', 'stroke-width': 12, fill: 'none', 'stroke-linecap': 'round' });
+el('path', { d: `M${P(13)} H${pos[21][0]}`, stroke: '#45C08A', 'stroke-width': 12, fill: 'none', 'stroke-linecap': 'round' });
+B.forEach((b) => b.secciones.forEach((s) => {
+  const [x, y] = pos[s.n];
+  if (s.proy) el('rect', { x: x - 7, y: y - 34, width: 14, height: 14, transform: `rotate(45 ${x} ${y - 27})`, fill: '#B48CF0' });
+  el('circle', { cx: x, cy: y, r: 13, fill: s.opc ? '#141518' : '#fff', stroke: s.opc ? b.color : '#0E0F11', 'stroke-width': s.opc ? 3 : 4, 'stroke-dasharray': s.opc ? '4 3' : '' });
+  el('text', { x, y: y + 4, 'text-anchor': 'middle', 'font-family': 'VT323', 'font-size': 15, fill: s.opc ? b.color : '#0E0F11' }, s.n);
+  const a = [];
+  s.t.split(' ').forEach((w) => { const u = a.length - 1; if (u >= 0 && (a[u] + ' ' + w).length <= 13) a[u] += ' ' + w; else a.push(w); });
+  a.forEach((tx, k) => el('text', { x, y: y + 36 + k * 18, 'text-anchor': 'middle', 'font-family': 'VT323', 'font-size': 20, fill: '#F1F2F4' }, tx));
+}));
+el('text', { x: 20, y: 40, 'font-family': 'VT323', 'font-size': 22, fill: '#F5A524' }, 'LÍNEA GIT');
+el('text', { x: 1190, y: 330, 'text-anchor': 'end', 'font-family': 'VT323', 'font-size': 22, fill: '#5B9DFF' }, 'LÍNEA GITHUB');
+el('text', { x: 20, y: 455, 'font-family': 'VT323', 'font-size': 22, fill: '#45C08A' }, 'LÍNEA ACTIONS');
+
+// Bloques
+const cont = document.getElementById('bloques');
+let total = 0;
+B.forEach((b) => {
+  const h = document.createElement('h2');
+  h.className = 'bloque-tit';
+  const nl = b.secciones.reduce((a, s) => a + s.l.length, 0); total += nl;
+  h.innerHTML = `<span class="pill" style="background:${b.color}">${b.nombre}</span><span style="font-size:22px;color:var(--muted)">${b.secciones.length} secciones · ${nl} lecciones${b.detalle ? '' : ' · borrador ligero'}</span>`;
+  cont.appendChild(h);
+  const g = document.createElement('div'); g.className = 'grid' + (b.detalle ? '' : ' ligero');
+  b.secciones.forEach((s) => {
+    const d = document.createElement('section'); d.className = 'sec'; d.style.borderTopColor = b.color;
+    const tags = (s.opc ? '<span class="tag t-opc">opcional</span>' : '') + (s.nuevo ? '<span class="tag t-nuevo">nuevo</span>' : '');
+    d.innerHTML = `<div class="num">ESTACIÓN ${s.n}</div><h3>${s.t} ${tags}</h3><ol>${s.l.map((x) => `<li>${x}</li>`).join('')}</ol>
+      <div class="meta">${s.proy ? `<div><span class="tag t-proy">proyecto</span>${s.proy}</div>` : ''}${(s.esc || []).map((e) => `<div><span class="tag t-esc">escenario</span>${e}</div>`).join('')}<div>Orientado por: ${s.f}</div></div>`;
+    g.appendChild(d);
+  });
+  cont.appendChild(g);
+});
+const p = document.createElement('p'); p.style.marginTop = '18px'; p.innerHTML = `<b>Total del borrador:</b> ${total} lecciones en 22 secciones.`; cont.appendChild(p);
+</script>
+</body>
+</html>

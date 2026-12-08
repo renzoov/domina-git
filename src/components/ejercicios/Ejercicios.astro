@@ -1,0 +1,166 @@
+---
+// Panel de práctica: agrupa los ejercicios de la lección y los muestra de uno en uno, con pasos
+// numerados arriba. En pantallas anchas la página lo lleva a la columna derecha (fijo, con su scroll).
+interface Props { titulo?: string }
+const { titulo = '¡A practicar!' } = Astro.props;
+---
+<section class="practica" id="practica" aria-labelledby="practica-titulo" data-practica>
+  <header class="pr-cab">
+    <div>
+      <h2 id="practica-titulo">{titulo}</h2>
+      <p class="pr-sub">Tu progreso se guarda en este navegador.</p>
+    </div>
+    <p class="pr-cuenta" data-cuenta aria-live="polite"></p>
+  </header>
+  <div class="pr-pasos" role="tablist" aria-label="Ejercicios de la lección" data-pasos></div>
+  <div class="pr-retos" data-retos><slot /></div>
+  <nav class="pr-mover" aria-label="Cambiar de ejercicio" data-mover hidden>
+    <p class="pr-aviso" data-aviso aria-live="polite"></p>
+    <div class="pr-botones">
+      <button type="button" class="pr-btn" data-anterior>‹ Anterior</button>
+      <button type="button" class="pr-btn pr-btn-sig" data-siguiente-ej>Siguiente ›</button>
+    </div>
+  </nav>
+</section>
+
+<script>
+  import { iniciarEjercicios } from '../../scripts/ejercicios';
+  import { ejercicioResuelto } from '../../scripts/progreso';
+  iniciarEjercicios();
+
+  document.querySelectorAll<HTMLElement>('[data-practica]').forEach((el) => {
+    const retos = [...el.querySelectorAll<HTMLElement>('[data-retos] [data-ejercicio]')];
+    if (!retos.length) return;
+    const pasos = el.querySelector<HTMLElement>('[data-pasos]')!;
+    const cuenta = el.querySelector<HTMLElement>('[data-cuenta]')!;
+    const aviso = el.querySelector<HTMLElement>('[data-aviso]')!;
+    const anterior = el.querySelector<HTMLButtonElement>('[data-anterior]')!;
+    const siguiente = el.querySelector<HTMLButtonElement>('[data-siguiente-ej]')!;
+    const resuelto = (k: number) => ejercicioResuelto(retos[k].dataset.ejercicio!);
+    // Se avanza hasta el primero sin resolver: no se puede saltar ejercicios
+    const tope = () => { const k = retos.findIndex((_, i) => !resuelto(i)); return k < 0 ? retos.length - 1 : k; };
+    let activo = 0;
+
+    const botones = retos.map((r, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pr-paso';
+      b.id = `${r.id}-tab`;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-controls', r.id);
+      b.innerHTML = `<span class="n">${i + 1}</span><span class="v" aria-hidden="true">✓</span>`;
+      b.addEventListener('click', () => activar(i, true));
+      r.setAttribute('role', 'tabpanel');
+      r.setAttribute('aria-labelledby', b.id);
+      pasos.append(b);
+      return b;
+    });
+
+    function activar(i: number, foco = false) {
+      if (i < 0 || i >= retos.length || i > tope()) return;
+      activo = i;
+      retos.forEach((r, k) => { r.hidden = k !== activo; });
+      botones.forEach((b, k) => { b.setAttribute('aria-selected', String(k === activo)); b.tabIndex = k === activo ? 0 : -1; });
+      pintar();
+      if (foco) botones[activo].focus();
+    }
+
+    function pintar() {
+      const t = tope();
+      let n = 0;
+      retos.forEach((_, k) => {
+        const ok = resuelto(k);
+        if (ok) n++;
+        botones[k].classList.toggle('hecho', ok);
+        botones[k].disabled = k > t;
+      });
+      cuenta.textContent = `${n}/${retos.length} resueltos`;
+      cuenta.classList.toggle('completo', n === retos.length);
+      const ultimo = activo === retos.length - 1;
+      const listo = resuelto(activo);
+      anterior.hidden = activo === 0;
+      siguiente.hidden = ultimo;
+      siguiente.disabled = !listo;
+      aviso.textContent = n === retos.length && ultimo ? '¡Completaste todos los ejercicios de esta lección!'
+        : !listo ? 'Resuelve este ejercicio para pasar al siguiente.'
+        : !ultimo ? '¡Bien! Ya puedes pasar al siguiente.' : '';
+      aviso.classList.toggle('listo', listo);
+    }
+
+    pasos.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); activar(activo + 1, true); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); activar(activo - 1, true); }
+    });
+    anterior.addEventListener('click', () => activar(activo - 1));
+    siguiente.addEventListener('click', () => activar(activo + 1));
+    document.addEventListener('domina:progreso', pintar);
+
+    activar(tope());
+    el.querySelector<HTMLElement>('[data-mover]')!.hidden = false;
+    pasos.hidden = retos.length < 2;
+  });
+</script>
+
+<style is:global>
+  .practica {
+    background: var(--superficie); border: 2px solid var(--borde-2); border-top: 6px solid var(--main);
+    border-radius: var(--radio); padding: 18px 20px 20px;
+  }
+  .pr-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .practica .pr-cab h2 { margin: 0 !important; font-size: 34px !important; line-height: 1; color: var(--texto); }
+  .pr-sub { margin: 4px 0 0; font-size: 13px; color: var(--tenue); }
+  .pr-cuenta { margin: 0; font: 400 20px/1 var(--pixel); color: var(--tenue); white-space: nowrap; padding-top: 6px; }
+  .pr-cuenta.completo { color: var(--linea-3); }
+  .pr-pasos { display: flex; gap: 8px; margin: 16px 0 4px; }
+  .pr-pasos[hidden] { display: none; }
+  .pr-paso {
+    width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--main); background: var(--hondo);
+    color: var(--texto); font: 400 20px/1 var(--pixel); cursor: pointer; display: grid; place-items: center;
+  }
+  .pr-paso .v { display: none; }
+  .pr-paso.hecho { background: var(--linea-3); border-color: var(--linea-3); color: var(--hondo); }
+  .pr-paso.hecho .n { display: none; }
+  .pr-paso.hecho .v { display: block; }
+  .pr-paso[aria-selected="true"] { box-shadow: 0 0 0 3px var(--hondo), 0 0 0 5px var(--texto); }
+  .pr-paso:disabled { border-color: var(--borde-2); color: var(--tenue); cursor: not-allowed; }
+  .pr-mover { margin-top: 14px; display: grid; gap: 10px; }
+  .pr-mover[hidden] { display: none; }
+  .pr-aviso { margin: 0; font-size: 13px; color: var(--tenue); }
+  .pr-aviso.listo { color: var(--linea-3); }
+  .pr-botones { display: flex; gap: 10px; }
+  .pr-btn {
+    height: 42px; padding: 0 16px; border-radius: 999px; border: 2px solid var(--borde-2); background: transparent;
+    color: var(--texto); font: 400 20px/1 var(--pixel); cursor: pointer;
+  }
+  .pr-btn[hidden] { display: none; }
+  .pr-btn-sig { margin-left: auto; background: var(--main); border-color: var(--main); color: var(--hondo); }
+  .pr-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .ejercicio { background: var(--hondo); border: 2px solid var(--borde); border-radius: 10px; padding: 16px 18px; margin: 12px 0 0; }
+  .ejercicio[hidden] { display: none; }
+  .ejercicio.resuelto { border-color: var(--linea-3); }
+  .ej-tipo { margin: 0; font: 400 19px/1 var(--pixel); color: var(--tenue); letter-spacing: .05em; }
+  .ej-pregunta { margin: 8px 0 12px; font-weight: 600; color: var(--texto); }
+  .ej-grafo { background: var(--fondo); border-radius: 8px; padding: 10px; margin-bottom: 12px; }
+  .ej-opciones { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ej-opcion {
+    min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 2px solid var(--borde-2);
+    background: var(--superficie); color: var(--texto); font: 400 14px/1.4 var(--mono); cursor: pointer; text-align: left;
+  }
+  .ej-opcion:hover:not(:disabled) { border-color: var(--tenue); }
+  .ej-opcion:disabled { cursor: default; }
+  .ej-opcion.acierto { border-color: var(--linea-3); background: rgba(69, 192, 138, .14); }
+  .ej-opcion.fallo { border-color: var(--head); background: rgba(242, 95, 92, .12); }
+  .ej-form { display: flex; align-items: center; gap: 10px; background: var(--superficie); border: 2px solid var(--borde-2); border-radius: 8px; padding: 4px 4px 4px 14px; }
+  .ej-form:focus-within { border-color: var(--main); }
+  .ej-prompt { color: var(--tenue); }
+  .ej-form input { flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; color: var(--codigo); font: 400 15px var(--mono); outline: none; }
+  .ej-comprobar { height: 40px; padding: 0 16px; border-radius: 6px; border: 0; background: var(--main); color: var(--hondo); font: 400 20px/1 var(--pixel); cursor: pointer; }
+  .ej-pista-btn { margin-top: 10px; background: none; border: 0; padding: 6px 0; color: var(--enlace); font: 400 14px var(--mono); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .ej-pista { color: var(--cuerpo); font-size: 14px; margin: 4px 0 0; }
+  .ej-resultado { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--borde-2); color: var(--cuerpo); }
+  .ej-resultado p { margin: 4px 0; }
+  .ej-veredicto { font: 400 22px/1.1 var(--pixel); }
+  .ej-veredicto.bien { color: var(--linea-3); }
+  .ej-veredicto.mal { color: var(--head); }
+  .ej-comentario { color: var(--codigo); }
+</style>

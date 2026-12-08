@@ -22,3 +22,8 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Claude Code y skills: se reinstalan, no van al repo
+.claude/
+.agents/
+skills-lock.json

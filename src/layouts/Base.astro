@@ -1,0 +1,189 @@
+---
+import '@fontsource/vt323/400.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/600.css';
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+import FondoAnden from '../components/FondoAnden.astro';
+import { BLOQUES } from '../data/temario';
+import { REPO, REPORTAR } from '../data/sitio';
+
+interface Props {
+  titulo: string;
+  descripcion: string;
+  /** Bloque activo en la navegación */
+  bloque?: string;
+  /** Intensidad del mapa del fondo */
+  intensidad?: number;
+}
+const { titulo, descripcion, bloque, intensidad } = Astro.props;
+const canonica = new URL(Astro.url.pathname, Astro.site);
+// Como en domina-js: con barra lateral, el logo va arriba de ella; sin barra, en la cabecera
+const conLado = Astro.slots.has('lado');
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    <link rel="canonical" href={canonica} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0E0F11" />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+  </head>
+  <body>
+    <FondoAnden intensidad={intensidad} />
+    <a class="saltar" href="#contenido">Saltar al contenido</a>
+    <div class:list={['marco', { 'sin-lado': !conLado }]}>
+      {conLado && (
+        <aside class="lado" aria-label="Barra lateral">
+          <div class="lado-fijo">
+            <Logo />
+            <slot name="lado" />
+          </div>
+        </aside>
+      )}
+      <div class="zona">
+        <header class="cabecera">
+          {!conLado && <Logo />}
+          <slot name="esquina" />
+          <nav class="bloques" aria-label="Bloques del curso">
+            {BLOQUES.map((b, i) => {
+              const activo = b.slug === bloque;
+              const contenido = (
+                <>
+                  <span class="bala" aria-hidden="true">{i + 1}</span>
+                  <span class="b-nombre"><span class="solo-lector">Línea {i + 1}: </span>{b.titulo}</span>
+                  {!b.disponible && <span class="pronto">pronto<span class="solo-lector"> (todavía no está disponible)</span></span>}
+                </>
+              );
+              return b.disponible
+                ? <a href={`/${b.slug}`} class:list={['bloque', { activo }]} style={`--color:${b.color}`} aria-current={activo ? 'true' : undefined}>{contenido}</a>
+                : <span class="bloque proximo" style={`--color:${b.color}`}>{contenido}</span>;
+            })}
+          </nav>
+        </header>
+        <slot />
+        <footer class="pie">
+          <div class="pie-via" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="pie-filas">
+            <div class="pie-texto">
+              <p class="pie-lema"><b>domina<span>.</span>git</b> · Git, GitHub y GitHub Actions en español, gratis y paso a paso. Tu progreso se guarda solo en este navegador.</p>
+              <p class="pie-autor">
+                Creado por <span class="firma">@renzoov</span>
+                <a class="pie-github" href={REPO} target="_blank" rel="noopener noreferrer" title="Código en GitHub">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                  <span class="solo-lector">Código del sitio en GitHub (se abre en otra pestaña)</span>
+                </a>
+              </p>
+            </div>
+            <nav class="pie-enlaces" aria-label="Enlaces del pie">
+              <a href="/git">Línea Git</a>
+              <a href={REPORTAR} target="_blank" rel="noopener noreferrer">Reportar un problema<span class="solo-lector"> (se abre en otra pestaña, en GitHub)</span></a>
+            </nav>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>
+
+<style>
+  .marco { display: grid; grid-template-columns: var(--ancho-lado) minmax(0, 1fr); min-height: 100vh; }
+  .sin-lado { grid-template-columns: minmax(0, 1fr); }
+
+  /* El hueco de la columna queda en la rejilla; el contenido va fijo a la pantalla, con su propio scroll */
+  .lado { position: relative; }
+  .lado-fijo {
+    position: fixed; top: 0; bottom: 0; left: 0; width: var(--ancho-lado);
+    display: flex; flex-direction: column; gap: 24px;
+    padding: 22px 18px 28px 24px;
+    overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--borde-2) transparent;
+    /* Casi transparente: el mapa del fondo se ve también detrás del menú */
+    background: linear-gradient(90deg, rgba(14, 15, 17, .55), rgba(14, 15, 17, .25));
+    border-right: 4px solid var(--main);
+    z-index: 5;
+  }
+
+  .zona { min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+  .cabecera {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px;
+    padding: 22px var(--margen) 0; min-height: 72px;
+  }
+  .sin-lado .cabecera { width: 100%; max-width: 1440px; margin-inline: auto; }
+  /* Bloques: carteles de línea de metro, con su «bala» numerada del color de la línea */
+  .bloques { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+  .bloque {
+    position: relative; display: inline-flex; align-items: center; gap: 10px;
+    height: 46px; padding: 0 16px 0 8px; border-radius: 8px;
+    background: rgba(14, 15, 17, .75); border: 2px solid var(--borde-2);
+    color: var(--cuerpo); text-decoration: none; font: 400 22px/1 var(--pixel); letter-spacing: .02em;
+    transition: border-color .15s, color .15s, transform .15s;
+  }
+  .bala {
+    display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--color); color: var(--hondo); font: 400 20px/1 var(--pixel);
+    transition: transform .15s;
+  }
+  /* La vía: una barra del color de la línea bajo el cartel */
+  .bloque::after {
+    content: ''; position: absolute; left: 10px; right: 10px; bottom: -2px; height: 4px; border-radius: 2px;
+    background: var(--color); transform: scaleX(0); transition: transform .2s;
+  }
+  a.bloque:hover { color: var(--texto); border-color: color-mix(in srgb, var(--color) 60%, var(--borde-2)); }
+  a.bloque:hover .bala { transform: scale(1.1); }
+  .bloque.activo { color: var(--texto); border-color: var(--color); background: color-mix(in srgb, var(--color) 14%, var(--hondo)); }
+  .bloque.activo .bala { box-shadow: 0 0 0 3px var(--hondo), 0 0 0 5px var(--color); }
+  .bloque.activo::after, a.bloque:hover::after { transform: scaleX(1); }
+  .proximo { color: var(--tenue); border-style: dashed; cursor: default; }
+  .proximo .bala { background: transparent; color: var(--color); border: 2px dashed var(--color); }
+  .pronto {
+    font: 400 15px/1 var(--pixel); text-transform: uppercase; letter-spacing: .08em;
+    padding: 3px 6px; border-radius: 4px; background: var(--superficie); color: var(--tenue);
+  }
+
+  /* Pie: una vía con estaciones de las cuatro líneas, y debajo los datos del sitio */
+  .pie { margin-top: auto; padding: 0 var(--margen) 28px; }
+  .sin-lado .pie { width: 100%; max-width: 1440px; margin-inline: auto; }
+  .pie-via { position: relative; height: 22px; margin-top: 40px; }
+  .pie-via::before { content: ''; position: absolute; left: 0; right: 0; top: 8px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--main) 0 40%, var(--rama) 40% 70%, var(--area-trabajo) 70%); opacity: .85; }
+  .pie-via i { position: absolute; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--hondo); border: 4px solid var(--texto); }
+  .pie-via i:nth-child(1) { left: 0; } .pie-via i:nth-child(2) { left: calc(40% - 9px); }
+  .pie-via i:nth-child(3) { left: calc(70% - 9px); } .pie-via i:nth-child(4) { right: 0; }
+  .pie-filas { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; padding-top: 16px; }
+  .pie-texto p { margin: 0; font-size: 13.5px; color: var(--tenue); }
+  .pie-lema b { color: var(--texto); font-weight: 600; }
+  .pie-lema b span { color: var(--main); }
+  .pie-autor { display: flex; align-items: center; gap: 10px; margin-top: 10px !important; }
+  /* La firma no es un enlace: es un cartel de estación con el nombre */
+  .firma {
+    font: 400 21px/1 var(--pixel); color: var(--hondo); background: var(--main);
+    padding: 4px 10px 3px; border-radius: 4px; box-shadow: 3px 3px 0 var(--rama); letter-spacing: .03em;
+  }
+  .pie-github { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--cuerpo); }
+  .pie-github svg { width: 22px; height: 22px; fill: currentColor; }
+  .pie-github:hover { color: var(--texto); background: var(--superficie); }
+  .pie-enlaces { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+  .pie-enlaces a { font: 400 20px/1 var(--pixel); color: var(--enlace); }
+  .pie-enlaces a:hover { color: var(--texto); }
+
+  .saltar { position: absolute; left: -9999px; top: 8px; z-index: 20; background: var(--main); color: var(--hondo); padding: 8px 12px; border-radius: 6px; }
+  .saltar:focus { left: 8px; }
+
+  @media (max-width: 600px) {
+    .bloques { margin-left: 0; gap: 6px; }
+    .bloque { height: 40px; padding: 0 10px 0 6px; gap: 7px; font-size: 19px; }
+    .bala { width: 24px; height: 24px; font-size: 17px; }
+    .pronto { display: none; }
+  }
+  /* Pantalla angosta: la barra lateral pasa arriba y deja de ser fija */
+  @media (max-width: 960px) {
+    .marco { grid-template-columns: minmax(0, 1fr); }
+    .lado-fijo { position: static; width: auto; border-right: 0; border-bottom: 4px solid var(--main); padding: 16px var(--margen); gap: 14px; }
+    .cabecera { padding-top: 14px; min-height: 0; }
+  }
+</style>

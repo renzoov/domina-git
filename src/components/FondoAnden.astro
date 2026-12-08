@@ -1,0 +1,28 @@
+---
+// Mapa de metro fantasma detrás de todo. En las lecciones va muy tenue para no estorbar la lectura;
+// las portadas lo muestran con más intensidad.
+interface Props { intensidad?: number }
+const { intensidad = 0.07 } = Astro.props;
+---
+<svg class="fondo-anden" style={`--intensidad:${intensidad}`} viewBox="0 0 1280 940" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-20 300 H380 Q420 300 450 270 L640 80 Q670 50 710 50 H1300" stroke="#F5A524" />
+    <path d="M120 -20 V420 Q120 470 170 470 H700 Q750 470 780 500 L1000 720 Q1030 750 1080 750 H1300" stroke="#5B9DFF" />
+    <path d="M-20 820 H260 Q310 820 340 790 L560 570 Q590 540 640 540 H900 Q950 540 950 490 V-20" stroke="#F25F5C" />
+    <path d="M1180 -20 V300 Q1180 350 1130 350 H860 Q810 350 810 400 V960" stroke="#45C08A" />
+    <path d="M-20 620 H140 Q190 620 220 650 L420 850 Q450 880 500 880 H1300" stroke="#B48CF0" />
+  </g>
+  <g fill="#0E0F11" stroke="#F1F2F4" stroke-width="3">
+    <circle cx="120" cy="300" r="11" /><circle cx="450" cy="270" r="11" /><circle cx="710" cy="50" r="11" />
+    <circle cx="120" cy="470" r="11" /><circle cx="780" cy="500" r="11" /><circle cx="950" cy="540" r="11" />
+    <circle cx="810" cy="350" r="11" /><circle cx="340" cy="790" r="11" /><circle cx="420" cy="850" r="11" />
+    <circle cx="1180" cy="350" r="11" /><circle cx="1080" cy="750" r="11" />
+  </g>
+</svg>
+
+<style>
+  .fondo-anden {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    opacity: var(--intensidad); pointer-events: none; z-index: -1;
+  }
+</style>

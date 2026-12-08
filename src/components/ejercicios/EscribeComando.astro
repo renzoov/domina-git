@@ -1,0 +1,33 @@
+---
+// «Escribe el comando»: se compara con las respuestas aceptadas tras normalizar espacios y comillas.
+interface Props {
+  id: string;
+  enunciado: string;
+  /** Respuestas que se dan por buenas */
+  respuestas: string[];
+  /** Respuestas que funcionan pero se prefieren otras: se aceptan con un comentario */
+  alternativas?: { respuesta: string; comentario: string }[];
+  pista: string;
+  explicacion: string;
+}
+const { id, enunciado, respuestas, alternativas = [], pista, explicacion } = Astro.props;
+const datos = JSON.stringify({ respuestas, alternativas }).replace(/</g, '\\u003c');
+---
+<section class="ejercicio" id={`ej-${id}`} data-ejercicio={id} data-tipo="comando">
+  <p class="ej-tipo">Ejercicio · escribe el comando</p>
+  <p class="ej-pregunta" set:html={enunciado} />
+  <form class="ej-form" data-form>
+    <label class="solo-lector" for={`cmd-${id}`}>Tu comando</label>
+    <span class="ej-prompt" aria-hidden="true">$</span>
+    <input id={`cmd-${id}`} name="comando" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="git …" required />
+    <button type="submit" class="ej-comprobar">Comprobar</button>
+  </form>
+  <button type="button" class="ej-pista-btn" data-pista-btn>Ver una pista</button>
+  <p class="ej-pista" data-pista hidden set:html={pista} />
+  <div class="ej-resultado" data-resultado aria-live="polite" hidden>
+    <p class="ej-veredicto" data-veredicto></p>
+    <p class="ej-comentario" data-comentario hidden></p>
+    <p data-explicacion hidden set:html={explicacion} />
+  </div>
+  <script type="application/json" data-respuestas set:html={datos} />
+</section>

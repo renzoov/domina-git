@@ -1,0 +1,23 @@
+---
+// Recuadro plegable para los curiosos: qué pasa dentro de .git. Saltárselo no deja huecos.
+interface Props { titulo: string }
+const { titulo } = Astro.props;
+---
+<details class="capo">
+  <summary>
+    <span class="capo-etiqueta">Bajo el capó</span>
+    <span class="capo-titulo">{titulo}</span>
+  </summary>
+  <div class="capo-cuerpo"><slot /></div>
+</details>
+
+<style>
+  .capo { margin: 24px 0; border: 2px dashed var(--borde-2); border-radius: var(--radio); background: rgba(14, 15, 17, .6); }
+  summary { cursor: pointer; padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '▸'; color: var(--tenue); transition: transform .2s; }
+  .capo[open] summary::before { transform: rotate(90deg); }
+  .capo-etiqueta { font: 400 18px/1 var(--pixel); color: var(--hondo); background: var(--linea-4); padding: 3px 8px; border-radius: 4px; }
+  .capo-titulo { font-weight: 600; }
+  .capo-cuerpo { padding: 0 18px 8px; color: var(--cuerpo); }
+</style>

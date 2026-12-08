@@ -1,0 +1,142 @@
+---
+import { calcularPasos, type PasoEntrada } from '../lib/visualizador/pasos';
+import { dibujarAreas, dibujarGrafo, esc } from '../lib/visualizador/dibujar';
+
+interface Props {
+  id: string;
+  titulo?: string;
+  /** Comandos que preparan el punto de partida (no se muestran como pasos) */
+  preparacion?: string[];
+  /** Texto del paso 0, el punto de partida (HTML simple) */
+  inicio: string;
+  pasos: PasoEntrada[];
+}
+const { id, titulo = 'En el andén', preparacion = [], inicio, pasos } = Astro.props;
+const calculados = calcularPasos(preparacion, pasos, inicio);
+const errores = calculados.filter((p, i) => i > 0 && p.error && !pasos[i - 1].cmd.includes('# falla'));
+if (errores.length) {
+  // Un comando que falla sin estar marcado como fallo intencional es un error al escribir la lección
+  throw new Error(`Visualizador «${id}»: falló «${errores[0].cmd}»: ${errores[0].salida}`);
+}
+const datos = calculados.map((p) => ({ ...p, cmd: p.cmd?.replace(/\s*# falla\s*$/, '') ?? null }));
+const total = datos.length;
+const primero = datos[0];
+---
+<section class="viz" id={id} aria-label={titulo} data-visualizador>
+  <div class="v-barra">
+    <span class="v-titulo">{titulo}</span>
+    <span class="v-contador" aria-live="polite"><span data-num>1</span> / {total}</span>
+  </div>
+
+  <div class="v-cuerpo">
+    <div class="v-grafo" data-grafo set:html={dibujarGrafo(primero.repo)} />
+    <div class="v-areas" data-areas set:html={dibujarAreas(primero.repo)} />
+  </div>
+
+  <div class="v-paso">
+    <div class="v-terminal" data-terminal hidden={!primero.cmd}>
+      <div class="v-cmd"><span class="v-prompt">$</span> <span data-cmd>{primero.cmd}</span></div>
+      <pre class="v-salida" data-salida hidden={!primero.salida}>{primero.salida}</pre>
+    </div>
+    <p class="v-texto" data-texto set:html={primero.texto} />
+  </div>
+
+  <div class="v-controles">
+    <button type="button" class="v-btn" data-anterior disabled aria-label="Paso anterior">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" /></svg>
+      Anterior
+    </button>
+    <button type="button" class="v-btn v-principal" data-siguiente aria-label="Paso siguiente">
+      Siguiente
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" /></svg>
+    </button>
+    <ol class="v-vias" aria-label="Pasos">
+      {datos.map((p, i) => (
+        <li><button type="button" data-ir={i} aria-label={`Ir al paso ${i + 1}${p.cmd ? `: ${esc(p.cmd)}` : ''}`} aria-current={i === 0 ? 'step' : undefined} /></li>
+      ))}
+    </ol>
+  </div>
+  <script type="application/json" data-pasos set:html={JSON.stringify(datos).replace(/</g, '\\u003c')} />
+</section>
+
+<script>
+  import { iniciarVisualizadores } from '../scripts/visualizador';
+  iniciarVisualizadores();
+</script>
+
+<style is:global>
+  .viz {
+    background: var(--superficie); border: 2px solid var(--borde); border-radius: var(--radio);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .35); margin: 28px 0; overflow: hidden;
+  }
+  .v-barra { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; border-bottom: 2px solid var(--borde); }
+  .v-titulo, .v-contador { font: 400 20px/1 var(--pixel); color: var(--tenue); letter-spacing: .05em; }
+  .v-cuerpo { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .v-grafo { padding: 14px 18px; border-right: 2px solid var(--borde); overflow-x: auto; display: flex; align-items: center; }
+  .grafo { display: block; width: 100%; max-width: var(--ancho, 100%); height: auto; margin: 0 auto; }
+  .g-via { stroke-width: 10; stroke-linecap: round; transition: d .35s ease; }
+  .g-punto { fill: #fff; stroke: var(--hondo); stroke-width: 4; }
+  .g-aro { fill: none; stroke: var(--head); stroke-width: 4; }
+  .es-nuevo .g-punto { animation: estacion-nueva .6s ease-out; transform-box: fill-box; transform-origin: center; }
+  @keyframes estacion-nueva { from { transform: scale(.2); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+  .g-hash { font: 400 12px var(--mono); fill: var(--tenue); }
+  .g-vacio { font: 400 24px var(--pixel); fill: var(--cuerpo); }
+  .g-rama { font: 400 19px var(--pixel); fill: var(--hondo); }
+  .g-head-texto { fill: #fff; }
+  .g-cartel.con-head rect { stroke: var(--head); stroke-width: 2.5; }
+
+  .v-areas { padding: 12px 16px; }
+  .areas { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  /* Cada área con su color: verde = trabajo, violeta = staging, turquesa = repositorio */
+  .area {
+    --c: var(--tenue);
+    background: color-mix(in srgb, var(--c) 9%, var(--hondo));
+    border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+    border-left: 4px solid var(--c);
+    border-radius: 8px; padding: 8px 12px;
+  }
+  .area-trabajo { --c: var(--area-trabajo); }
+  .area-staging { --c: var(--area-staging); }
+  .area-repo { --c: var(--area-repo); }
+  .area h4 { font-size: 19px; color: var(--c); letter-spacing: .04em; margin-bottom: 4px; }
+  .area ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .area .a-archivo { border-color: color-mix(in srgb, var(--c) 40%, var(--borde-2)); }
+  .a-ref { margin: 0 0 4px; color: var(--cuerpo); }
+  .a-ref b { color: var(--texto); font-weight: 600; }
+  .a-archivo { display: inline-flex; align-items: center; gap: 6px; background: var(--superficie); border: 1px solid var(--borde-2); border-radius: 6px; padding: 1px 8px; color: var(--texto); }
+  .a-marca { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--borde); color: var(--cuerpo); }
+  .a-sin-seguimiento .a-marca, .a-i-nuevo .a-marca { background: rgba(69, 192, 138, .2); color: #8FE0BC; }
+  .a-modificado .a-marca, .a-i-modificado .a-marca { background: rgba(245, 165, 36, .2); color: var(--codigo); }
+  .a-eliminado .a-marca, .a-i-eliminado .a-marca { background: rgba(242, 95, 92, .2); color: #FFA9A7; }
+  .a-vacio { color: var(--tenue); font-style: italic; }
+
+  .v-paso { padding: 12px 18px; border-top: 2px solid var(--borde); display: grid; gap: 10px; min-height: 92px; }
+  .v-terminal { background: var(--hondo); border-radius: 8px; padding: 8px 12px; font-size: 14px; }
+  .v-cmd { color: var(--codigo); }
+  .v-prompt { color: var(--tenue); }
+  .v-salida { margin: 4px 0 0; color: var(--cuerpo); white-space: pre-wrap; font-size: 13px; }
+  .v-salida.es-error { color: #FFA9A7; }
+  .v-texto { margin: 0; color: var(--cuerpo); }
+
+  .v-controles { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-top: 2px solid var(--borde); flex-wrap: wrap; }
+  .v-btn {
+    height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid var(--borde-2); background: transparent;
+    color: var(--texto); font: 400 20px/1 var(--pixel); display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  }
+  .v-btn:hover:not(:disabled) { border-color: var(--tenue); }
+  .v-btn:disabled { opacity: .4; cursor: default; }
+  .v-principal { background: var(--main); border-color: var(--main); color: var(--hondo); }
+  .v-principal:hover:not(:disabled) { border-color: var(--main); filter: brightness(1.08); }
+  .v-vias { flex: 1; min-width: 160px; display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .v-vias li { flex: 1; }
+  .v-vias button { width: 100%; height: 22px; border: 0; padding: 8px 0; background: none; cursor: pointer; }
+  .v-vias button::before { content: ''; display: block; height: 6px; border-radius: 3px; background: var(--borde-2); }
+  .v-vias button.hecho::before { background: var(--main); }
+  .v-vias button[aria-current]::before { background: var(--rama); }
+
+  @media (max-width: 860px) {
+    .v-cuerpo { grid-template-columns: 1fr; }
+    .v-grafo { border-right: 0; border-bottom: 2px solid var(--borde); }
+    .v-controles { position: sticky; bottom: 0; background: var(--superficie); }
+  }
+</style>

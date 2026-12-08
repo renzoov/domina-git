@@ -1,0 +1,32 @@
+---
+// Pregunta de opción múltiple, opcionalmente sobre un grafo dibujado por el motor.
+import { ejecutarTodo, repoVacio } from '../../lib/motor/motor';
+import { dibujarGrafo } from '../../lib/visualizador/dibujar';
+
+interface Props {
+  id: string;
+  pregunta: string;
+  opciones: string[];
+  /** Índice de la opción correcta */
+  correcta: number;
+  /** Explicación que se muestra al responder (HTML simple) */
+  explicacion: string;
+  /** Si se da, se dibuja el grafo que resulta de estos comandos */
+  grafo?: string[];
+}
+const { id, pregunta, opciones, correcta, explicacion, grafo } = Astro.props;
+if (correcta < 0 || correcta >= opciones.length) throw new Error(`Ejercicio «${id}»: la opción correcta no existe`);
+const svg = grafo ? dibujarGrafo(ejecutarTodo(repoVacio(), grafo).repo) : null;
+---
+<section class="ejercicio" id={`ej-${id}`} data-ejercicio={id} data-tipo="opciones" data-correcta={correcta}>
+  <p class="ej-tipo">Ejercicio · elige</p>
+  <p class="ej-pregunta" set:html={pregunta} />
+  {svg && <div class="ej-grafo" set:html={svg} />}
+  <div class="ej-opciones" role="group" aria-label="Opciones">
+    {opciones.map((o, i) => <button type="button" class="ej-opcion" data-opcion={i} set:html={o} />)}
+  </div>
+  <div class="ej-resultado" data-resultado aria-live="polite" hidden>
+    <p class="ej-veredicto" data-veredicto></p>
+    <p set:html={explicacion} />
+  </div>
+</section>
