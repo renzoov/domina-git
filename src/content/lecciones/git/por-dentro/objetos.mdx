@@ -1,0 +1,122 @@
+---
+titulo: 'Objetos: blob, tree y commit'
+bloque: git
+seccion: por-dentro
+tema: objetos
+minutos: 13
+resumen: 'Cómo guarda Git tu proyecto por dentro: blobs para el contenido de los archivos, trees para las carpetas y commits que apuntan a un tree, todos con un nombre que sale de su contenido.'
+intro: 'Hasta ahora has visto commits como estaciones del mapa. Por dentro, cada commit es un pequeño texto que apunta a una <b>foto completa</b> del proyecto, hecha de dos tipos de piezas: <b>blobs</b> (el contenido de cada archivo) y <b>trees</b> (cada carpeta). Con <code>git cat-file</code> puedes abrirlas una por una.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El mapa no cambia: solo abres objetos. Sigue la cadena en la salida: el <b>commit</b> apunta a un <b>tree</b>, el tree lista <b>blobs</b> y otros trees, y cada blob es el texto de un archivo.'
+comandos:
+  - comando: git cat-file -t <objeto>
+    que: 'El tipo del objeto: <code>blob</code>, <code>tree</code>, <code>commit</code> o <code>tag</code>.'
+  - comando: git cat-file -p <objeto>
+    que: 'Su contenido, en forma legible.'
+  - comando: git ls-tree <commit>
+    que: 'El tree (la carpeta principal) de ese commit.'
+  - comando: git hash-object <archivo>
+    que: 'Calcula el nombre (hash) que tendría ese archivo como blob.'
+sintomas:
+  - sintoma: '<code>fatal: Not a valid object name</code>'
+    solucion: 'El hash está mal escrito o es demasiado corto y ambiguo. Prueba con más caracteres, o con una referencia como <code>HEAD</code>, <code>HEAD^{tree}</code> o <code>HEAD:archivo</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-objetos"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'mkdir recetas', 'echo "Ceviche con limón" > recetas/ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Lomo saltado" > recetas/lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+  ]}
+  inicio="Dos commits. El proyecto tiene <code>index.html</code> y una carpeta <code>recetas</code>."
+  pasos={[
+    { cmd: 'git cat-file -t HEAD', texto: 'El último commit es, por dentro, un objeto de tipo <b>commit</b>.' },
+    { cmd: 'git cat-file -p HEAD', texto: 'Su contenido es un texto corto: el <b>tree</b> (la foto del proyecto), el <b>parent</b> (el commit anterior), autor, fecha y mensaje.' },
+    { cmd: 'git cat-file -p HEAD^{tree}', texto: 'El tree principal: la carpeta raíz. Un <b>blob</b> para <code>index.html</code> y otro <b>tree</b> para la carpeta <code>recetas</code>.' },
+    { cmd: 'git ls-tree HEAD:recetas', texto: 'Dentro de <code>recetas</code>, un blob por cada receta.' },
+    { cmd: 'git cat-file -p HEAD:recetas/ceviche.html', texto: 'Y un blob es solo el contenido del archivo. Ni nombre, ni fecha: el nombre lo pone el tree.' },
+    { cmd: 'git cat-file -p HEAD~1^{tree}', texto: 'El tree del commit anterior. Fíjate: <code>index.html</code> tiene el <b>mismo hash</b> que en el último commit. No cambió, así que Git no lo guarda dos veces.' },
+  ]}
+/>
+
+## Tres tipos de objeto
+
+Todo lo que Git guarda de tu historia está en `.git/objects`, en forma de **objetos**:
+
+- **blob**: el contenido de un archivo. Solo el contenido: el nombre no está aquí.
+- **tree**: una carpeta. Una lista de nombres, cada uno apuntando a un blob (archivo) o a otro tree (subcarpeta).
+- **commit**: un tree (la foto del proyecto entero), el commit o commits padre, autor, fecha y mensaje.
+
+Hay un cuarto, **tag**, para las etiquetas anotadas.
+
+<Terminal codigo={`
+$ git cat-file -p HEAD
+tree 3fa1c07
+parent 9d1a188
+author Ana García <ana@ejemplo.com> 1796652840 -0500
+committer Ana García <ana@ejemplo.com> 1796652840 -0500
+
+Añade la receta de lomo saltado
+$ git cat-file -p 3fa1c07
+100644 blob 2b6c3e1	index.html
+040000 tree 8e0d4a9	recetas
+`} />
+
+`100644` es un archivo normal; `040000`, una carpeta. La fecha es un número: los segundos transcurridos desde el 1 de enero de 1970.
+
+## El nombre sale del contenido
+
+El hash de cada objeto se calcula **a partir de su contenido**. Esto tiene tres consecuencias importantes:
+
+1. **Mismo contenido, mismo objeto.** Si cien commits tienen el mismo `index.html`, hay un solo blob. Por eso cada commit puede ser una foto completa sin ocupar tanto espacio.
+2. **Nada se puede cambiar sin que se note.** Si cambias una letra de un archivo, cambia su blob, luego el tree que lo lista, luego el commit que apunta a ese tree, y luego todos los commits que vienen después (porque guardan el hash de su padre). Por eso «reescribir la historia» crea commits nuevos.
+3. **Los objetos no se modifican nunca.** Solo se crean nuevos. Lo que cambia son las referencias (la próxima lección).
+
+<Terminal codigo={`
+$ git hash-object index.html
+2b6c3e1
+`} />
+
+<BajoElCapo titulo="El hash completo y el algoritmo">
+
+En este curso ves hashes de 7 caracteres, como en `git log --oneline`. Los reales tienen 40 (SHA-1) o 64 (SHA-256, en repositorios nuevos que lo eligen). Git calcula el hash sobre una cabecera con el tipo y el tamaño (`blob 10\0`) seguida del contenido, y guarda el objeto comprimido en `.git/objects/2b/6c3e1…`: las dos primeras letras son la carpeta. Con el tiempo, Git empaqueta muchos objetos en un solo archivo (`.git/objects/pack`) y guarda solo las diferencias entre versiones parecidas.
+
+</BajoElCapo>
+
+<Nota titulo="Y el staging, ¿dónde está?">
+
+Cuando haces `git add`, Git **ya crea el blob** del archivo y anota en el índice (`.git/index`) qué blob va con cada ruta. `git commit` solo tiene que construir los trees a partir del índice y escribir el objeto commit. Por eso el commit es instantáneo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="por-dentro-objetos-blob"
+    pregunta="¿Qué guarda un blob?"
+    opciones={['Solo el contenido de un archivo', 'El contenido y el nombre del archivo', 'Una carpeta completa', 'Los cambios respecto a la versión anterior']}
+    correcta={0}
+    explicacion="El nombre lo pone el tree que lo lista. Por eso dos archivos con el mismo contenido comparten blob."
+  />
+  <Opciones
+    id="por-dentro-objetos-mismo"
+    pregunta="Haces un commit cambiando solo <code>ceviche.html</code>. ¿Qué pasa con el blob de <code>index.html</code>?"
+    opciones={['El nuevo commit reutiliza el mismo blob', 'Git crea un blob nuevo idéntico', 'Git lo borra', 'Se guarda solo la diferencia']}
+    correcta={0}
+    explicacion="Mismo contenido, mismo hash, mismo objeto: el tree nuevo apunta al blob que ya existía."
+  />
+  <EscribeComando
+    id="por-dentro-objetos-tipo"
+    enunciado="Averigua de qué tipo es el objeto <code>3fa1c07</code>."
+    respuestas={['git cat-file -t 3fa1c07']}
+    pista="<code>git cat-file</code> con la opción de «tipo»."
+    explicacion="<code>-t</code> responde <code>blob</code>, <code>tree</code>, <code>commit</code> o <code>tag</code>."
+  />
+</Ejercicios>

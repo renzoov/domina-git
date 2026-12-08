@@ -1,0 +1,122 @@
+---
+titulo: 'Referencias por dentro'
+bloque: git
+seccion: por-dentro
+tema: referencias
+minutos: 10
+resumen: 'Qué son por dentro las ramas, las etiquetas y HEAD: pequeños archivos de texto en .git que guardan un hash o el nombre de otra referencia.'
+intro: 'Una rama parece algo grande, pero por dentro es un archivo de texto de una sola línea con un hash. HEAD es otro archivo que dice en qué rama estás. Entender esto explica por qué crear ramas en Git es instantáneo, y qué hace de verdad cada comando que «mueve» algo.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Compara lo que imprime <code>cat</code> con los carteles del mapa: <code>.git/HEAD</code> dice a qué rama apunta HEAD, y cada archivo de <code>.git/refs/heads</code> guarda el hash de la estación donde está esa rama.'
+comandos:
+  - comando: cat .git/HEAD
+    que: 'Muestra a qué apunta HEAD: normalmente <code>ref: refs/heads/&lt;rama&gt;</code>.'
+  - comando: cat .git/refs/heads/<rama>
+    que: 'El hash del commit donde está la rama.'
+  - comando: git rev-parse <referencia>
+    que: 'Traduce cualquier referencia (rama, etiqueta, <code>HEAD~2</code>…) a su hash.'
+  - comando: git rev-parse --abbrev-ref HEAD
+    que: 'El nombre de la rama actual.'
+sintomas:
+  - sintoma: 'No encuentro el archivo de una rama en <code>.git/refs/heads</code>'
+    solucion: 'Git a veces agrupa las referencias en un solo archivo, <code>.git/packed-refs</code>. Usa <code>git rev-parse &lt;rama&gt;</code> en lugar de leer los archivos a mano.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-referencias"
+  preparacion={[
+    'git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+  ]}
+  inicio="Dos commits en <code>main</code>."
+  pasos={[
+    { cmd: 'cat .git/HEAD', texto: 'HEAD no guarda un hash: guarda el <b>nombre de una rama</b>. Es una referencia a otra referencia.' },
+    { cmd: 'cat .git/refs/heads/main', texto: 'La rama <code>main</code> es un archivo con el hash de su commit. Nada más.' },
+    { cmd: 'git switch -c postres', texto: 'Crear una rama es crear otro archivo con el mismo hash. Por eso es instantáneo.' },
+    { cmd: 'cat .git/HEAD', texto: '<code>git switch</code> cambió una línea de <code>.git/HEAD</code>.' },
+    { cmd: 'echo "Suspiro limeño" > postres.html', texto: 'Un commit nuevo en <code>postres</code>…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade los postres"', texto: '…y Git reescribe el archivo de la rama actual con el hash nuevo.' },
+    { cmd: 'cat .git/refs/heads/postres', texto: 'Ahí está: el hash del commit que acabas de crear.' },
+    { cmd: 'git switch --detach HEAD~1', texto: 'Con HEAD suelto…' },
+    { cmd: 'cat .git/HEAD', texto: '…<code>.git/HEAD</code> guarda directamente un hash, sin rama en medio.' },
+  ]}
+/>
+
+## Las referencias son archivos
+
+<Terminal codigo={`
+$ cat .git/HEAD
+ref: refs/heads/main
+$ cat .git/refs/heads/main
+9f3e7a1c4b2d8e6f0a1b3c5d7e9f1a2b3c4d5e6f
+$ ls .git/refs
+heads  tags
+`} />
+
+- **Ramas**: `.git/refs/heads/<nombre>`, con el hash de su último commit.
+- **Etiquetas**: `.git/refs/tags/<nombre>`. Una ligera guarda el hash del commit; una anotada, el hash de su objeto tag.
+- **HEAD**: `.git/HEAD`. Normalmente `ref: refs/heads/<rama>`; con HEAD suelto, un hash.
+
+Con esto puedes releer todo el curso:
+
+| Comando | Qué cambia por dentro |
+|---|---|
+| `git commit` | Crea objetos y escribe el hash nuevo en el archivo de la rama actual |
+| `git branch x` | Crea `refs/heads/x` con el hash actual |
+| `git switch x` | Escribe `ref: refs/heads/x` en `HEAD` (y actualiza tus archivos) |
+| `git reset --hard abc` | Escribe `abc` en el archivo de la rama actual |
+| `git branch -d x` | Borra `refs/heads/x`. Los commits siguen en `.git/objects` |
+| `git tag v1` | Crea `refs/tags/v1` |
+
+Por eso borrar una rama no borra commits, y por eso `git reflog` puede rescatarlos: es el historial de los valores que tuvieron estos archivos.
+
+## No los edites a mano
+
+Leerlos ayuda a entender. Para escribirlos, usa los comandos: `git rev-parse` para leer cualquier referencia y `git update-ref` si alguna vez necesitas cambiarla directamente. Así Git actualiza el reflog y respeta `packed-refs`, el archivo donde agrupa referencias cuando hay muchas.
+
+<Terminal codigo={`
+$ git rev-parse main
+9f3e7a1c4b2d8e6f0a1b3c5d7e9f1a2b3c4d5e6f
+$ git rev-parse HEAD~1
+3c7e0b2…
+$ git rev-parse --abbrev-ref HEAD
+main
+`} />
+
+<Nota titulo="Y las ramas remotas">
+
+Cuando trabajes con GitHub verás otra carpeta: `.git/refs/remotes/origin/`. Son referencias que guardan dónde estaban las ramas del servidor la última vez que hablaste con él. Las verás en el bloque de GitHub.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="por-dentro-referencias-rama"
+    pregunta="¿Qué es, por dentro, una rama?"
+    opciones={['Un archivo con el hash de un commit', 'Una copia de los archivos del proyecto', 'Una lista de todos sus commits', 'Una carpeta dentro de <code>.git/objects</code>']}
+    correcta={0}
+    explicacion="Por eso crear una rama es instantáneo: es escribir un archivo de una línea."
+  />
+  <Opciones
+    id="por-dentro-referencias-head"
+    pregunta="En una rama normal, ¿qué contiene <code>.git/HEAD</code>?"
+    opciones={['<code>ref: refs/heads/</code> y el nombre de la rama', 'El hash del último commit', 'La lista de ramas', 'El mensaje del último commit']}
+    correcta={0}
+    explicacion="HEAD apunta a la rama, y la rama apunta al commit. Solo con HEAD suelto guarda un hash directamente."
+  />
+  <EscribeComando
+    id="por-dentro-referencias-revparse"
+    enunciado="Muestra el hash completo al que apunta la rama <code>main</code>."
+    respuestas={['git rev-parse main', 'cat .git/refs/heads/main']}
+    pista="El comando que traduce referencias a hashes."
+    explicacion="<code>git rev-parse</code> funciona con cualquier referencia, incluso si está en <code>packed-refs</code>."
+  />
+</Ejercicios>

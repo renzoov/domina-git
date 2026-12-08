@@ -1,0 +1,142 @@
+---
+titulo: 'Submódulos y worktrees'
+bloque: git
+seccion: por-dentro
+tema: submodulos-y-worktrees
+minutos: 12
+resumen: 'Dos herramientas avanzadas: los submódulos, para incluir un repositorio dentro de otro fijado en un commit, y los worktrees, para tener varias ramas abiertas a la vez en carpetas distintas.'
+intro: 'Dos situaciones que tarde o temprano aparecen. Una: tu proyecto necesita el código de <b>otro repositorio</b> y quieres fijar una versión concreta. Otra: estás en mitad de una rama y necesitas <b>otra rama abierta al mismo tiempo</b>, sin stash ni cambios de rama. Para lo primero están los <b>submódulos</b>; para lo segundo, los <b>worktrees</b>.'
+comandos:
+  - comando: git submodule add <url> <carpeta>
+    que: 'Añade otro repositorio como submódulo en esa carpeta.'
+  - comando: git clone --recurse-submodules <url>
+    que: 'Clona un proyecto junto con sus submódulos.'
+  - comando: git submodule update --init --recursive
+    que: 'Descarga los submódulos de un proyecto ya clonado, en el commit que el proyecto tiene fijado.'
+  - comando: git worktree add <carpeta> <rama>
+    que: 'Abre otra rama en otra carpeta, compartiendo el mismo repositorio.'
+    antidoto: '<code>git worktree remove &lt;carpeta&gt;</code>.'
+  - comando: git worktree list
+    que: 'Lista las carpetas de trabajo y la rama de cada una.'
+sintomas:
+  - sintoma: 'Cloné un proyecto y la carpeta del submódulo está vacía'
+    solucion: 'Faltó traer los submódulos: <code>git submodule update --init --recursive</code>.'
+  - sintoma: 'El submódulo está «en HEAD suelto»'
+    solucion: 'Es lo normal: el proyecto fija un commit, no una rama. Si vas a hacer cambios dentro del submódulo, primero <code>git switch main</code> dentro de su carpeta.'
+  - sintoma: '«fatal: la rama ya está en uso por el worktree…»'
+    solucion: 'Una rama solo puede estar abierta en un worktree a la vez. Usa otra rama, o crea una nueva con <code>git worktree add -b nueva ../carpeta</code>.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Submódulos: un repositorio dentro de otro
+
+Imagina que el recetario usa una biblioteca de estilos que vive en su propio repositorio. Podrías copiar sus archivos, pero perderías su historia y no sabrías qué versión tienes. Un **submódulo** la incluye como repositorio propio, **fijado en un commit concreto**:
+
+<Terminal codigo={`
+$ git submodule add https://github.com/ejemplo/estilos-base.git vendor/estilos
+Clonando en 'C:/recetario/vendor/estilos'...
+$ git status
+Cambios a ser confirmados:
+	nuevo archivo:   .gitmodules
+	nuevo archivo:   vendor/estilos
+$ git commit -m "Añade estilos-base como submódulo"
+`} />
+
+Git guarda dos cosas en tu repositorio:
+
+- **`.gitmodules`**: un archivo de texto con la carpeta y la URL de cada submódulo.
+- **`vendor/estilos`**: no sus archivos, sino **el hash del commit** del otro repositorio que tu proyecto usa.
+
+<BajoElCapo titulo="Un commit dentro de un tree">
+
+En la lección de objetos viste que un tree lista blobs (`100644`) y otros trees (`040000`). Un submódulo aparece en el tree como una entrada especial, `160000 commit <hash>`: un enlace a un commit de **otro** repositorio. Por eso Git sabe exactamente qué versión usar, sin guardar sus archivos.
+
+</BajoElCapo>
+
+### Clonar un proyecto con submódulos
+
+Un `git clone` normal deja las carpetas de los submódulos **vacías**. Tienes dos opciones:
+
+<Terminal codigo={`
+$ git clone --recurse-submodules https://github.com/ejemplo/recetario.git
+$ git submodule update --init --recursive
+`} />
+
+### Actualizar a una versión nueva
+
+<Terminal codigo={`
+$ cd vendor/estilos
+$ git switch main
+$ git pull
+$ cd ../..
+$ git add vendor/estilos
+$ git commit -m "Actualiza estilos-base"
+`} />
+
+Actualizar es un cambio más de tu proyecto: entras al submódulo, lo llevas al commit que quieras, y confirmas el nuevo hash en el repositorio principal.
+
+<Nota titulo="Los submódulos tienen fama de difíciles">
+
+Cada persona del equipo tiene que acordarse de actualizarlos, y es fácil confirmar sin querer un hash viejo. Para bibliotecas de código, casi siempre es mejor un gestor de paquetes (npm, pip, Composer…). Usa submódulos cuando de verdad necesites otro repositorio de Git fijado en una versión, por ejemplo un tema de un generador de sitios.
+
+</Nota>
+
+## Worktrees: varias ramas abiertas a la vez
+
+Estás a mitad de la rama `postres` y te piden revisar urgente algo en `main`. Ya conoces dos salidas: hacer un commit a medias, o `git stash`. La tercera es abrir `main` **en otra carpeta**:
+
+<Terminal codigo={`
+$ git worktree add ../recetario-main main
+Preparando el árbol de trabajo (obteniendo la rama 'main')
+$ git worktree list
+C:/recetario        4d2c9e1 [postres]
+C:/recetario-main   9f3e7a1 [main]
+`} />
+
+Ahora tienes dos carpetas, cada una con su rama, pero **un solo repositorio**: los commits que hagas en cualquiera de ellas aparecen en las dos al instante, porque comparten `.git`. Tu trabajo a medias en `postres` sigue intacto.
+
+<Terminal codigo={`
+$ cd ../recetario-main
+$ git commit -am "Corrige el título de la portada"
+$ cd ../recetario
+$ git worktree remove ../recetario-main
+`} />
+
+- Una misma rama **no puede estar abierta en dos worktrees** a la vez.
+- `git worktree add -b nueva ../carpeta` crea una rama nueva y la abre ahí.
+- Cuando termines, `git worktree remove` borra la carpeta (no la rama).
+
+<Nota titulo="Worktrees y agentes de IA">
+
+Los worktrees se han vuelto muy útiles para trabajar con asistentes de programación: cada tarea en su propia carpeta y rama, sin pisarse entre ellas ni con tu trabajo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="por-dentro-submodulo-guarda"
+    pregunta="¿Qué guarda tu repositorio de un submódulo?"
+    opciones={['La URL (en <code>.gitmodules</code>) y el hash del commit que usa', 'Una copia completa de sus archivos', 'Toda su historia', 'Solo la URL']}
+    correcta={0}
+    explicacion="Por eso, al clonar, hay que pedir expresamente que se descarguen los submódulos."
+  />
+  <Opciones
+    id="por-dentro-worktree"
+    pregunta="Creas un worktree con <code>main</code> en otra carpeta y haces un commit allí. ¿Lo ves desde la carpeta original?"
+    opciones={['Sí: los dos comparten el mismo repositorio', 'No, hasta que hagas <code>git pull</code>', 'No: son repositorios independientes', 'Solo si fusionas las carpetas']}
+    correcta={0}
+    explicacion="Un worktree es otra carpeta de trabajo del mismo repositorio, no un clon."
+  />
+  <EscribeComando
+    id="por-dentro-worktree-add"
+    enunciado="Abre la rama <code>main</code> en la carpeta <code>../revision</code> con un worktree."
+    respuestas={['git worktree add ../revision main']}
+    pista="<code>git worktree add</code>, la carpeta y luego la rama."
+    explicacion="Desde ahora tienes <code>main</code> abierta en <code>../revision</code>, sin tocar tu carpeta actual."
+  />
+</Ejercicios>
