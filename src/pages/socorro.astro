@@ -1,0 +1,56 @@
+---
+// «Socorro, algo salió mal»: índice de síntomas de todo el curso, con su solución y su lección.
+// Se arma solo desde el frontmatter (sintomas) de cada lección.
+import Base from '../layouts/Base.astro';
+import MenuLinea from '../components/MenuLinea.astro';
+import Filtro from '../components/Filtro.astro';
+import { bloque } from '../data/temario';
+import { REPORTAR } from '../data/sitio';
+import { indiceDe, porSeccion } from '../data/indice';
+import '../styles/apoyo.css';
+
+const b = bloque('git')!;
+const entradas = (await indiceDe('git')).filter((e) => !e.reto && e.datos.sintomas.length);
+const sintomas = entradas.flatMap((e) => e.datos.sintomas.map((s) => ({ ...s, seccion: e.seccion, leccion: e })));
+const grupos = porSeccion(sintomas);
+---
+<Base titulo="Socorro, algo salió mal · domina.git" descripcion="¿Algo salió mal con Git? Busca tu problema por lo que ves en la terminal y encuentra cómo arreglarlo." bloque="git">
+  <MenuLinea slot="lado" b={b} aqui="/socorro" />
+  <main id="contenido" class="apoyo" tabindex="-1" data-pagefind-body data-pagefind-meta="seccion:Apoyo">
+    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <h1 data-pagefind-meta="title">Socorro, algo salió mal</h1>
+    <p class="apoyo-lead">Busca lo que te está pasando con tus palabras o con el mensaje que ves en la terminal. Cada problema trae su arreglo y la lección donde se explica.</p>
+
+    <div class="calma">
+      <p class="calma-titulo">Antes de nada: respira</p>
+      <p>En Git es muy difícil perder algo que ya estuvo en un commit. Aunque parezca que desapareció, <code>git reflog</code> recuerda por dónde pasó HEAD en las últimas semanas, y con eso casi todo se recupera. <a href="/git/deshacer/reflog">Mira cómo</a>. Lo que sí se puede perder son cambios que <b>nunca</b> confirmaste: antes de un comando que descarta cosas (<code>restore</code>, <code>reset --hard</code>), piénsalo dos veces.</p>
+    </div>
+
+    <Filtro etiqueta="Filtrar problemas" placeholder="Filtra: conflicto, perdí, HEAD, push…" total={sintomas.length} unidad={['problema', 'problemas']} />
+
+    {grupos.map((g) => (
+      <section class="apoyo-grupo" data-grupo aria-labelledby={`sec-${g.seccion.slug}`}>
+        <h2 id={`sec-${g.seccion.slug}`}><span class="num">{g.seccion.n}</span>{g.seccion.titulo}</h2>
+        {g.items.map((s) => (
+          <details class="sintoma" data-item>
+            <summary set:html={s.sintoma} />
+            <p set:html={s.solucion} />
+            <a class="apoyo-ir" href={s.leccion.ruta}>Lección: {s.leccion.titulo} →</a>
+          </details>
+        ))}
+      </section>
+    ))}
+    <p class="apoyo-vacio" data-sin-resultados hidden>Nada coincide con eso. Prueba con otra palabra o con parte del mensaje de error. Si no lo encuentras, <a href={REPORTAR} target="_blank" rel="noopener noreferrer">cuéntamelo en GitHub</a> y lo agrego.</p>
+  </main>
+</Base>
+
+<style>
+  .calma { margin-top: 20px; max-width: 72ch; background: rgba(69, 192, 138, .07); border: 1px solid rgba(69, 192, 138, .38); border-radius: 10px; padding: 12px 18px; }
+  .calma p { margin: 0; color: var(--cuerpo); }
+  .calma-titulo { font: 400 22px/1.2 var(--pixel) !important; color: var(--linea-3) !important; margin-bottom: 4px !important; }
+  .sintoma { max-width: 80ch; background: rgba(242, 95, 92, .07); border: 1px solid rgba(242, 95, 92, .35); border-radius: 10px; padding: 10px 16px; margin-bottom: 10px; }
+  .sintoma[hidden] { display: none; }
+  .sintoma summary { cursor: pointer; color: var(--texto); font-weight: 600; }
+  .sintoma summary::marker { color: #FF8A87; }
+  .sintoma p { margin: 8px 0 6px; color: var(--cuerpo); }
+</style>

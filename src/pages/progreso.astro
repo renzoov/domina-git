@@ -1,0 +1,179 @@
+---
+// «Mi progreso»: lecciones visitadas, ejercicios resueltos y retos superados, sección por sección.
+// Todo vive en el localStorage de este navegador; aquí también se descarga o carga una copia.
+import Base from '../layouts/Base.astro';
+import MenuLinea from '../components/MenuLinea.astro';
+import { bloque } from '../data/temario';
+import { indiceDe, porSeccion } from '../data/indice';
+import '../styles/apoyo.css';
+
+const b = bloque('git')!;
+const entradas = await indiceDe('git');
+const grupos = porSeccion(entradas);
+const datos = entradas.map((e) => ({ ruta: e.ruta, reto: e.reto, ejercicios: e.ejercicios }));
+---
+<Base titulo="Mi progreso · domina.git" descripcion="Lo que llevas del curso: lecciones visitadas, ejercicios resueltos y retos superados." bloque="git">
+  <MenuLinea slot="lado" b={b} aqui="/progreso" />
+  <main id="contenido" class="apoyo" tabindex="-1" data-mi-progreso>
+    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <h1>Mi progreso</h1>
+    <p class="apoyo-lead">Lo que llevas recorrido en la línea Git. Se guarda solo en este navegador: si cambias de equipo, lleva una copia.</p>
+
+    <div class="contadores">
+      <p class="contador"><span class="c-num" data-c="lecciones">0</span><span class="c-de">/{entradas.filter((e) => !e.reto).length}</span><span class="c-txt">lecciones visitadas</span></p>
+      <p class="contador"><span class="c-num" data-c="ejercicios">0</span><span class="c-de">/{entradas.reduce((n, e) => n + e.ejercicios.length, 0)}</span><span class="c-txt">ejercicios resueltos</span></p>
+      <p class="contador"><span class="c-num" data-c="retos">0</span><span class="c-de">/{entradas.filter((e) => e.reto).length}</span><span class="c-txt">retos «Fin de línea» superados</span></p>
+    </div>
+
+    <div class="secciones">
+      {grupos.map((g) => (
+        <section class="seccion" aria-labelledby={`p-${g.seccion.slug}`} data-seccion>
+          <header>
+            <h2 id={`p-${g.seccion.slug}`}><span class="num">{g.seccion.n}</span>{g.seccion.titulo}</h2>
+            <p class="s-cuenta" data-s-cuenta></p>
+          </header>
+          <div class="barra" aria-hidden="true"><i data-barra></i></div>
+          <ol>
+            {g.items.map((e) => (
+              <li class:list={['parada', { reto: e.reto }]} data-parada={e.ruta}>
+                <span class="marca" aria-hidden="true"></span>
+                <a href={e.ruta}>{e.reto ? 'Fin de línea' : e.titulo}</a>
+                <span class="estado" data-estado></span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
+
+    <section class="copia" aria-labelledby="copia-t">
+      <h2 id="copia-t">Tu copia</h2>
+      <p>Descarga un archivo con tu progreso para no perderlo si se borran los datos del navegador, o cárgalo en otro navegador o equipo. Al cargar una copia se suma a lo que ya tienes.</p>
+      <div class="acciones">
+        <button type="button" class="btn" data-descargar>Descargar copia</button>
+        <label class="btn cargar">Cargar copia<input type="file" accept="application/json,.json" data-cargar /></label>
+        <button type="button" class="btn peligro" data-borrar>Empezar de cero</button>
+      </div>
+      <p class="aviso" data-aviso aria-live="polite"></p>
+    </section>
+    <script type="application/json" data-indice set:html={JSON.stringify(datos)} />
+  </main>
+</Base>
+
+<script>
+  import { borrarProgreso, exportarProgreso, importarProgreso, resueltos, visitadas } from '../scripts/progreso';
+
+  interface Entrada { ruta: string; reto: boolean; ejercicios: string[] }
+  const raiz = document.querySelector<HTMLElement>('[data-mi-progreso]')!;
+  const indice: Entrada[] = JSON.parse(raiz.querySelector('[data-indice]')!.textContent!);
+  const aviso = raiz.querySelector<HTMLElement>('[data-aviso]')!;
+  const avisar = (t: string, bien: boolean) => { aviso.textContent = t; aviso.className = `aviso ${bien ? 'bien' : 'mal'}`; };
+
+  function pintar() {
+    const vistas = visitadas();
+    const hechos = resueltos();
+    let lecciones = 0, ejercicios = 0, retos = 0;
+    const porRuta = new Map(indice.map((e) => [e.ruta, e]));
+    raiz.querySelectorAll<HTMLElement>('[data-seccion]').forEach((s) => {
+      let listas = 0, total = 0;
+      s.querySelectorAll<HTMLElement>('[data-parada]').forEach((p) => {
+        const e = porRuta.get(p.dataset.parada!)!;
+        const n = e.ejercicios.filter((id) => hechos.has(id)).length;
+        const completa = e.ejercicios.length ? n === e.ejercicios.length : vistas.has(e.ruta);
+        const visto = vistas.has(e.ruta) || n > 0;
+        ejercicios += n;
+        if (e.reto) { if (completa && e.ejercicios.length) retos++; }
+        else if (visto) lecciones++;
+        total++;
+        if (completa && (visto || e.reto)) listas++;
+        p.classList.toggle('vista', visto);
+        p.classList.toggle('completa', completa && (visto || e.reto));
+        const estado = p.querySelector<HTMLElement>('[data-estado]')!;
+        estado.textContent = e.ejercicios.length ? `${n}/${e.ejercicios.length}` : visto ? 'vista' : '';
+        estado.title = e.ejercicios.length ? `${n} de ${e.ejercicios.length} ejercicios resueltos` : '';
+      });
+      s.querySelector<HTMLElement>('[data-s-cuenta]')!.textContent = `${listas}/${total}`;
+      s.querySelector<HTMLElement>('[data-barra]')!.style.width = `${(listas / total) * 100}%`;
+      s.classList.toggle('terminada', listas === total);
+    });
+    raiz.querySelector('[data-c="lecciones"]')!.textContent = String(lecciones);
+    raiz.querySelector('[data-c="ejercicios"]')!.textContent = String(ejercicios);
+    raiz.querySelector('[data-c="retos"]')!.textContent = String(retos);
+  }
+  pintar();
+  document.addEventListener('domina:progreso', pintar);
+
+  raiz.querySelector('[data-descargar]')!.addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([exportarProgreso()], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `domina-git-progreso-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    avisar('Listo: se descargó la copia de tu progreso.', true);
+  });
+  const archivo = raiz.querySelector<HTMLInputElement>('[data-cargar]')!;
+  archivo.addEventListener('change', async () => {
+    const f = archivo.files?.[0];
+    archivo.value = '';
+    if (!f) return;
+    try {
+      const { nuevos } = importarProgreso(await f.text());
+      avisar(nuevos ? `Copia cargada: se sumaron ${nuevos} ${nuevos === 1 ? 'ejercicio resuelto' : 'ejercicios resueltos'}.` : 'Copia cargada: ya tenías todos sus ejercicios.', true);
+    } catch (e) {
+      avisar((e as Error).message, false);
+    }
+  });
+  raiz.querySelector('[data-borrar]')!.addEventListener('click', () => {
+    if (!confirm('¿Borrar todo tu progreso en este navegador? Si no descargaste una copia, no se puede recuperar.')) return;
+    borrarProgreso();
+    avisar('Tu progreso quedó en cero.', true);
+  });
+</script>
+
+<style>
+  .contadores { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+  .contador { flex: 1 1 200px; margin: 0; padding: 14px 18px; border-radius: 12px; background: rgba(245, 165, 36, .07); border: 1px solid rgba(245, 165, 36, .35); display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 4px; }
+  .c-num { font: 400 52px/1 var(--pixel); color: var(--main); }
+  .c-de { font: 400 26px/1 var(--pixel); color: var(--tenue); }
+  .c-txt { grid-column: 1 / -1; font-size: 13.5px; color: var(--cuerpo); }
+
+  .secciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; margin-top: 28px; }
+  .seccion { background: rgba(29, 31, 35, .72); border: 1px solid var(--borde-2); border-radius: 12px; padding: 14px 16px; }
+  .seccion.terminada { border-color: rgba(69, 192, 138, .6); background: rgba(69, 192, 138, .07); }
+  .seccion header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .seccion h2 { display: flex; gap: 10px; align-items: baseline; margin: 0; font-size: 26px; color: var(--texto); }
+  .seccion h2 .num { color: var(--main); font-size: 20px; }
+  .s-cuenta { margin: 0; font: 400 19px/1 var(--pixel); color: var(--tenue); }
+  .terminada .s-cuenta { color: var(--linea-3); }
+  .barra { height: 6px; margin: 10px 0 12px; border-radius: 3px; background: var(--borde); overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 0; background: var(--main); transition: width .4s; }
+  .terminada .barra i { background: var(--linea-3); }
+  .seccion ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+  .parada { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; }
+  .marca { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--borde-2); }
+  .vista .marca { border-color: var(--main); }
+  .completa .marca { background: var(--linea-3); border-color: var(--linea-3); }
+  .reto .marca { border-radius: 2px; transform: rotate(45deg); }
+  .parada a { color: var(--cuerpo); text-decoration: none; }
+  .parada a:hover { color: var(--texto); text-decoration: underline; text-underline-offset: 3px; }
+  .reto a { color: var(--codigo); font-style: italic; }
+  .estado { font: 400 16px/1 var(--pixel); color: var(--tenue); }
+  .completa .estado { color: var(--linea-3); }
+
+  .copia { margin-top: 40px; max-width: 72ch; }
+  .copia h2 { font-size: 34px; margin: 0 0 8px; }
+  .copia p { margin: 0; color: var(--cuerpo); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .btn {
+    position: relative; display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 999px;
+    border: 2px solid var(--borde-2); background: transparent; color: var(--texto); font: 400 20px/1 var(--pixel); cursor: pointer;
+  }
+  .btn:hover { border-color: var(--tenue); }
+  .peligro { color: #FFA9A7; border-color: rgba(242, 95, 92, .45); }
+  .cargar input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .cargar:focus-within { outline: 2px solid var(--main); outline-offset: 3px; }
+  .aviso { min-height: 1.4em; margin-top: 10px !important; font-size: 14px; }
+  .aviso.bien { color: var(--linea-3); }
+  .aviso.mal { color: #FFA9A7; }
+</style>

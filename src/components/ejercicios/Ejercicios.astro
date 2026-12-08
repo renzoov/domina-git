@@ -4,7 +4,7 @@
 interface Props { titulo?: string }
 const { titulo = '¡A practicar!' } = Astro.props;
 ---
-<section class="practica" id="practica" aria-labelledby="practica-titulo" data-practica>
+<section class="practica" id="practica" data-pagefind-ignore aria-labelledby="practica-titulo" data-practica>
   <header class="pr-cab">
     <div>
       <h2 id="practica-titulo">{titulo}</h2>

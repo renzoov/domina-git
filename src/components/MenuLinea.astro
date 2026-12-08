@@ -4,6 +4,14 @@
 // cada lección (ahí con la sección actual desplegada y la lección marcada).
 import { getCollection } from 'astro:content';
 import { ruta, SLUG_RETO, TITULO_RETO, type Bloque } from '../data/temario';
+import Buscador from './Buscador.astro';
+
+// Páginas de apoyo, al pie del menú
+const APOYO = [
+  { ruta: '/comandos', titulo: 'Comandos' },
+  { ruta: '/socorro', titulo: 'Socorro, algo salió mal' },
+  { ruta: '/progreso', titulo: 'Mi progreso' },
+];
 
 interface Props { b: Bloque; seccion?: string; aqui?: string }
 const { b, seccion, aqui } = Astro.props;
@@ -18,6 +26,7 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
     <span aria-hidden="true">☰</span> Estaciones de la línea
   </button>
   <nav id="menu-lineas" class="lineas" aria-label={`Temario de la línea ${b.titulo}`} data-menu-lineas>
+    <Buscador />
     <a class="lineas-titulo" href={`/${b.slug}`}>Línea {b.titulo}</a>
     <p class="lineas-cuenta">{hechas} de {total} lecciones publicadas</p>
     <ol class="estaciones" style={`--color:${b.color}`}>
@@ -60,6 +69,10 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
         );
       })}
     </ol>
+    <p class="lineas-titulo apoyo-titulo">Para el camino</p>
+    <ul class="apoyo-enlaces">
+      {APOYO.map((x) => <li><a href={x.ruta} aria-current={x.ruta === aqui ? 'page' : undefined}>{x.titulo}</a></li>)}
+    </ul>
   </nav>
   <script is:inline>
     // En línea para que las marcas de visitadas estén desde el primer pintado
@@ -153,6 +166,12 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
   .parada.aqui a { color: var(--texto); background: rgba(91, 157, 255, .14); font-weight: 600; }
   .parada.visitada:not(.aqui) a::after { content: ' ✓'; color: var(--linea-3); }
   .proxima { color: var(--tenue); opacity: .7; }
+  .lineas :global(.buscador) { margin-bottom: 18px; }
+  .apoyo-titulo { margin-top: 22px; }
+  .apoyo-enlaces { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; font-size: 13.5px; }
+  .apoyo-enlaces a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--cuerpo); text-decoration: none; }
+  .apoyo-enlaces a:hover { color: var(--texto); background: var(--superficie); }
+  .apoyo-enlaces a[aria-current] { color: var(--texto); background: rgba(91, 157, 255, .14); font-weight: 600; }
   /* El reto cierra la sección: un rombo en vez del puntito */
   .parada.reto { margin-top: 2px; }
   .parada.reto::before { border-radius: 2px; transform: rotate(45deg); background: var(--color); }

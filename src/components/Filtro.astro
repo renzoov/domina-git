@@ -1,0 +1,56 @@
+---
+// Campo para filtrar una lista larga mientras se escribe (Comandos, Socorro, Glosario).
+// Oculta los [data-item] que no contienen el texto y los [data-grupo] que quedan vacíos.
+// No distingue mayúsculas ni tildes.
+interface Props { etiqueta: string; placeholder: string; total: number; unidad: [string, string] }
+const { etiqueta, placeholder, total, unidad } = Astro.props;
+---
+<div class="filtro" data-filtro data-unidad={unidad.join('|')}>
+  <label for="filtro-q" class="solo-lector">{etiqueta}</label>
+  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4.5 4.5" /></svg>
+  <input id="filtro-q" type="search" placeholder={placeholder} autocomplete="off" spellcheck="false" data-filtro-q />
+  <p class="filtro-cuenta" aria-live="polite" data-filtro-cuenta>{total} {total === 1 ? unidad[0] : unidad[1]}</p>
+</div>
+
+<script>
+  const quitar = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  document.querySelectorAll<HTMLElement>('[data-filtro]').forEach((f) => {
+    const q = f.querySelector<HTMLInputElement>('[data-filtro-q]')!;
+    const cuenta = f.querySelector<HTMLElement>('[data-filtro-cuenta]')!;
+    const [uno, varios] = f.dataset.unidad!.split('|');
+    const items = [...document.querySelectorAll<HTMLElement>('[data-item]')].map((el) => ({ el, texto: quitar(el.textContent ?? '') }));
+    const grupos = [...document.querySelectorAll<HTMLElement>('[data-grupo]')];
+    const vacio = document.querySelector<HTMLElement>('[data-sin-resultados]');
+    const filtrar = () => {
+      const t = quitar(q.value.trim());
+      let n = 0;
+      for (const { el, texto } of items) {
+        const ok = !t || texto.includes(t);
+        el.hidden = !ok;
+        // En Socorro, los problemas que coinciden se abren solos
+        if (el instanceof HTMLDetailsElement) el.open = Boolean(t) && ok;
+        if (ok) n++;
+      }
+      for (const g of grupos) g.hidden = !g.querySelector('[data-item]:not([hidden])');
+      cuenta.textContent = `${n} ${n === 1 ? uno : varios}${t ? ` con «${q.value.trim()}»` : ''}`;
+      if (vacio) vacio.hidden = n > 0;
+    };
+    q.addEventListener('input', filtrar);
+    // Si se llega con ?q=…, se filtra de entrada
+    const inicial = new URLSearchParams(location.search).get('q');
+    if (inicial) { q.value = inicial; filtrar(); }
+  });
+</script>
+
+<style>
+  .filtro {
+    position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 22px 0 8px; max-width: 760px;
+  }
+  .filtro svg { position: absolute; top: 14px; left: 14px; width: 18px; height: 18px; fill: none; stroke: var(--tenue); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+  .filtro input {
+    flex: 1 1 320px; height: 46px; padding: 0 14px 0 42px; border-radius: 10px; border: 2px solid var(--borde-2);
+    background: var(--hondo); color: var(--texto); font: 400 15px var(--mono); outline: none;
+  }
+  .filtro input:focus { border-color: var(--main); }
+  .filtro-cuenta { margin: 0; font: 400 19px/1 var(--pixel); color: var(--tenue); }
+</style>
