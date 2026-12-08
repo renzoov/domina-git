@@ -1,10 +1,9 @@
 ---
-// Portada: de qué trata el curso, una demo del andén para probar y las tres líneas. Como en
+// Portada: de qué trata el curso y sus tres líneas (Git, GitHub y GitHub Actions). Como en
 // domina-js, el temario está siempre a mano en el menú lateral, sin ninguna sección marcada.
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import MenuLinea from '../components/MenuLinea.astro';
-import Visualizador from '../components/Visualizador.astro';
 import { BLOQUES, ruta } from '../data/temario';
 
 const git = BLOQUES.find((b) => b.slug === 'git')!;
@@ -36,45 +35,32 @@ const lineas = [
           <a class="btn" href={`/${git.slug}`}>Ver el temario</a>
         </div>
         <p class="datos">Línea Git: {seccionesGit} secciones y {totalGit} lecciones, de tu primera terminal a cómo funciona Git por dentro ({listasGit} ya publicadas). Después llegan GitHub y GitHub Actions.</p>
-        <p class="mano" aria-hidden="true">pruébalo aquí al lado <span>→</span></p>
       </div>
-      <div class="demo">
-        <Visualizador
-          id="viz-portada"
-          titulo="Dale a «Siguiente»"
-          preparacion={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"']}
-          inicio="Un repositorio con un commit. Las ramas son líneas de metro, los commits son estaciones y <b>HEAD</b> te dice dónde estás."
-          pasos={[
-            { cmd: 'git switch -c postres', texto: 'Abres una línea nueva, <code>postres</code>, para trabajar sin tocar <code>main</code>.' },
-            { cmd: 'echo "Tres leches" > postres.html', texto: 'Creas un archivo. Mira las áreas: aparece en el <b>directorio de trabajo</b>.' },
-            { cmd: 'git add .', texto: '<code>git add</code> lo pasa al <b>staging</b>: listo para guardar.' },
-            { cmd: 'git commit -m "Añade la página de postres"', texto: 'Un commit: una estación nueva en la línea <code>postres</code>.' },
-            { cmd: 'git switch main', texto: 'Vuelves a <code>main</code>. HEAD cambia de línea y tu carpeta vuelve a como está en <code>main</code>.' },
-            { cmd: 'git merge postres', texto: 'Fusionas: <code>main</code> avanza hasta <code>postres</code>. Ahora entiendes lo que hace cada comando, no solo lo escribes.' },
-          ]}
-        />
-      </div>
-    </section>
-
-    <section class="lineas-curso" aria-labelledby="lineas-titulo">
-      <h2 id="lineas-titulo">Tres líneas, un solo recorrido</h2>
-      <div class="tarjetas">
-        {lineas.map(({ b, etq, texto }) => {
-          const n = b.secciones.length;
-          const desde = b.secciones[0].n;
-          return (
-            <section class:list={['tarjeta', { pronto: !b.disponible }]} style={`--c:${b.color}`} aria-labelledby={`linea-${b.slug}`}>
-              <p class="t-etq">{etq}</p>
-              <h3 id={`linea-${b.slug}`} class="t-tit"><span class="t-bala" aria-hidden="true">{BLOQUES.indexOf(b) + 1}</span>{b.slug === 'actions' ? 'GitHub Actions' : b.titulo}</h3>
-              <p class="t-txt">{texto}</p>
-              <p class="t-datos">Secciones {desde} a {desde + n - 1}</p>
-              {b.disponible
-                ? <a class="btn btn-lleno t-btn" href={`/${b.slug}`}>Ver la línea {b.titulo} <span aria-hidden="true">→</span></a>
-                : <span class="t-pronto">En obras · próximamente</span>}
-            </section>
-          );
-        })}
-      </div>
+      <section class="recorrido" aria-labelledby="lineas-titulo">
+        <h2 id="lineas-titulo" class="r-titulo">Tres líneas, un solo recorrido</h2>
+        <ol class="tarjetas">
+          {lineas.map(({ b, etq, texto }) => {
+            const n = b.secciones.length;
+            const desde = b.secciones[0].n;
+            return (
+              <li class:list={['tarjeta', { pronto: !b.disponible }]} style={`--c:${b.color}`}>
+                <span class="t-estacion" aria-hidden="true">{BLOQUES.indexOf(b) + 1}</span>
+                <div class="t-cuerpo">
+                  <p class="t-etq">{etq}</p>
+                  <h3 class="t-tit">{b.slug === 'actions' ? 'GitHub Actions' : b.titulo}</h3>
+                  <p class="t-txt">{texto}</p>
+                  <div class="t-pie">
+                    <span class="t-datos">Secciones {desde} a {desde + n - 1}</span>
+                    {b.disponible
+                      ? <a class="btn btn-lleno t-btn" href={`/${b.slug}`}>Ver la línea {b.titulo} <span aria-hidden="true">→</span></a>
+                      : <span class="t-pronto">En obras · próximamente</span>}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
     </section>
 
     <section class="como" aria-labelledby="como-titulo">
@@ -110,13 +96,13 @@ const lineas = [
 
 <style>
   .inicio { padding: 26px var(--margen) 40px; outline: none; }
-  .portada { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 48px; align-items: start; }
-  @media (max-width: 1280px) { .portada { grid-template-columns: minmax(0, 1fr); } }
+  .portada { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; align-items: start; padding-top: 24px; }
+  @media (max-width: 1280px) { .portada { grid-template-columns: minmax(0, 1fr); gap: 56px; } }
 
   .kicker { margin: 0; font: 400 20px/1 var(--pixel); letter-spacing: .18em; text-transform: uppercase; color: var(--main); }
-  h1 { margin: 16px 0 0; font-size: clamp(48px, 5.4vw, 84px); line-height: 1; max-width: 13ch; text-wrap: balance; }
-  .lead { margin: 22px 0 26px; max-width: 46ch; font-size: 16.5px; line-height: 1.7; color: var(--cuerpo); }
-  .acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+  h1 { margin: 22px 0 0; font-size: clamp(48px, 4.8vw, 76px); line-height: 1.12; max-width: 14ch; text-wrap: balance; }
+  .lead { margin: 30px 0 34px; max-width: 54ch; font-size: 17px; line-height: 1.85; color: var(--cuerpo); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 14px; }
   .btn {
     display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 12px;
     font: 400 24px/1 var(--pixel); letter-spacing: .02em; color: var(--texto); text-decoration: none !important;
@@ -126,38 +112,42 @@ const lineas = [
   .btn:hover { border-color: var(--cuerpo); color: var(--texto); }
   .btn-lleno { background: var(--main); border-color: var(--main); color: var(--hondo); box-shadow: 0 0 18px rgba(245, 165, 36, .25); }
   .btn-lleno:hover { color: var(--hondo); border-color: var(--main); box-shadow: 0 0 26px rgba(245, 165, 36, .4); }
-  .datos { margin: 22px 0 0; max-width: 50ch; font-size: 14px; line-height: 1.6; color: var(--enlace); }
-  .mano { display: flex; align-items: center; gap: 10px; margin: 30px 0 0; font: 400 26px/1 var(--pixel); color: var(--area-staging); }
-  .mano span { display: inline-block; animation: empuja 1.4s ease-in-out infinite; }
-  @keyframes empuja { 50% { transform: translateX(6px); } }
-  @media (prefers-reduced-motion: reduce) { .mano span { animation: none; } }
-  @media (max-width: 1280px) { .mano { display: none; } }
+  .datos { margin: 32px 0 0; max-width: 54ch; font-size: 14.5px; line-height: 1.8; color: var(--enlace); }
 
   h2 { margin: 0 0 24px; font-size: clamp(36px, 3.4vw, 48px); }
-  .lineas-curso { padding-top: 88px; }
-  .tarjetas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-  @media (max-width: 1100px) { .tarjetas { grid-template-columns: minmax(0, 1fr); } }
-  .tarjeta {
-    display: flex; flex-direction: column; align-items: flex-start; padding: 22px 24px 24px; border-radius: 14px;
+
+  /* Las tres líneas, en vertical y unidas por una vía, como estaciones de un mapa de metro */
+  .r-titulo { margin: 0 0 22px; font: 400 20px/1 var(--pixel); letter-spacing: .18em; text-transform: uppercase; color: var(--tenue); }
+  .tarjetas { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+  .tarjeta { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 18px; align-items: start; }
+  /* Cada estación tira su tramo de vía hasta la siguiente, en el color de su línea */
+  .tarjeta:not(:last-child)::before {
+    content: ''; position: absolute; left: 21px; width: 6px; top: 42px; bottom: -60px; background: var(--c);
+  }
+  .t-estacion {
+    position: relative; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; margin-top: 18px; border-radius: 50%;
+    background: var(--hondo); border: 5px solid var(--c); font: 400 26px/1 var(--pixel); color: var(--texto);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--c) 35%, transparent);
+  }
+  .pronto .t-estacion { border-style: dashed; box-shadow: none; color: var(--tenue); }
+  .t-cuerpo {
+    padding: 20px 24px 20px; border-radius: 14px;
     background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--c) 12%, transparent), transparent 60%), rgba(14, 15, 17, .82);
     border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
     box-shadow: 0 0 26px color-mix(in srgb, var(--c) 8%, transparent);
   }
-  .tarjeta.pronto { border-style: dashed; box-shadow: none; }
-  .t-etq { margin: 0; font: 400 18px/1 var(--pixel); letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
-  .t-tit { display: flex; align-items: center; gap: 12px; margin: 14px 0 10px; font-size: 40px; color: var(--c); text-shadow: 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
+  .pronto .t-cuerpo { border-style: dashed; box-shadow: none; }
+  .t-etq { margin: 0; font: 400 17px/1 var(--pixel); letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+  .t-tit { margin: 10px 0 8px; font-size: 38px; color: var(--c); text-shadow: 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
   .pronto .t-tit { text-shadow: none; opacity: .85; }
-  .t-bala {
-    display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex: none;
-    background: var(--c); color: var(--hondo); font-size: 24px; text-shadow: none;
-  }
-  .t-txt { flex: 1; margin: 0 0 10px; font-size: 14.5px; line-height: 1.65; color: var(--cuerpo); }
-  .t-datos { margin: 0 0 18px; font-size: 12.5px; color: var(--tenue); }
-  .t-btn { height: 44px; font-size: 21px; }
+  .t-txt { margin: 0 0 16px; font-size: 14.5px; line-height: 1.7; color: var(--cuerpo); }
+  .t-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .t-datos { font-size: 12.5px; color: var(--tenue); }
+  .t-btn { height: 42px; font-size: 20px; padding: 0 16px; }
   .tarjeta .btn-lleno { background: var(--c); border-color: var(--c); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 25%, transparent); }
   .t-pronto {
-    display: inline-flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 12px;
-    border: 1px dashed color-mix(in srgb, var(--c) 50%, transparent); color: var(--tenue); font: 400 20px/1 var(--pixel); letter-spacing: .04em;
+    display: inline-flex; align-items: center; height: 42px; padding: 0 14px; border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--c) 50%, transparent); color: var(--tenue); font: 400 19px/1 var(--pixel); letter-spacing: .04em;
   }
 
   .como { padding-top: 88px; max-width: 1080px; }
