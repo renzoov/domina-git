@@ -1,0 +1,44 @@
+name: Error en una lección o ejercicio
+description: Algo está mal explicado, un comando no hace lo que dice, el andén muestra algo raro o un ejercicio no se puede resolver.
+title: "[Lección] "
+labels: ["contenido"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ¡Gracias por avisar! Cada reporte ayuda a que el curso sea mejor para todos.
+        Si llegaste desde el enlace al final de una lección, la página ya viene completada.
+  - type: input
+    id: pagina
+    attributes:
+      label: Página
+      description: La dirección de la lección donde viste el problema.
+      placeholder: https://domina-git.pages.dev/git/ramas/conflictos
+    validations:
+      required: true
+  - type: dropdown
+    id: donde
+    attributes:
+      label: ¿Dónde está el problema?
+      options:
+        - En el texto de la lección
+        - En un comando o en la salida de la terminal
+        - En el andén paso a paso (el visualizador)
+        - En un ejercicio (Elige o Escribe el comando)
+        - En «Comandos de esta lección» o «Si algo sale mal»
+        - Otro
+    validations:
+      required: true
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: ¿Qué está mal?
+      description: Si es un ejercicio, di cuál (su enunciado) y qué respondiste o escribiste. Si es el andén, di en qué paso.
+      placeholder: En el ejercicio «Saca postres.html del staging», escribí git restore --staged postres.html y me lo marcó como incorrecto.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: ¿Qué esperabas?
+      description: Opcional. Si sabes cuál sería lo correcto (por ejemplo, lo que responde Git de verdad en tu terminal), cuéntalo.

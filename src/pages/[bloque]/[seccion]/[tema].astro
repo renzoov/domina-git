@@ -2,6 +2,7 @@
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
 import MenuLinea from '../../../components/MenuLinea.astro';
+import { reportarLeccion } from '../../../data/sitio';
 import { BLOQUES, bloque as buscarBloque, ruta } from '../../../data/temario';
 
 export async function getStaticPaths() {
@@ -31,6 +32,7 @@ const pos = recorrido.findIndex((r) => r.ruta === aqui);
 const anterior = recorrido[pos - 1] && publicadas.has(recorrido[pos - 1].ruta) ? recorrido[pos - 1] : null;
 const proxima = recorrido[pos + 1] ?? null;
 const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
+const urlReporte = reportarLeccion(aqui, d.titulo);
 ---
 <Base titulo={`${d.titulo} · domina.git`} descripcion={d.resumen} bloque={d.bloque}>
   <MenuLinea slot="lado" b={b} seccion={s.slug} aqui={aqui} />
@@ -114,6 +116,10 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
           </span>
         )}
       </nav>
+
+      <p class="reporte">
+        ¿Viste un error en esta lección? <a href={urlReporte} target="_blank" rel="noopener noreferrer">Avísame en GitHub<span class="solo-lector"> (se abre en otra pestaña)</span></a> y lo corrijo.
+      </p>
     </div>
     <aside class="lado-practica" aria-label="Ejercicios de la lección" data-lado-practica></aside>
   </main>
@@ -222,6 +228,10 @@ const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
 
   /* Vecinas: dos carteles de andén. El de la próxima estación va en el color de la línea y con
      más peso; el de la anterior, apagado. Fondo teñido y borde fino, nunca subrayado. */
+  /* Reporte de errores: una línea discreta bajo las vecinas */
+  .reporte { margin: 28px 0 0; padding-top: 16px; border-top: 1px dashed var(--borde-2); font-size: 13.5px; color: var(--tenue); }
+  .reporte a { color: var(--texto); font-weight: 600; text-decoration: underline; text-decoration-color: var(--tenue); text-underline-offset: 3px; }
+  .reporte a:hover, .reporte a:focus-visible { color: var(--main); text-decoration-color: var(--main); }
   .vecinas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 56px; }
   .vecina {
     --c: var(--tenue);
