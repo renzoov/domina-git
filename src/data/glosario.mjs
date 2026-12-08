@@ -7,18 +7,21 @@
 //   ver      → lecciones donde se explica: 'seccion/tema' (del bloque Git)
 //   rel      → otros términos relacionados (su id)
 //
+// Es .mjs (no .ts) porque también lo carga astro.config.mjs, para enlazar los términos en las lecciones.
 // La página /glosario comprueba al compilar que cada lección y cada término relacionado existan.
 
-export interface Termino {
-  termino: string;
-  en?: string;
-  alias?: string[];
-  def: string;
-  ver: string[];
-  rel?: string[];
-}
+/**
+ * @typedef {object} Termino
+ * @property {string} termino
+ * @property {string} [en]
+ * @property {string[]} [alias]
+ * @property {string} def
+ * @property {string[]} ver
+ * @property {string[]} [rel]
+ */
 
-export const glosario: Termino[] = [
+/** @type {Termino[]} */
+export const glosario = [
   { termino: 'Alias', def: 'Un nombre corto que creas para un comando de Git, con sus opciones. Con <code>git config --global alias.st "status -s"</code>, <code>git st</code> equivale a <code>git status -s</code>.', ver: ['herramientas/alias'], rel: ['configuracion'] },
   { termino: 'Amend', alias: ['--amend', 'enmendar'], def: 'Rehacer el último commit con <code>git commit --amend</code>: cambia su mensaje o le suma lo que preparaste. Crea un commit nuevo que reemplaza al anterior, así que solo conviene si aún no lo compartiste.', ver: ['deshacer/corregir-el-ultimo-commit'], rel: ['commit', 'regla-de-oro'] },
   { termino: 'Ancestro', en: 'ancestor', def: 'Un commit es ancestro de otro si se llega a él siguiendo los padres hacia atrás. Una rama «contiene» todos los ancestros de su último commit.', ver: ['ver-la-historia/nombrar-commits', 'ramas/fast-forward'], rel: ['padre', 'historia'] },
@@ -74,5 +77,15 @@ export const glosario: Termino[] = [
   { termino: 'Worktree', alias: ['worktrees', 'git worktree'], def: 'Otra carpeta de trabajo del mismo repositorio, con otra rama abierta. Permite tener dos ramas a la vez sin stash ni cambios de rama.', ver: ['por-dentro/submodulos-y-worktrees'], rel: ['rama', 'stash'] },
 ];
 
+/** Formas que no se enlazan en las lecciones: salen en casi cada párrafo, o significan otra cosa
+ *  (en el curso, «Fin de línea» es también el nombre de los retos) */
+export const NO_ENLAZAR = new Set([
+  'commit', 'confirmar', 'rama', 'ramas', 'branch', 'repositorio', 'repositorios', 'repo', 'historia', 'historial',
+  'terminal', 'consola', 'línea de comandos', 'editor', 'padre', 'objeto', 'referencia', 'ref', 'refs',
+  'configuración', 'alias', 'antídoto', 'fin de línea', 'lf', 'crlf', 'índice', 'index', 'árbol', 'identificador',
+  'merge', 'tag', 'sha', 'sha-1',
+]);
+
 /** id de un término: su nombre en minúsculas, sin tildes y con guiones */
-export const idDe = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\./, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** @param {string} t */
+export const idDe = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\./, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

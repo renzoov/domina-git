@@ -64,6 +64,9 @@ body {
 
 a { color: var(--enlace); text-underline-offset: 3px; }
 a:hover { color: #C6DCFF; }
+/* Términos del glosario dentro de las lecciones: subrayado punteado, sin cambiar el color del texto */
+a.glosario { color: inherit; text-decoration: underline dotted rgba(91, 157, 255, .7); text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: help; }
+a.glosario:hover { color: var(--enlace); text-decoration-style: solid; }
 
 :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
 

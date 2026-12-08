@@ -1,6 +1,9 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
+import { satteri } from '@astrojs/markdown-satteri';
+import { glosarioEnLecciones } from './src/lib/glosario-en-lecciones.mjs';
+import { glosario, idDe, NO_ENLAZAR } from './src/data/glosario.mjs';
 import { existsSync, createReadStream, statSync } from 'node:fs';
 import { join, normalize, extname } from 'node:path';
 
@@ -31,6 +34,8 @@ const indiceEnDesarrollo = {
 export default defineConfig({
   // Dirección pública: la usan la URL canónica, las vistas previas al compartir y el sitemap
   site: 'https://domina-git.pages.dev',
+  // En las lecciones, la primera aparición de cada término del glosario enlaza a su definición
+  markdown: { processor: satteri({ hastPlugins: [glosarioEnLecciones({ glosario, idDe, noEnlazar: NO_ENLAZAR })] }) },
   integrations: [mdx(), indiceEnDesarrollo],
   // Cada página se genera como archivo (git/ramas/crear-y-cambiar.html), así Cloudflare Pages
   // sirve /git/ramas/crear-y-cambiar sin redirigir antes a la versión con barra final
