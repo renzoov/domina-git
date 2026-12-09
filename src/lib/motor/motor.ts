@@ -61,6 +61,8 @@ export interface Repo {
   bisect?: Biseccion | null;
   /** GitHub: URL (sin .git) → repositorio sin directorio de trabajo. Lo comparten tu repositorio y el de Luis */
   servidor?: Record<string, Repo>;
+  /** Solo en el servidor: el repositorio se renombró y esta URL redirige a la nueva (sin .git) */
+  movidoA?: string;
   /** Remotos configurados: nombre → URL */
   remotos?: Record<string, string>;
   /** Ramas de seguimiento: 'origin/main' → commit. Es tu última foto del remoto, no el remoto */
@@ -314,9 +316,11 @@ export function ejecutar(original: Repo, linea: string, profundidad = 0): Result
     case 'init': return ok(conservando(repo, repoVacio()), 'Inicializado repositorio Git vacío en .git/');
     case 'clone': return clone(repo, args);
     case 'remote': return remote(repo, args);
-    case 'push': return push(repo, args);
-    case 'fetch': return fetch(repo, args);
-    case 'pull': return pull(repo, args);
+    case 'push': case 'fetch': case 'pull': {
+      const aviso = avisoMovido(repo, args);
+      const res = sub === 'push' ? push(repo, args) : sub === 'fetch' ? fetch(repo, args) : pull(repo, args);
+      return aviso ? { ...res, salida: aviso + res.salida } : res;
+    }
     case 'config': return config(repo, args);
     case 'add': return add(repo, args);
     case 'commit': return commit(repo, args);
@@ -393,7 +397,26 @@ const LUIS = { nombre: 'Luis Pérez', correo: 'luis@ejemplo.com' };
 const claveUrl = (url: string) => url.replace(/\.git$/, '').replace(/\/$/, '');
 
 function servidorDe(repo: Repo, url: string): Repo | null {
-  return repo.servidor?.[claveUrl(url)] ?? null;
+  return buscarServidor(repo, url)?.srv ?? null;
+}
+
+/** El repositorio de GitHub de esa URL, siguiendo la redirección si se renombró: su URL actual y su estado */
+export function buscarServidor(repo: Repo, url: string): { clave: string; srv: Repo; movido: boolean } | null {
+  let clave = claveUrl(url);
+  let srv = repo.servidor?.[clave];
+  const movido = Boolean(srv?.movidoA);
+  if (srv?.movidoA) { clave = srv.movidoA; srv = repo.servidor?.[clave]; }
+  return srv ? { clave, srv, movido } : null;
+}
+
+/** Como GitHub: si el repositorio se renombró, la dirección vieja funciona pero avisa */
+function avisoMovido(repo: Repo, args: string[]): string {
+  const nombre = args.find((a) => !a.startsWith('-') && repo.remotos?.[a]) ?? 'origin';
+  const url = repo.remotos?.[nombre];
+  const b = url ? buscarServidor(repo, url) : null;
+  return b?.movido ? `remote: This repository moved. Please use the new location:
+remote:   ${b.clave}.git
+` : '';
 }
 
 /** Un repositorio nuevo que conserva lo que no es del repositorio: GitHub, Luis, la configuración y la sal */
@@ -467,6 +490,18 @@ function enGithub(repo: Repo, linea: string): Resultado {
     srv.contador = Math.max(srv.contador, repo.contador, repo.luis?.contador ?? 0);
     srv.ramas[rama] = nuevoCommit(srv, [base], mensaje, { ...srv.commits[base].arbol, [archivo]: texto.endsWith('\n') ? texto.slice(0, -1) : texto });
     return ok(repo, `Commit en GitHub (${rama}): ${mensaje}`);
+  }
+  if (accion === 'rename') {
+    // github: rename <url> <nombre-nuevo>: Settings → Repository name → Rename. La URL vieja redirige
+    const b = url ? buscarServidor(repo, url) : null;
+    const nombre = args[0];
+    if (!b || !nombre) return falla(repo, 'github: uso: github: rename <url> <nombre-nuevo>');
+    const nueva = b.clave.replace(/[^/]+$/, nombre);
+    if (repo.servidor[nueva]) return falla(repo, `github: ya existe ${nueva}`);
+    repo.servidor[nueva] = b.srv;
+    repo.servidor[b.clave] = { ...repoVacio(), movidoA: nueva };
+    for (const [k, v] of Object.entries(repo.servidor)) if (v.movidoA === b.clave) v.movidoA = nueva;
+    return ok(repo, `Repositorio renombrado: ${nueva}`);
   }
   return falla(repo, `github: acción desconocida «${accion ?? ''}»`);
 }

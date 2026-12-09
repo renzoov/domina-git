@@ -1,0 +1,140 @@
+---
+titulo: 'Editar archivos desde la web'
+bloque: github
+seccion: pestanas
+tema: editar-en-la-web
+minutos: 11
+resumen: 'Cómo editar, crear y subir archivos desde la web de GitHub, qué es el commit que se crea, por qué después hay que hacer git pull en tu computadora y cuándo es mejor no editar en la web.'
+intro: 'Ves una falta de ortografía en el README desde el celular. No hace falta clonar nada: GitHub tiene un editor. Pero cada cambio que guardas ahí es un <b>commit</b> en GitHub, igual que si lo hubiera subido otra persona, y tu computadora no se entera hasta que lo traes.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'La edición en la web crea un commit <b>arriba</b>, en GitHub. Abajo no pasa nada hasta el <code>git pull</code>. Y si mientras tanto confirmas algo en tu computadora, es como si Luis hubiera subido antes que tú: push rechazado.'
+comandos:
+  - comando: git pull
+    que: 'Después de editar en la web, trae a tu computadora ese commit antes de seguir trabajando.'
+sintomas:
+  - sintoma: 'Edité un archivo en GitHub y ahora mi push es rechazado'
+    solucion: 'El commit de la web está en GitHub y no en tu computadora. <code>git pull</code> (con <code>pull.rebase true</code>, tu commit queda encima) y luego <code>git push</code>.'
+  - sintoma: 'Subí archivos con «Upload files» y se subió algo que no quería'
+    solucion: 'Fue un commit como cualquier otro. Bórralo en la web (el menú <b>…</b> del archivo → <b>Delete file</b>) o, en tu computadora, con <code>git rm</code> y push. Si era una clave o contraseña, cámbiala: quedó en la historia.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-editar-web"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "# Recetario" > README.md', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'git config --global pull.rebase true',
+  ]}
+  inicio="Tu recetario y GitHub están iguales."
+  pasos={[
+    { cmd: 'github: edit https://github.com/ana/recetario.git README.md "# Recetario de la familia" -m "Mejora el título del README"', texto: 'Desde el celular, en la web de GitHub, corriges el título del README y pulsas <b>Commit changes</b>. Arriba aparece un commit nuevo, hecho en GitHub.' },
+    { cmd: 'git status', texto: 'Tu computadora no lo sabe: para ella todo sigue igual.' },
+    { cmd: 'git pull', texto: 'Lo traes: un simple avance. Ahora tu <code>README.md</code> tiene el título nuevo.' },
+    { cmd: 'github: edit https://github.com/ana/recetario.git index.html "Recetario de la familia García" -m "Agrega el apellido a la portada"', texto: 'Otro día vuelves a editar en la web, y te olvidas…' },
+    { cmd: 'echo "Ceviche" > ceviche.html', texto: '…y en tu computadora sigues con el ceviche.' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade la receta de ceviche"', texto: 'Dos historias distintas, como cuando Luis subía antes que tú. Solo que esta vez el «otro» eras tú, desde la web.' },
+    { cmd: 'git push # falla', texto: 'Rechazado: GitHub tiene un commit que tu computadora no tiene.' },
+    { cmd: 'git pull', texto: 'Lo traes y tu ceviche queda encima…' },
+    { cmd: 'git push', texto: '…y ahora sí sube.' },
+  ]}
+/>
+
+## Editar un archivo
+
+Abre el archivo en GitHub y pulsa el **lápiz** (*Edit this file*), o presiona <kbd>e</kbd>. Cambias lo que quieras en el editor y, arriba a la derecha, **Commit changes…**:
+
+<PantallaWeb
+  url="github.com/ana/recetario/edit/main/README.md"
+  titulo="Commit changes"
+  campos={[
+    { etiqueta: 'Commit message', valor: 'Mejora el título del README', nota: 'El mensaje del commit, con las mismas reglas de siempre: corto y en imperativo.', clave: true },
+    { etiqueta: 'Extended description', valor: '', nota: 'Opcional: el cuerpo del mensaje.' },
+    { etiqueta: 'Commit directly to the main branch', tipo: 'opcion', marcado: true, nota: 'Crea el commit en <code>main</code>.' },
+    { etiqueta: 'Create a new branch for this commit and start a pull request', tipo: 'opcion', nota: 'Crea el commit en una rama nueva y abre una propuesta de cambio. Lo vemos en la sección 11.' },
+  ]}
+  boton="Commit changes"
+/>
+
+Es un **commit de verdad**: con autor (tú), fecha, mensaje y padre. En la historia del repositorio se ve igual que los que subes desde la terminal, y además lleva la insignia **Verified**, porque lo firmó GitHub.
+
+## Crear y subir archivos
+
+En la pestaña Code, el botón **Add file** tiene dos opciones:
+
+- **Create new file**: escribes el nombre (con `/` creas carpetas: `postres/suspiro.html`) y el contenido.
+- **Upload files**: arrastras archivos desde tu computadora.
+
+Las dos terminan en el mismo **Commit changes**.
+
+## Después: git pull
+
+Cada edición en la web es un commit que **solo está en GitHub**. Antes de seguir trabajando en tu computadora, tráelo:
+
+```
+$ git pull
+```
+
+Si te olvidas y confirmas algo antes, pasa lo del andén: tu push será rechazado, como en la [sección 8](/github/remotos/push-rechazado). Se arregla igual: `git pull` y `git push`.
+
+## Cuándo no editar en la web
+
+La web es perfecta para cambios **pequeños y obvios**: una falta de ortografía, un enlace roto, una línea del README. Mejor no usarla cuando:
+
+- **El cambio toca varios archivos**: cada guardado es un commit aparte, y un cambio queda partido en varios.
+- **Hay que probarlo**: en la web no puedes abrir la página ni ejecutar el código antes de confirmar.
+- **Tienes trabajo a medias en tu computadora sobre lo mismo**: te estás preparando un conflicto.
+
+Para cambios más grandes sin clonar, presiona <kbd>.</kbd> en el repositorio: se abre **github.dev**, un editor como VS Code en el navegador, donde puedes cambiar varios archivos y confirmarlos juntos en un solo commit.
+
+<Nota titulo="Ojo con Upload files" tipo="cuidado">
+
+Al subir arrastrando es fácil llevarse algo de más: una carpeta entera, un archivo de notas privadas, una clave. Upload files no respeta tu `.gitignore`. Revisa la lista antes de confirmar.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pestanas-web-commit"
+    pregunta="Editas <code>README.md</code> en la web de GitHub y pulsas <b>Commit changes</b>. ¿Qué pasa en tu computadora?"
+    opciones={['Nada, hasta que hagas <code>git pull</code>', 'Tu README se actualiza solo', 'Se crea una rama nueva', 'Tu próximo commit lo incluye automáticamente']}
+    correcta={0}
+    explicacion="El commit está solo en GitHub. Git nunca habla con GitHub por su cuenta."
+  />
+  <Opciones
+    id="pestanas-web-cuando"
+    pregunta="¿Cuál de estos cambios conviene hacer desde la web?"
+    opciones={['Corregir una falta de ortografía en el README', 'Reorganizar las recetas en carpetas, cambiando todos los enlaces', 'Cambiar el diseño de todas las páginas y ver cómo queda', 'Arreglar el mismo archivo que tienes a medias en tu computadora']}
+    correcta={0}
+    explicacion="Los cambios pequeños, obvios y de un archivo. Para lo demás, tu computadora (o github.dev)."
+  />
+  <Mision
+    id="pestanas-mision-web"
+    titulo="Lo que hiciste desde el celular"
+    enunciado="<p>Ayer corregiste el README desde la web de GitHub. Hoy, en tu computadora, confirmaste la receta de ceviche sin hacer pull antes. Sube tu ceviche sin perder el cambio del README.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "# Recetario" > README.md', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'github: edit https://github.com/ana/recetario.git README.md "# Recetario de la familia" -m "Mejora el título del README"',
+      'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    ]}
+    objetivos={[
+      { que: 'El commit del README sigue en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', mensaje: 'README' } },
+      { que: 'Tu ceviche está en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', mensaje: 'ceviche' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'Tu <code>README.md</code> tiene el título nuevo', comprobar: { tipo: 'archivo', nombre: 'README.md', donde: 'trabajo', contiene: 'familia' } },
+    ]}
+    pista="Es un push rechazado como cualquier otro: <code>git pull --rebase</code> y luego <code>git push</code>."
+    solucion={['git pull --rebase', 'git push']}
+    explicacion="Para Git da igual quién hizo el commit en GitHub: Luis, tú desde la web o un bot. Se trae con pull."
+  />
+</Ejercicios>

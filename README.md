@@ -1,6 +1,6 @@
 # domina-git
 
-**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene la **línea Git** completa (de tu primera terminal a cómo funciona Git por dentro) y la primera sección de la **línea GitHub**: remotos, push, pull y qué hacer cuando GitHub rechaza tu push. El resto de GitHub y GitHub Actions vienen después.
+**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene la **línea Git** completa (de tu primera terminal a cómo funciona Git por dentro) y las dos primeras secciones de la **línea GitHub**: remotos, push, pull, qué hacer cuando GitHub rechaza tu push y un recorrido por las pestañas de tu repositorio. El resto de GitHub y GitHub Actions vienen después.
 
 **👉 [domina-git.pages.dev](https://domina-git.pages.dev)**
 
@@ -8,13 +8,13 @@
 
 | | |
 |---|---|
-| **9 secciones** | las 8 de la línea Git y «Remotos con GitHub» |
-| **53 lecciones** | 46 de Git y 7 de GitHub |
-| **9 retos** | un «Fin de línea» al cerrar cada sección |
-| **210 ejercicios** | 122 de opciones, 66 de escribir el comando y 22 misiones en un repositorio vivo |
-| **45 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
+| **10 secciones** | las 8 de la línea Git, «Remotos con GitHub» y «Tu repo pestaña a pestaña» |
+| **59 lecciones** | 46 de Git y 13 de GitHub |
+| **10 retos** | un «Fin de línea» al cerrar cada sección |
+| **234 ejercicios** | 140 de opciones, 69 de escribir el comando y 25 misiones en un repositorio vivo |
+| **47 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
 | **7 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
-| **66 términos** | en un glosario enlazado desde las lecciones |
+| **71 términos** | en un glosario enlazado desde las lecciones |
 
 ## Qué lo hace distinto
 
@@ -70,8 +70,9 @@ El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](http
 | | Sección | Lecciones |
 |---|---|---|
 | 8 | Remotos con GitHub | Cuenta y primer repositorio · Autenticación: gh, Credential Manager o SSH · clone, remote y push -u · fetch y pull · Ramas de seguimiento: origin/main · Push rechazado y cómo resolverlo · Limpiar ramas remotas: prune |
+| 9 | Tu repo pestaña a pestaña | Recorrido por las pestañas · Code: navegar, README, historial y blame · Editar archivos desde la web · Settings esencial · Wiki y Discussions · Insights |
 
-Las secciones 9 a 15 (pestañas del repositorio, issues, pull requests, colaborar en repos ajenos, organizar el trabajo, seguridad y GitHub a fondo) aparecen en el temario como «próximamente». Para la primera subida hay un [recetario inicial](https://domina-git.pages.dev/escenarios/recetario-inicial.zip) para descargar: un repositorio con cinco commits y sin remoto.
+Las secciones 10 a 15 (issues, pull requests, colaborar en repos ajenos, organizar el trabajo, seguridad y GitHub a fondo) aparecen en el temario como «próximamente». Para la primera subida hay un [recetario inicial](https://domina-git.pages.dev/escenarios/recetario-inicial.zip) para descargar: un repositorio con cinco commits y sin remoto.
 
 El bloque Git es 100 % local: los remotos abren el bloque GitHub. Los comandos son los modernos (`git switch` y `git restore`), y los ejemplos usan bash, con pestañas por sistema operativo solo donde algo cambia, como la instalación y la configuración.
 

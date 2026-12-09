@@ -1,7 +1,7 @@
 // Objetivos de una misión: condiciones sobre el estado del repositorio simulado.
 // Son datos (no funciones) para poder escribirlos en el MDX y mandarlos al navegador.
 
-import { ancestros, diferencias, arbolDeHead, cambiosPreparados, commitDeHead, estadoTrabajo, resolverCommit, type Repo } from './motor.ts';
+import { ancestros, buscarServidor, diferencias, arbolDeHead, cambiosPreparados, commitDeHead, estadoTrabajo, resolverCommit, type Repo } from './motor.ts';
 
 export type Comprobacion =
   /** Commits alcanzables desde la rama (o HEAD) */
@@ -61,7 +61,7 @@ const incluye = (texto: string, aguja: string) => texto.toLowerCase().includes(a
 /** El repositorio de GitHub al que apunta origin */
 function github(repo: Repo): Repo | null {
   const url = repo.remotos?.origin;
-  return url ? repo.servidor?.[url.replace(/\.git$/, '').replace(/\/$/, '')] ?? null : null;
+  return url ? buscarServidor(repo, url)?.srv ?? null : null;
 }
 
 function punta(repo: Repo, rama?: string): string | null {

@@ -177,3 +177,14 @@ test('objetivos de remotos: remoto, github, sincronizada, upstream y seguimiento
   assert.ok(cumple(al, { tipo: 'github', rama: 'main', contieneLocal: 'main' }));
   assert.ok(cumple(al, { tipo: 'seguimiento', nombre: 'origin/postres', existe: false }));
 });
+
+test('github: rename: la dirección vieja sigue funcionando pero avisa; set-url lo arregla', () => {
+  let r = t(subido(), ['github: rename https://github.com/ana/recetario.git recetas', 'echo Lomo > lomo.html', 'git add .', 'git commit -m "Lomo"']);
+  const p = ejecutar(r, 'git push');
+  assert.equal(p.error, false, p.salida);
+  assert.match(p.salida, /^remote: This repository moved\. Please use the new location:\nremote: {3}https:\/\/github\.com\/ana\/recetas\.git\nTo /);
+  assert.equal(p.repo.servidor!['https://github.com/ana/recetas'].ramas.main, p.repo.ramas.main);
+  r = t(p.repo, ['git remote set-url origin https://github.com/ana/recetas.git']);
+  assert.doesNotMatch(ejecutar(r, 'git fetch').salida, /moved/);
+  assert.match(ejecutar(r, 'git clone https://github.com/ana/recetario.git otra').salida, /Clonando en 'otra'/);
+});

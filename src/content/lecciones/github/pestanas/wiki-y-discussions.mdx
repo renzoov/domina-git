@@ -1,0 +1,97 @@
+---
+titulo: 'Wiki y Discussions'
+bloque: github
+seccion: pestanas
+tema: wiki-y-discussions
+minutos: 8
+resumen: 'Dos pestañas opcionales: la Wiki, para documentación aparte del código, y Discussions, un foro para preguntas e ideas. Qué son, cómo se activan y cuándo conviene usarlas en vez del README o de los issues.'
+intro: 'Hay dos pestañas que muchos repositorios tienen apagadas y que, cuando un proyecto crece, ayudan mucho: la <b>Wiki</b>, para documentación larga, y <b>Discussions</b>, para conversar sin llenar de ruido la lista de issues. Esta lección es solo para conocerlas: no hace falta que las actives en el recetario.'
+sintomas:
+  - sintoma: 'La gente abre issues para hacer preguntas, no para reportar problemas'
+    solucion: 'Activa <b>Discussions</b> (Settings → General → Features) y, en cada issue que sea una pregunta, usa <b>Convert to discussion</b> en el panel de la derecha.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Wiki: documentación aparte
+
+La **Wiki** es un conjunto de páginas en Markdown que viven junto al repositorio, pero **fuera del código**. Se activa en **Settings → General → Features → Wikis**, y la primera página se crea con **Create the first page**.
+
+Cada página se edita en la web, como un documento. Dos páginas especiales arman la navegación: **`_Sidebar`** (el menú lateral) y **`_Footer`** (el pie, en todas las páginas).
+
+Lo curioso es que la wiki **es otro repositorio de Git**, con su propia historia, y se puede clonar:
+
+<Terminal codigo={`
+$ git clone https://github.com/ana/recetario.wiki.git
+`} />
+
+Así puedes editar todas sus páginas en tu editor y subirlas con `git push`, como cualquier repositorio.
+
+**¿Quién puede editarla?** Por defecto, solo quienes tienen permiso de escritura en el repositorio. En un repositorio público puedes abrirla a cualquier persona con cuenta, desmarcando **Restrict editing to collaborators only**. En repositorios privados, la wiki necesita un plan de pago.
+
+### ¿Wiki, README o una carpeta docs?
+
+| Dónde | Conviene para |
+| --- | --- |
+| **README.md** | Lo esencial: qué es, cómo se usa, cómo se colabora. Una página. |
+| **Carpeta `docs/` en el repositorio** | Documentación que cambia junto con el código y se revisa en los pull requests. |
+| **Wiki** | Guías largas, recetas de uso, preguntas frecuentes: lo que no necesita revisión de código ni versión. |
+
+La desventaja de la wiki es justamente esa: al estar fuera del código, sus cambios no pasan por pull requests y es fácil que quede desactualizada.
+
+## Discussions: el foro del proyecto
+
+**Discussions** es un foro dentro del repositorio. Se activa en **Settings → General → Features → Discussions**, y viene con categorías:
+
+<PantallaWeb
+  url="github.com/ana/recetario/discussions"
+  titulo="Discussions"
+  campos={[
+    { etiqueta: 'Announcements', tipo: 'fila', nota: 'Novedades del proyecto. Solo quienes lo administran pueden abrir temas aquí.' },
+    { etiqueta: 'General', tipo: 'fila', nota: 'De todo un poco.' },
+    { etiqueta: 'Ideas', tipo: 'fila', nota: 'Propuestas para conversar antes de convertirlas en tareas.' },
+    { etiqueta: 'Polls', tipo: 'fila', nota: 'Encuestas.' },
+    { etiqueta: 'Q&A', tipo: 'fila', nota: 'Preguntas y respuestas: quien preguntó puede marcar una respuesta con <b>Mark as answer</b>, y queda arriba.', clave: true },
+    { etiqueta: 'Show and tell', tipo: 'fila', nota: 'Para mostrar lo que hiciste con el proyecto.' },
+  ]}
+/>
+
+### ¿Issue o discussion?
+
+- **Issue**: algo **concreto que hay que hacer** y que en algún momento se cierra: un error, una tarea, una mejora decidida.
+- **Discussion**: una **conversación** que quizás no termina en nada: una pregunta, una idea, una opinión.
+
+Si alguien abre un issue que en realidad es una pregunta, en el panel derecho del issue está **Convert to discussion**. Y al revés: desde una discusión que terminó en una tarea concreta, **Create issue from discussion**.
+
+<Nota titulo="Para el recetario, no hace falta">
+
+Un proyecto pequeño, con dos o tres personas, se maneja bien con el README y los issues. La wiki y Discussions brillan cuando hay mucha gente usando el proyecto y haciendo preguntas.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pestanas-wiki-repo"
+    pregunta="¿Qué es, por dentro, la wiki de un repositorio de GitHub?"
+    opciones={['Otro repositorio de Git, que se puede clonar como <code>recetario.wiki.git</code>', 'Una carpeta <code>wiki/</code> dentro del repositorio', 'Una base de datos sin historia', 'El README con otro nombre']}
+    correcta={0}
+    explicacion="Tiene su propia historia de commits, separada de la del código."
+  />
+  <Opciones
+    id="pestanas-issue-o-discussion"
+    pregunta="Alguien escribe: «¿Se puede usar el recetario sin internet?». ¿Dónde debería ir?"
+    opciones={['En Discussions, en la categoría Q&A', 'En un issue', 'En la wiki', 'En un pull request']}
+    correcta={0}
+    explicacion="Es una pregunta, no una tarea concreta. Si la respuesta revela un problema, de ahí puede salir un issue."
+  />
+  <Opciones
+    id="pestanas-docs"
+    pregunta="La documentación de cómo instalar el proyecto cambia cada vez que cambia el código. ¿Dónde conviene que viva?"
+    opciones={['En el repositorio (README o <code>docs/</code>), para que cambie junto con el código', 'En la wiki', 'En Discussions', 'En la descripción del panel About']}
+    correcta={0}
+    explicacion="Así un mismo pull request cambia el código y su documentación, y se revisan juntos."
+  />
+</Ejercicios>

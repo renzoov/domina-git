@@ -1,0 +1,134 @@
+---
+titulo: 'Settings esencial'
+bloque: github
+seccion: pestanas
+tema: settings
+minutos: 12
+resumen: 'Lo esencial de Settings: renombrar el repositorio (y actualizar el remoto), cambiar la rama por defecto, activar o apagar pestañas, invitar colaboradores y la zona de peligro: visibilidad, transferir, archivar y borrar.'
+intro: 'La pestaña <b>Settings</b> tiene decenas de opciones, pero en el día a día se usan pocas. Esta lección recorre la página <b>General</b> de arriba abajo: el nombre, la rama por defecto, las pestañas que se muestran y, al final, la <b>Danger Zone</b>, donde están las acciones que no tienen vuelta atrás.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Fíjate en la barra de GitHub: al renombrar, la dirección cambia. Tu <code>origin</code> sigue apuntando a la vieja y todo funciona, pero cada push avisa que el repositorio se movió, hasta que actualizas el remoto con <code>git remote set-url</code>.'
+comandos:
+  - comando: git remote set-url origin <url-nueva>
+    que: 'Actualiza la dirección de <code>origin</code>, por ejemplo después de renombrar el repositorio en GitHub.'
+    antidoto: 'Otro <code>git remote set-url</code> con la dirección anterior.'
+  - comando: git remote set-head origin -a
+    que: 'Pregunta a GitHub cuál es su rama por defecto y actualiza <code>origin/HEAD</code>.'
+sintomas:
+  - sintoma: '<code>remote: This repository moved. Please use the new location</code>'
+    solucion: 'El repositorio se renombró (o cambió de dueño). Funciona igual, pero actualiza el remoto con la dirección que te da: <code>git remote set-url origin &lt;url-nueva&gt;</code>.'
+  - sintoma: 'Cambiaron la rama por defecto de <code>master</code> a <code>main</code> en GitHub y mi repositorio sigue con <code>master</code>'
+    solucion: 'Renómbrala también en tu computadora: <code>git branch -m master main</code>, <code>git fetch origin</code>, <code>git branch -u origin/main main</code> y <code>git remote set-head origin -a</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-renombrar"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  ]}
+  inicio="Tu recetario está en <code>github.com/ana/recetario</code>. Decides que el nombre <code>recetas</code> es mejor."
+  pasos={[
+    { cmd: 'github: rename https://github.com/ana/recetario.git recetas', texto: 'En <b>Settings → General → Repository name</b> escribes <code>recetas</code> y pulsas <b>Rename</b>. La dirección cambia; la historia, no.' },
+    { cmd: 'echo "Ceviche" > ceviche.html', texto: 'Tú sigues trabajando…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade la receta de ceviche"', texto: '…' },
+    { cmd: 'git push', texto: 'Tu <code>origin</code> todavía apunta a <code>recetario</code>. GitHub redirige la dirección vieja, así que el push funciona, pero te avisa con la dirección nueva.' },
+    { cmd: 'git remote set-url origin https://github.com/ana/recetas.git', texto: 'Actualizas el remoto.' },
+    { cmd: 'git fetch', texto: 'Sin avisos: ya hablas directo con la dirección nueva.' },
+  ]}
+/>
+
+## Settings → General
+
+<PantallaWeb
+  url="github.com/ana/recetario/settings"
+  titulo="General"
+  campos={[
+    { etiqueta: 'Repository name', valor: 'recetas', nota: 'Con <b>Rename</b>. GitHub redirige la dirección vieja, pero no para siempre: si alguien crea otro repositorio con el nombre viejo, la redirección se pierde. Actualiza tu remoto.', clave: true },
+    { etiqueta: 'Default branch: main', tipo: 'fila', nota: 'La rama que se muestra al entrar, la que trae <code>git clone</code> y contra la que se abren los pull requests. Se cambia con el ícono de flechas (<i>Switch to another branch</i>) o se renombra con el lápiz.' },
+    { etiqueta: 'Features', tipo: 'fila', nota: 'Casillas para mostrar u ocultar pestañas: <b>Wikis</b>, <b>Issues</b>, <b>Discussions</b>, <b>Projects</b>… Si tu proyecto no usa la wiki, apágala: una pestaña vacía confunde.' },
+  ]}
+/>
+
+### Renombrar
+
+Al renombrar, todo se conserva: archivos, historia, issues, estrellas. Las direcciones viejas redirigen, y Git funciona con ellas, pero cada `push`, `fetch` o `pull` avisa:
+
+<Terminal codigo={`
+$ git push
+remote: This repository moved. Please use the new location:
+remote:   https://github.com/ana/recetas.git
+To https://github.com/ana/recetario.git
+   3f1c2d4..8a9b0c1  main -> main
+$ git remote set-url origin https://github.com/ana/recetas.git
+`} />
+
+Cada persona que tenga el repositorio clonado tiene que hacer lo mismo en su computadora.
+
+### La rama por defecto
+
+Si renombras la rama por defecto en GitHub (por ejemplo, de `master` a `main`), GitHub te muestra los comandos para actualizar cada copia local:
+
+<Terminal codigo={`
+$ git branch -m master main
+$ git fetch origin
+$ git branch -u origin/main main
+$ git remote set-head origin -a
+`} />
+
+Renombran tu rama, traen la nueva de GitHub, la ponen en pareja con `origin/main` y actualizan `origin/HEAD`, la foto de cuál es la rama principal.
+
+## Collaborators
+
+Para que Luis pueda hacer push a tu repositorio: **Settings → Collaborators → Add people**, escribes su usuario y GitHub le manda una invitación. Cuando la acepta, puede subir commits. Sin invitación, puede leer (si el repositorio es público), pero no escribir. Lo vemos con calma en la sección 12.
+
+## Danger Zone
+
+Al final de la página, en un recuadro rojo, están las acciones grandes:
+
+| Acción | Qué hace |
+| --- | --- |
+| **Change repository visibility** | Pasar de público a privado, o al revés. Al hacerlo privado, se pierden las estrellas y los *watchers*. |
+| **Transfer ownership** | Darle el repositorio a otra cuenta u organización. Las direcciones viejas redirigen. |
+| **Archive this repository** | Dejarlo **solo de lectura**: se sigue viendo y clonando, pero nadie puede subir nada ni abrir issues. Ideal para un proyecto terminado. Se puede desarchivar. |
+| **Delete this repository** | Borrarlo, con todo: issues, pull requests, wiki. GitHub te pide escribir su nombre para confirmar. Las copias clonadas en las computadoras siguen existiendo. |
+
+<Nota titulo="Antes de borrar, archiva" tipo="cuidado">
+
+Si dudas, archiva en vez de borrar: el resultado es casi el mismo (nadie lo toca) y se puede deshacer. GitHub permite restaurar un repositorio borrado durante 90 días, pero no en todos los casos (por ejemplo, si tenía forks).
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pestanas-renombrar"
+    pregunta="Renombraste el repositorio en GitHub. ¿Qué pasa con el remoto <code>origin</code> en tu computadora?"
+    opciones={['Sigue con la dirección vieja: funciona por la redirección, pero conviene actualizarlo', 'Se actualiza solo', 'Deja de funcionar enseguida', 'Se borra']}
+    correcta={0}
+    explicacion="Tu <code>.git/config</code> no se entera de nada: actualízalo con <code>git remote set-url</code>."
+  />
+  <Opciones
+    id="pestanas-archivar"
+    pregunta="Terminaste un proyecto y no quieres que nadie le suba más cambios, pero que se pueda seguir viendo. ¿Qué usas?"
+    opciones={['Archive this repository', 'Delete this repository', 'Change repository visibility', 'Transfer ownership']}
+    correcta={0}
+    explicacion="Archivar lo deja de solo lectura y se puede deshacer."
+  />
+  <EscribeComando
+    id="pestanas-escribe-set-url"
+    enunciado="El repositorio ahora se llama <code>recetas</code>. Actualiza tu <code>origin</code> a <code>https://github.com/ana/recetas.git</code>."
+    respuestas={['git remote set-url origin https://github.com/ana/recetas.git', 'git remote set-url origin https://github.com/ana/recetas']}
+    pista="<code>git remote</code>, el subcomando para cambiar la dirección, el remoto y la dirección nueva."
+    explicacion="<code>set-url</code> cambia la dirección sin tocar nada más del remoto."
+  />
+</Ejercicios>

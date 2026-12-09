@@ -1,0 +1,84 @@
+---
+titulo: 'Recorrido por las pestañas'
+bloque: github
+seccion: pestanas
+tema: recorrido
+minutos: 8
+resumen: 'Para qué sirve cada pestaña de un repositorio en GitHub (Code, Issues, Pull requests, Actions, Projects, Wiki, Security and quality, Insights y Settings) y los botones Watch, Fork y Star.'
+intro: 'Tu recetario ya está en GitHub. Al abrir su página ves una fila de pestañas: cada una es una herramienta distinta, y casi todas tienen su propia sección en este curso. Esta lección es el mapa: qué hay detrás de cada pestaña y cuáles vas a usar todos los días.'
+sintomas:
+  - sintoma: 'No veo la pestaña Settings en un repositorio'
+    solucion: 'Settings solo aparece si tienes permisos de administración en ese repositorio. En un repositorio ajeno no la verás (ni hace falta).'
+  - sintoma: 'Falta una pestaña, por ejemplo Wiki o Projects'
+    solucion: 'Se puede apagar en <b>Settings → General → Features</b>. Si es tu repositorio, márcala ahí para que vuelva a aparecer.'
+---
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<PantallaWeb
+  url="github.com/ana/recetario"
+  repo={{ nombre: 'ana / recetario', visibilidad: 'Public' }}
+  pestanas={['Code', 'Issues', 'Pull requests', 'Actions', 'Projects', 'Wiki', 'Security and quality', 'Insights', 'Settings']}
+  activa="Code"
+  pie="Un esquema: el orden y los nombres son los de GitHub, pero el diseño cambia a menudo. Algunas pestañas solo aparecen si están activadas o si tienes permisos."
+/>
+
+## Las pestañas, una por una
+
+| Pestaña | Para qué sirve | Dónde la vemos |
+| --- | --- | --- |
+| **Code** | Los archivos de la rama que elijas, la historia, el README y la dirección para clonar. Es la portada del repositorio. | [Lección siguiente](/github/pestanas/code) |
+| **Issues** | La lista de tareas y problemas: «el ceviche no carga en el celular», «falta la receta de causa». | Sección 10 |
+| **Pull requests** | Las propuestas de cambio: una rama que alguien quiere fusionar, con su revisión. El corazón del trabajo en equipo. | Sección 11 |
+| **Actions** | Automatizaciones que corren en los servidores de GitHub: pruebas, despliegues… | Línea Actions |
+| **Projects** | Tableros y tablas para organizar issues y pull requests. | Sección 13 |
+| **Wiki** | Páginas de documentación aparte del código. | [Wiki y Discussions](/github/pestanas/wiki-y-discussions) |
+| **Security and quality** | Alertas de dependencias con fallos de seguridad, claves subidas por error y análisis del código. | Sección 14 |
+| **Insights** | Estadísticas: quién contribuye, cuánta actividad hay, el gráfico de ramas. | [Insights](/github/pestanas/insights) |
+| **Settings** | La configuración del repositorio. Solo la ven quienes lo administran. | [Settings esencial](/github/pestanas/settings) |
+
+Según el repositorio y tu cuenta puedes ver alguna más, como **Discussions** (un foro, si se activa) o pestañas de herramientas nuevas de GitHub. Las que no se usan se pueden ocultar desde Settings.
+
+<Nota titulo="Los números de las pestañas">
+
+Al lado de **Issues** y **Pull requests** aparece un número: los que están **abiertos**. Es lo primero que mira mucha gente para saber si un proyecto está vivo y atendido.
+
+</Nota>
+
+## Watch, Fork y Star
+
+Arriba a la derecha, junto al nombre, hay tres botones:
+
+- **Watch**: elegir qué notificaciones recibes de ese repositorio. Por defecto, en los repositorios donde participas, te avisa cuando te mencionan o te asignan algo. *Watch → All Activity* te avisa de todo.
+- **Fork**: hacer **tu propia copia** del repositorio en tu cuenta, para proponer cambios a un proyecto donde no puedes escribir. Lo vemos a fondo en la sección 12.
+- **Star**: marcarlo como favorito. Te sirve de lista de «para después» y le muestra al autor que su proyecto le interesa a alguien. Muchas estrellas suelen indicar un proyecto popular.
+
+## El panel «About»
+
+A la derecha de los archivos, el panel **About** resume el proyecto: su descripción, su sitio web, sus **topics** (etiquetas como `recetas` o `html` que ayudan a encontrarlo en búsquedas), la licencia y las estrellas. Si el repositorio es tuyo, lo editas con el engranaje que está al lado del título.
+
+<Ejercicios>
+  <Opciones
+    id="pestanas-donde-tareas"
+    pregunta="Quieres anotar que «falta la receta de causa» para que alguien la escriba. ¿Qué pestaña usas?"
+    opciones={['Issues', 'Code', 'Insights', 'Actions']}
+    correcta={0}
+    explicacion="Los issues son la lista de tareas y problemas del proyecto."
+  />
+  <Opciones
+    id="pestanas-settings"
+    pregunta="Entras al repositorio de otra persona y no ves la pestaña Settings. ¿Por qué?"
+    opciones={['Porque no lo administras: Settings solo la ven quienes tienen permisos de administración', 'Porque el repositorio es público', 'Porque está desactivada en tu cuenta', 'Porque no iniciaste sesión con gh']}
+    correcta={0}
+    explicacion="La configuración es cosa de quien administra el repositorio."
+  />
+  <Opciones
+    id="pestanas-star-fork"
+    pregunta="¿Qué botón crea una copia del repositorio en tu cuenta?"
+    opciones={['Fork', 'Star', 'Watch', 'Code']}
+    correcta={0}
+    explicacion="Star es un favorito y Watch decide tus notificaciones. Fork copia el repositorio a tu cuenta."
+  />
+</Ejercicios>

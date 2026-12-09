@@ -6,7 +6,8 @@ interface Campo {
   etiqueta: string;
   /** Lo que escribes o eliges */
   valor?: string;
-  tipo?: 'texto' | 'opcion' | 'casilla';
+  /** texto: un campo para escribir; opcion y casilla: para marcar; fila: solo una línea de la pantalla */
+  tipo?: 'texto' | 'opcion' | 'casilla' | 'fila';
   /** Casilla marcada u opción elegida */
   marcado?: boolean;
   /** Comentario nuestro, en español */
@@ -17,31 +18,48 @@ interface Campo {
 interface Props {
   /** Dirección de la página, sin https:// */
   url: string;
-  titulo: string;
-  campos: Campo[];
+  titulo?: string;
+  campos?: Campo[];
   /** El botón final */
   boton?: string;
   /** Pie del esquema */
   pie?: string;
+  /** Cabecera de un repositorio: «ana / recetario» con su visibilidad */
+  repo?: { nombre: string; visibilidad?: string };
+  /** La fila de pestañas del repositorio; `activa` se resalta */
+  pestanas?: string[];
+  activa?: string;
 }
-const { url, titulo, campos, boton, pie } = Astro.props;
+const { url, titulo, campos = [], boton, pie, repo, pestanas, activa } = Astro.props;
 ---
 <figure class="web" aria-label={`Esquema de la página ${url}`}>
   <div class="w-barra"><span class="w-puntos" aria-hidden="true"><i></i><i></i><i></i></span><span class="w-url">{url}</span></div>
-  <div class="w-cuerpo">
-    <p class="w-titulo">{titulo}</p>
-    <ul class="w-campos">
+  {repo && (
+    <div class="w-repo">
+      <p class="w-repo-nombre"><span>{repo.nombre}</span>{repo.visibilidad && <span class="w-insignia">{repo.visibilidad}</span>}</p>
+      {pestanas && (
+        <ul class="w-pestanas" aria-label="Pestañas del repositorio">
+          {pestanas.map((t) => <li class:list={{ 'w-activa': t === activa }}>{t}{t === activa && <span class="solo-lector"> (abierta)</span>}</li>)}
+        </ul>
+      )}
+    </div>
+  )}
+  {(titulo || campos.length > 0 || boton || Astro.slots.has('default')) && <div class="w-cuerpo">
+    {titulo && <p class="w-titulo">{titulo}</p>}
+    {campos.length > 0 && <ul class="w-campos">
       {campos.map((c) => (
-        <li class:list={['w-campo', `w-${c.tipo ?? 'texto'}`, { 'w-clave': c.clave }]}>
+        <li class:list={['w-campo', `w-tipo-${c.tipo ?? 'texto'}`, { 'w-clave': c.clave }]}>
           {c.tipo === 'casilla' || c.tipo === 'opcion'
             ? <span class="w-fila"><span class:list={['w-marca', { 'w-si': c.marcado }]} aria-hidden="true"></span><span class="w-etq">{c.etiqueta}</span>{c.tipo === 'casilla' && <span class="solo-lector">{c.marcado ? ' (marcada)' : ' (sin marcar)'}</span>}{c.tipo === 'opcion' && c.marcado && <span class="solo-lector"> (elegida)</span>}</span>
+            : c.tipo === 'fila' ? <span class="w-linea">{c.etiqueta}</span>
             : <><span class="w-etq">{c.etiqueta}</span><span class="w-caja">{c.valor ?? ''}</span></>}
           {c.nota && <span class="w-nota" set:html={c.nota} />}
         </li>
       ))}
-    </ul>
+    </ul>}
+    <slot />
     {boton && <p class="w-boton-fila"><span class="w-boton">{boton}</span></p>}
-  </div>
+  </div>}
   {pie && <figcaption set:html={pie} />}
 </figure>
 
@@ -60,11 +78,19 @@ const { url, titulo, campos, boton, pie } = Astro.props;
   .w-caja { font: 400 13.5px var(--mono); color: var(--codigo); background: var(--superficie); border: 1px solid var(--borde-2); border-radius: 6px; padding: 4px 10px; min-height: 28px; max-width: 420px; }
   .w-fila { display: flex; align-items: center; gap: 8px; }
   .w-marca { flex: none; width: 15px; height: 15px; border: 2px solid var(--tenue); border-radius: 4px; }
-  .w-opcion .w-marca { border-radius: 50%; }
+  .w-tipo-opcion .w-marca { border-radius: 50%; }
   .w-marca.w-si { border-color: var(--rama); background: radial-gradient(circle, var(--rama) 45%, transparent 50%); }
-  .w-casilla .w-marca.w-si { background: var(--rama); }
+  .w-tipo-casilla .w-marca.w-si { background: var(--rama); }
+  .w-linea { font: 400 13px var(--mono); color: var(--texto); background: var(--superficie); border-radius: 6px; padding: 4px 10px; overflow-wrap: anywhere; }
   .w-nota { font-size: 13px; color: var(--cuerpo); }
   .w-boton-fila { margin: 14px 0 0; }
   .w-boton { display: inline-block; padding: 6px 14px; border-radius: 8px; background: #1F7A43; color: #fff; font-weight: 600; font-size: 14px; }
+  .w-repo { padding: 12px 18px 0; border-bottom: 1px solid var(--borde); }
+  .w-repo-nombre { margin: 0 0 10px; display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--enlace); }
+  .w-insignia { font-size: 12px; font-weight: 400; color: var(--cuerpo); border: 1px solid var(--borde-2); border-radius: 999px; padding: 0 8px; }
+  .w-pestanas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; font-size: 13.5px; }
+  .w-pestanas li { padding: 6px 10px 8px; color: var(--cuerpo); border-bottom: 2px solid transparent; }
+  .w-pestanas li.w-activa { color: var(--texto); font-weight: 600; border-bottom-color: #F78166; }
+  .w-cuerpo :global(p:not(.w-titulo):not(.w-boton-fila)) { margin: 0 0 8px; font-size: 14px; color: var(--cuerpo); }
   figcaption { padding: 8px 18px 12px; font-size: 13px; color: var(--tenue); border-top: 1px solid var(--borde); }
 </style>

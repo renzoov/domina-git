@@ -1,0 +1,87 @@
+---
+titulo: 'Fin de línea: Tu repo pestaña a pestaña'
+bloque: github
+seccion: pestanas
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 9: encontrar cada cosa en su pestaña, integrar un cambio hecho desde la web y actualizar tu remoto después de renombrar el repositorio.'
+intro: 'Llegaste al final de la sección 9. Unas preguntas para ver si sabes dónde está cada cosa en GitHub, y dos misiones con lo que pasa en tu computadora cuando alguien cambia algo desde la web.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Saber qué pestaña de GitHub usar para cada cosa.
+- Traer a tu computadora los commits hechos en la web.
+- Actualizar el remoto cuando el repositorio cambia de nombre.
+
+Para repasar: [Recorrido por las pestañas](/github/pestanas/recorrido), [Code](/github/pestanas/code), [Editar desde la web](/github/pestanas/editar-en-la-web) y [Settings esencial](/github/pestanas/settings).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-pestanas-donde"
+    pregunta="Quieres ver quién cambió por última vez la línea del limón en <code>ceviche.html</code>, desde el navegador. ¿Dónde vas?"
+    opciones={['Code → el archivo → Blame', 'Insights → Contributors', 'Settings → General', 'Issues']}
+    correcta={0}
+    explicacion="Blame muestra el último commit de cada línea."
+  />
+  <Opciones
+    id="reto-pestanas-rama-defecto"
+    pregunta="¿Qué decide la <b>rama por defecto</b> de un repositorio?"
+    opciones={['La que se muestra al entrar, la que trae <code>git clone</code> y contra la que se abren los pull requests', 'La única rama a la que se puede hacer push', 'La rama que no se puede borrar nunca', 'La rama de la wiki']}
+    correcta={0}
+    explicacion="Normalmente es <code>main</code>, y se cambia en Settings → General."
+  />
+  <EscribeComando
+    id="reto-pestanas-pull"
+    enunciado="Luis corrigió el README desde la web de GitHub. Tráelo a tu <code>main</code>, que no tiene commits propios."
+    respuestas={['git pull']}
+    alternativas={[{ respuesta: 'git pull origin main', comentario: 'Funciona. Como tu <code>main</code> ya sigue a <code>origin/main</code>, basta con <code>git pull</code>.' }]}
+    pista="El comando que trae e integra."
+    explicacion="Un commit hecho en la web se trae como cualquier otro."
+  />
+  <Mision
+    id="reto-pestanas-mision-web"
+    titulo="Luis editó desde la web"
+    enunciado="<p>Luis agregó en la web de GitHub una línea al README, sin avisarte. Tú, mientras, confirmaste en tu computadora la receta de causa. Deja GitHub con las dos cosas y tu <code>main</code> igual que el de GitHub.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "# Recetario" > README.md', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'github: edit https://github.com/ana/recetario.git README.md "# Recetario: las recetas de la familia" -m "Describe el recetario en el README" --autor luis',
+      'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+    ]}
+    objetivos={[
+      { que: 'El commit de Luis en el README sigue en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', mensaje: 'Describe el recetario' } },
+      { que: 'Tu causa está en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', mensaje: 'causa' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="Prueba <code>git push</code> y lee el error; luego <code>git pull --rebase</code> y <code>git push</code>."
+    solucion={['git push # falla', 'git pull --rebase', 'git push']}
+    explicacion="El commit de la web es un commit más en GitHub: se trae con pull antes de subir."
+  />
+  <Mision
+    id="reto-pestanas-mision-renombre"
+    titulo="El recetario cambió de nombre"
+    enunciado="<p>Luis, que administra el repositorio, lo renombró en Settings: ahora es <code>https://github.com/ana/recetas.git</code>. Actualiza tu remoto <code>origin</code> a la dirección nueva y sube el commit del ceviche que tienes pendiente.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'github: rename https://github.com/ana/recetario.git recetas',
+      'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    ]}
+    objetivos={[
+      { que: '<code>origin</code> apunta a <code>https://github.com/ana/recetas.git</code>', comprobar: { tipo: 'remoto', nombre: 'origin', url: 'https://github.com/ana/recetas.git' } },
+      { que: 'Tu ceviche está en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', mensaje: 'ceviche' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="<code>git remote set-url origin &lt;dirección nueva&gt;</code> y <code>git push</code>. Si haces push antes, también funciona, pero GitHub te avisará que el repositorio se movió."
+    solucion={['git remote set-url origin https://github.com/ana/recetas.git', 'git push']}
+    explicacion="La redirección de GitHub te salva un tiempo, pero lo correcto es actualizar el remoto en cada computadora."
+  />
+</Ejercicios>

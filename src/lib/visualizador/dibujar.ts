@@ -2,7 +2,7 @@
 // Son funciones puras que devuelven texto, así el primer paso se dibuja en el servidor y los
 // demás en el navegador con el mismo código.
 
-import { alcanzables, cambiosPreparados, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
+import { alcanzables, buscarServidor, cambiosPreparados, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
 
 /** Colores de línea por orden de creación de la rama (main, la segunda, la tercera…) */
 export const COLORES_LINEA = ['#F5A524', '#5B9DFF', '#45C08A', '#B48CF0', '#F25F5C', '#4FC3C8'];
@@ -270,11 +270,11 @@ function cartel(x: number, y: number, w: number, e: { texto: string; color: stri
 /** El repositorio de GitHub que se muestra arriba: el de origin, o el único que haya */
 export function repoDeGithub(repo: Repo): { url: string; srv: Repo } | null {
   const servidor = repo.servidor ?? {};
-  const url = repo.remotos?.origin ?? Object.keys(servidor)[0];
+  // El de origin (siguiendo la redirección si se renombró) o, si no hay remoto, el único que exista
+  const url = repo.remotos?.origin ?? Object.keys(servidor).find((k) => !servidor[k].movidoA);
   if (!url) return null;
-  const clave = url.replace(/\.git$/, '').replace(/\/$/, '');
-  const srv = servidor[clave];
-  return srv ? { url: clave, srv } : null;
+  const b = buscarServidor(repo, url);
+  return b ? { url: b.clave, srv: b.srv } : null;
 }
 
 /** El andén de GitHub: el grafo del repositorio remoto, sin HEAD, alineado con el tuyo */

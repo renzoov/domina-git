@@ -77,7 +77,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 - Astro 7, componentes `.astro` y TypeScript vanilla, sin framework (la misma pila que domina-js). El Markdown y el MDX los procesa Sätteri (el procesador de Astro 7): sus plugins se escriben con su API de hast, no como plugins de rehype.
 - Cloudflare Pages en `domina-git.pages.dev`, conectado al repositorio: cada `git push` a `main` publica. `build.format: 'file'` y `trailingSlash: 'never'`; la URL canónica va sin `.html`.
 - Al compartir: `public/og.jpg` (1200×630, fuente en [`identidad/og.html`](identidad/og.html)) con etiquetas Open Graph y de X, y `apple-touch-icon.png`.
-- Accesibilidad: las 71 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 8 de diciembre de 2026.
+- Accesibilidad: las 78 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 8 de diciembre de 2026.
 
 ## Identidad visual
 
@@ -93,9 +93,10 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 1. ✔ Recorrido vertical interno: el motor, el visualizador y la lección "Crear y cambiar de rama" con sus ejercicios.
 2. ✔ El bloque Git completo, con toda la infraestructura y al menos un escenario por sección.
 3. ✔ Lanzamiento, con GitHub y Actions como "próximamente".
-4. El bloque GitHub (secciones 8 a 15), sección por sección. La línea se abrió con la sección 8; las demás se ven en el temario como «próximamente».
+4. El bloque GitHub (secciones 8 a 15), sección por sección. La línea se abrió con la sección 8; ya están la 8 y la 9, y las demás se ven en el temario como «próximamente».
    - En la web de GitHub: pasos numerados con los nombres exactos de los botones (en inglés) y, solo donde hace falta, un esquema propio de la pantalla (`PantallaWeb`), nunca capturas, porque GitHub cambia de aspecto a menudo.
    - Autenticación: `gh auth login` por HTTPS como camino principal, SSH como alternativa completa y Git Credential Manager como nota para Windows.
    - `git pull`: recomendamos `pull.rebase true`, `rebase.autoStash true` y `fetch.prune true`, y se explican los tres modos.
    - Las páginas de apoyo (Comandos, Socorro, Glosario y Mi progreso) reúnen todas las líneas abiertas.
+  - El motor simula también acciones de la web: `github: edit` (editar un archivo y confirmar) y `github: rename` (renombrar: la dirección vieja redirige y `push`, `fetch` y `pull` avisan con «This repository moved», como GitHub).
 5. El bloque GitHub Actions (secciones 16 a 21) y el proyecto continuo.

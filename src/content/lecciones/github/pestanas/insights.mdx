@@ -1,0 +1,88 @@
+---
+titulo: 'Insights'
+bloque: github
+seccion: pestanas
+tema: insights
+minutos: 8
+resumen: 'La pestaña Insights: Pulse, Contributors, Community Standards, el gráfico Network, Traffic y las demás estadísticas del repositorio. Qué muestra cada una y para qué sirve.'
+intro: 'La pestaña <b>Insights</b> responde preguntas sobre el proyecto en sí: ¿quién contribuye?, ¿está vivo?, ¿cuánta gente lo visita? Para tu recetario dirá poco; para elegir una librería o un proyecto de código abierto donde colaborar, es una de las primeras cosas que conviene mirar.'
+sintomas:
+  - sintoma: 'Mis commits no aparecen en Contributors (ni en mi perfil)'
+    solucion: 'GitHub asocia los commits a tu cuenta por el correo. Revisa <code>git config user.email</code> y agrega ese correo en <b>Settings → Emails</b> de tu cuenta. Además, Contributors solo cuenta los commits de la rama por defecto.'
+---
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<PantallaWeb
+  url="github.com/ana/recetario/pulse"
+  titulo="Insights: el menú de la izquierda"
+  repo={{ nombre: 'ana / recetario', visibilidad: 'Public' }}
+  pestanas={['Code', 'Issues', 'Pull requests', 'Actions', 'Insights', 'Settings']}
+  activa="Insights"
+  campos={[
+    { etiqueta: 'Pulse', tipo: 'fila', nota: 'Resumen de la actividad en un período (la última semana, por defecto): pull requests fusionados y abiertos, issues cerrados y nuevos, commits y quién los hizo.', clave: true },
+    { etiqueta: 'Contributors', tipo: 'fila', nota: 'Un gráfico de commits por persona a lo largo del tiempo.' },
+    { etiqueta: 'Community Standards', tipo: 'fila', nota: 'En repositorios públicos: la lista de archivos que se espera en un proyecto abierto.' },
+    { etiqueta: 'Commits · Code frequency', tipo: 'fila', nota: 'Commits por semana y líneas agregadas y borradas.' },
+    { etiqueta: 'Dependency graph', tipo: 'fila', nota: 'De qué paquetes depende el proyecto (y quién depende de él). Lo retomamos en la sección 14.' },
+    { etiqueta: 'Network · Forks', tipo: 'fila', nota: 'El grafo de ramas del repositorio y de sus forks, y la lista de forks.' },
+    { etiqueta: 'Traffic', tipo: 'fila', nota: 'Visitas y clones de los últimos 14 días. Solo lo ve quien puede hacer push.' },
+  ]}
+/>
+
+## Contributors: tu correo importa
+
+El gráfico **Contributors** cuenta los commits de la **rama por defecto** (sin los commits de fusión) de cada persona. Para saber de quién es cada commit, GitHub mira el **correo** del autor: el que configuraste con `git config user.email` en la [sección 1](/git/primeros-commits/instalar-y-configurar).
+
+Si ese correo no está en tu cuenta de GitHub (**Settings → Emails**), tus commits aparecen con tu nombre pero **sin tu foto ni enlace a tu perfil**, y no suman en tu gráfico de contribuciones.
+
+<Nota titulo="Si no quieres mostrar tu correo">
+
+En **Settings → Emails** GitHub te da un correo `…@users.noreply.github.com`. Configúralo como tu `user.email` y tus commits quedarán asociados a tu cuenta sin publicar tu correo real.
+
+</Nota>
+
+## Community Standards
+
+En un repositorio público, esta página es una lista de control de lo que se espera en un proyecto abierto: descripción, README, código de conducta, guía para contribuir (`CONTRIBUTING.md`), licencia, política de seguridad (`SECURITY.md`) y plantillas de issues y pull requests. Cada elemento que falta tiene un botón para agregarlo. Varios los veremos en las secciones 10, 12 y 14.
+
+## Network: el andén de GitHub
+
+**Network** dibuja la historia de las ramas del repositorio y de sus forks, con un punto por commit, de izquierda (viejo) a derecha (nuevo). Es lo mismo que ves en el andén: cada línea, una rama. Sirve para ver de un vistazo qué ramas se separaron, cuáles se fusionaron y qué forks tienen trabajo que el original no tiene.
+
+## Cómo juzgar un proyecto ajeno
+
+Antes de depender de una librería o de dedicarle tiempo a un proyecto de código abierto, en dos minutos:
+
+1. **Pulse**: ¿hay actividad en el último mes?
+2. **Contributors**: ¿lo mantiene una sola persona o varias?
+3. **Issues y Pull requests**: ¿se responden?, ¿se fusionan propuestas de gente de afuera?
+4. **Community Standards**: ¿tiene licencia y guía para contribuir?
+
+Ninguno es definitivo (un proyecto terminado puede estar quieto y sano), pero juntos dan una buena idea.
+
+<Ejercicios>
+  <Opciones
+    id="pestanas-contributors-correo"
+    pregunta="Tus commits aparecen en GitHub con tu nombre pero sin tu foto, y no suman en tu perfil. ¿Qué es lo más probable?"
+    opciones={['El correo de <code>user.email</code> no está agregado en tu cuenta de GitHub', 'Los hiciste desde la terminal', 'Son commits de fusión', 'El repositorio es privado']}
+    correcta={0}
+    explicacion="GitHub asocia cada commit a una cuenta por el correo del autor."
+  />
+  <Opciones
+    id="pestanas-traffic"
+    pregunta="¿Qué muestra Traffic, y a quién?"
+    opciones={['Visitas y clones de los últimos 14 días, a quien puede hacer push', 'Las visitas de siempre, a todo el mundo', 'Los commits por semana, a quien administra', 'Las descargas de Releases, a todo el mundo']}
+    correcta={0}
+    explicacion="Son datos del repositorio para quien lo mantiene: no son públicos."
+  />
+  <Opciones
+    id="pestanas-network"
+    pregunta="¿Qué sección de Insights se parece más al andén del curso?"
+    opciones={['Network', 'Pulse', 'Traffic', 'Community Standards']}
+    correcta={0}
+    explicacion="Network dibuja las ramas como líneas y los commits como puntos, también los de los forks."
+  />
+</Ejercicios>

@@ -1,0 +1,124 @@
+---
+titulo: 'Code: navegar, README, historial y blame'
+bloque: github
+seccion: pestanas
+tema: code
+minutos: 12
+resumen: 'La pestaña Code de GitHub: elegir la rama, buscar archivos con Go to file, el botón Code para clonar, el README, el historial de un archivo, la vista Blame y los enlaces a líneas concretas.'
+intro: 'La pestaña <b>Code</b> es la portada de tu repositorio y, a la vez, un visor de Git en el navegador. Casi todo lo que hacías en la terminal para mirar (<code>git log</code>, <code>git show</code>, <code>git blame</code>) tiene aquí su botón. Saber dónde está cada uno te ahorra clonar un proyecto solo para echarle un vistazo.'
+comandos:
+  - comando: git log --oneline -- <archivo>
+    que: 'En la terminal, lo mismo que el botón <b>History</b> de un archivo en GitHub: los commits que lo cambiaron.'
+sintomas:
+  - sintoma: 'Compartí el enlace a una línea y ahora apunta a otra cosa'
+    solucion: 'El enlace usaba el nombre de la rama, y la rama avanzó. Para que no cambie nunca, presiona <kbd>y</kbd> en la vista del archivo antes de copiar la dirección: GitHub la cambia por un enlace con el hash del commit.'
+  - sintoma: 'No encuentro un archivo en un repositorio grande'
+    solucion: 'Presiona <kbd>t</kbd> (o el botón <b>Go to file</b>) y escribe parte del nombre.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## La portada
+
+<PantallaWeb
+  url="github.com/ana/recetario"
+  titulo="Pestaña Code"
+  repo={{ nombre: 'ana / recetario', visibilidad: 'Public' }}
+  pestanas={['Code', 'Issues', 'Pull requests', 'Actions', 'Insights', 'Settings']}
+  activa="Code"
+  campos={[
+    { etiqueta: 'main ▾  ·  Go to file  ·  Add file ▾  ·  Code ▾', tipo: 'fila', nota: 'De izquierda a derecha: la rama que estás mirando, buscar un archivo, crear o subir uno, y la dirección para clonar.', clave: true },
+    { etiqueta: 'ana  Añade la receta de lomo saltado  ·  4b5c6d7  ·  12 Commits', tipo: 'fila', nota: 'El último commit de esa rama, su hash y el total. Clic en <b>Commits</b>: la historia completa, como <code>git log</code>.' },
+    { etiqueta: 'ceviche.html   Añade la receta de ceviche   3 days ago', tipo: 'fila', nota: 'Cada archivo, con el mensaje del último commit que lo cambió.' },
+    { etiqueta: 'README.md', tipo: 'fila', nota: 'Debajo de la lista, GitHub muestra el README ya formateado.' },
+  ]}
+/>
+
+### La rama
+
+El selector con el nombre de la rama (`main ▾`) cambia **lo que ves**, no lo que hay en tu computadora: es como un `git switch` solo para mirar. Ahí también puedes ver las etiquetas (pestaña *Tags*) y, en *View all branches*, todas las ramas del repositorio.
+
+### Go to file
+
+En repositorios grandes no navegues carpeta por carpeta: presiona **<kbd>t</kbd>** y escribe parte del nombre. Es un buscador de archivos instantáneo.
+
+### El botón Code
+
+El botón verde **Code** tiene la dirección para clonar, en las tres formas que vimos en la sección 8 (**HTTPS**, **SSH** y **GitHub CLI**, que da `gh repo clone ana/recetario`), y **Download ZIP**. El ZIP trae los archivos **sin** la carpeta `.git`: sin historia y sin remoto. Para trabajar con Git, clona.
+
+## El README
+
+`README.md` es la carta de presentación del proyecto: GitHub lo muestra debajo de los archivos, formateado. Está escrito en **Markdown**: `#` para títulos, `-` para listas, `**negrita**`, enlaces e imágenes. Un buen README responde rápido tres preguntas: qué es, cómo se usa y cómo se colabora.
+
+Si una carpeta tiene su propio `README.md`, GitHub también lo muestra al entrar en ella.
+
+## Un archivo por dentro
+
+Al abrir un archivo tienes, arriba:
+
+- **Code | Blame**: dos vistas del archivo. **Blame** muestra, junto a cada bloque de líneas, el último commit que las cambió, como [`git blame`](/git/herramientas/blame). Clic en un commit para verlo entero.
+- **History**: los commits que cambiaron ese archivo. En la terminal:
+
+<Terminal codigo={`
+$ git log --oneline -- ceviche.html
+8a9b0c1 Añade ají limo al ceviche
+3f1c2d4 Añade la receta de ceviche
+`} />
+
+- **Raw**: el archivo tal cual, sin formato. Útil para descargarlo o enlazarlo.
+- El **lápiz**: editarlo en la web. Lo vemos en la [lección siguiente](/github/pestanas/editar-en-la-web).
+
+## Enlaces a líneas
+
+Clic en el número de una línea y la dirección termina en `#L12`. Con <kbd>Shift</kbd> y otro clic eliges un rango: `#L12-L20`. Así señalas exactamente de qué hablas en un issue o una revisión.
+
+<Nota titulo="Enlaces que no cambian: presiona y" tipo="cuidado">
+
+Un enlace como `github.com/ana/recetario/blob/main/ceviche.html#L3` apunta a **la línea 3 de main hoy**. Si mañana alguien agrega líneas arriba, apuntará a otra cosa. En la vista del archivo, presiona **<kbd>y</kbd>**: la dirección cambia `main` por el hash del commit. Ese es un **enlace permanente**: siempre mostrará lo mismo.
+
+</Nota>
+
+## Atajos que conviene saber
+
+| Tecla | Qué hace |
+| --- | --- |
+| <kbd>t</kbd> | Buscar un archivo |
+| <kbd>y</kbd> | Convertir la dirección en un enlace permanente |
+| <kbd>b</kbd> | Abrir la vista Blame del archivo |
+| <kbd>.</kbd> | Abrir el repositorio en un editor dentro del navegador (github.dev) |
+| <kbd>?</kbd> | Ver todos los atajos de la página |
+
+<Ejercicios>
+  <Opciones
+    id="pestanas-zip"
+    pregunta="Descargas un repositorio con <b>Download ZIP</b>. ¿Qué no trae?"
+    opciones={['La carpeta <code>.git</code>: ni historia ni remoto', 'El README', 'Los archivos de las subcarpetas', 'Nada: es igual que clonar']}
+    correcta={0}
+    explicacion="El ZIP es una foto de los archivos de esa rama. Para tener la historia y poder hacer push, usa <code>git clone</code>."
+  />
+  <Opciones
+    id="pestanas-blame"
+    pregunta="Quieres saber qué commit cambió la línea 7 de <code>ceviche.html</code>, sin clonar el repositorio. ¿Qué usas en GitHub?"
+    opciones={['La vista <b>Blame</b> del archivo', 'El botón <b>Raw</b>', 'Download ZIP', 'La pestaña Insights']}
+    correcta={0}
+    explicacion="Blame muestra, para cada línea, el último commit que la cambió."
+  />
+  <Opciones
+    id="pestanas-permalink"
+    pregunta="Vas a pegar en un issue el enlace a una línea, y quieres que dentro de un mes siga mostrando lo mismo. ¿Qué haces?"
+    opciones={['Presiono <kbd>y</kbd> para que el enlace use el hash del commit', 'Copio el enlace con el nombre de la rama', 'Descargo el archivo y lo adjunto', 'Nada: los enlaces nunca cambian']}
+    correcta={0}
+    explicacion="Un commit nunca cambia; una rama avanza. Por eso el enlace con hash es permanente."
+  />
+  <EscribeComando
+    id="pestanas-escribe-history"
+    enunciado="En la terminal, muestra en una línea por commit los commits que cambiaron <code>ceviche.html</code> (lo mismo que el botón History)."
+    respuestas={['git log --oneline -- ceviche.html', 'git log --oneline ceviche.html']}
+    pista="<code>git log</code> en formato corto, seguido del archivo (mejor después de <code>--</code>)."
+    explicacion="<code>--</code> separa las opciones del nombre del archivo: así Git no lo confunde con una rama."
+  />
+</Ejercicios>
