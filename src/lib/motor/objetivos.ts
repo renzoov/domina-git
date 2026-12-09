@@ -51,6 +51,8 @@ export type Comprobacion =
   | { tipo: 'seguimiento'; nombre: string; existe?: boolean }
   /** El issue #n de GitHub está abierto o cerrado (con ese motivo, si se da; con `porCommit`, cerrado por un commit) */
   | { tipo: 'issue'; numero: number; estado: 'abierto' | 'cerrado'; motivo?: 'completado' | 'no planificado' | 'duplicado'; porCommit?: boolean }
+  /** GitHub tiene la etiqueta (y, si se da, en el commit con ese mensaje, o anotada) */
+  | { tipo: 'tag-github'; nombre: string; mensaje?: string; anotada?: boolean }
   /** El PR #n de GitHub está en ese estado (con ese método de fusión, o con o sin conflictos, si se da) */
   | { tipo: 'pr'; numero: number; estado: 'abierto' | 'fusionado' | 'cerrado'; metodo?: 'merge' | 'squash' | 'rebase'; conflictos?: boolean; base?: string };
 
@@ -169,6 +171,13 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
     }
     case 'upstream': return repo.upstream?.[c.rama] === c.de;
     case 'seguimiento': return (c.nombre in (repo.seguimiento ?? {})) === (c.existe ?? true);
+    case 'tag-github': {
+      const srv = github(repo);
+      const t = srv?.tags?.[c.nombre];
+      if (!srv || !t) return false;
+      if (c.anotada && !t.mensaje) return false;
+      return c.mensaje === undefined || incluye(srv.commits[t.id]?.mensaje ?? '', c.mensaje);
+    }
     case 'pr': {
       // Si origin es un fork, los PR están en el repositorio original
       const propio = github(repo);

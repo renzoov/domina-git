@@ -302,7 +302,21 @@ function dibujarServidor(repo: Repo, url: string, srv: Repo, op: OpcionesDibujo)
   return dibujarGrafo(visto, {
     ...op, sinHead: true, colores: repo.colores, vacio: 'Repositorio vacío',
     etiqueta: `GitHub, ${url}: ${ramas ? describir(srv).replace(/ HEAD [^.]*\.$/, '') : 'repositorio vacío, sin commits'}`,
-  }) + dibujarIssues(srv) + dibujarPrs(srv);
+  }) + dibujarIssues(srv) + dibujarPrs(srv) + dibujarReleases(srv);
+}
+
+/** Las releases, de la más nueva a la más vieja; la última estable lleva «Latest» */
+function dibujarReleases(srv: Repo): string {
+  const rel = [...(srv.releases ?? [])].reverse();
+  if (!rel.length) return '';
+  const ultima = rel.find((r) => !r.prerelease)?.tag;
+  const fila = (r: NonNullable<Repo['releases']>[number]) => {
+    const marca = r.tag === ultima ? '<span class="gh-rel-marca es-latest">Latest</span>' : r.prerelease ? '<span class="gh-rel-marca">Pre-release</span>' : '';
+    const id = srv.tags[r.tag]?.id;
+    const notas = r.notas?.length ? `<ul class="gh-rel-notas">${r.notas.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+    return `<li class="gh-release"><span class="gh-rel-tag">${esc(r.tag)}</span> <span class="gh-i-titulo">${esc(r.titulo)}</span>${marca}${id ? `<span class="gh-i-estado">${esc(id)}</span>` : ''}${notas}</li>`;
+  };
+  return `<div class="gh-issues"><p class="gh-issues-titulo">Releases</p><ul>${rel.map(fila).join('')}</ul></div>`;
 }
 
 /** El andén de GitHub: el grafo del repositorio remoto, sin HEAD, alineado con el tuyo. Con un fork, también el original */
@@ -348,10 +362,16 @@ function dibujarIssues(srv: Repo): string {
   const fila = (i: NonNullable<Repo['issues']>[number]) => {
     const clase = i.estado === 'abierto' ? 'abierto' : i.motivo === 'completado' ? 'completado' : 'descartado';
     const estado = i.estado === 'abierto' ? 'abierto' : `cerrado, ${i.motivo}${i.cerradoPor ? ` por ${i.cerradoPor}` : ''}`;
-    const etiquetas = (i.etiquetas ?? []).map((e) => `<span class="gh-etiqueta">${esc(e)}</span>`).join('');
+    const etiquetas = (i.etiquetas ?? []).map((e) => `<span class="gh-etiqueta">${esc(e)}</span>`).join('') + (i.hito ? `<span class="gh-etiqueta es-hito">⚑ ${esc(i.hito)}</span>` : '');
     return `<li class="gh-issue es-${clase}"><span class="gh-i-marca" aria-hidden="true"></span><span class="gh-i-texto"><span class="gh-i-n">#${i.n}</span> <span class="gh-i-titulo">${esc(i.titulo)}</span>${etiquetas}</span><span class="gh-i-estado">${esc(estado)}</span></li>`;
   };
-  return `<div class="gh-issues"><p class="gh-issues-titulo">Issues</p><ul>${issues.map(fila).join('')}</ul></div>`;
+  const hitos = (srv.hitos ?? []).map((h) => {
+    const suyos = issues.filter((i) => i.hito === h.titulo);
+    const cerrados = suyos.filter((i) => i.estado === 'cerrado').length;
+    const pct = suyos.length ? Math.round((cerrados / suyos.length) * 100) : 0;
+    return `<li class="gh-hito${h.estado === 'cerrado' ? ' es-cerrado' : ''}"><span class="gh-hito-titulo">${esc(h.titulo)}</span>${h.fecha ? ` <span class="gh-hito-fecha">vence ${esc(h.fecha)}</span>` : ''}<span class="gh-hito-barra" role="img" aria-label="${pct} % completo"><span style="width:${pct}%"></span></span><span class="gh-i-estado">${pct} % · ${cerrados} de ${suyos.length} cerrados${h.estado === 'cerrado' ? ' · hito cerrado' : ''}</span></li>`;
+  }).join('');
+  return `<div class="gh-issues"><p class="gh-issues-titulo">Issues</p><ul>${issues.map(fila).join('')}</ul>${hitos ? `<p class="gh-issues-titulo gh-sub-titulo">Milestones</p><ul>${hitos}</ul>` : ''}</div>`;
 }
 
 /** Descripción en texto del grafo, para lectores de pantalla */

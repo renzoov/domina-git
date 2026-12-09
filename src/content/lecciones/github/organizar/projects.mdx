@@ -1,0 +1,130 @@
+---
+titulo: 'Projects: tablero, tabla y roadmap'
+bloque: github
+seccion: organizar
+tema: projects
+minutos: 12
+resumen: 'Qué es un proyecto de GitHub (Projects), cómo crearlo, agregar issues, PR y borradores, y las tres formas de verlo: tablero, tabla y roadmap.'
+intro: 'Los issues dicen <i>qué</i> hay que hacer. Un <b>proyecto</b> (GitHub Projects) dice <i>en qué estado está cada cosa</i>: qué falta, qué está en marcha, qué terminó. Es una hoja de planificación conectada a tus issues y PR: si cierras un issue, el proyecto se entera.'
+comandos:
+  - comando: gh project create --owner @me --title "Recetario"
+    que: 'Crea un proyecto en tu cuenta. Antes, <code>gh auth refresh -s project</code> le da a <code>gh</code> permiso para usar proyectos.'
+  - comando: gh project item-add <número> --owner @me --url <url-del-issue>
+    que: 'Agrega un issue o PR al proyecto.'
+  - comando: gh project list --owner @me
+    que: 'Lista tus proyectos, con su número.'
+sintomas:
+  - sintoma: '<code>gh project</code> dice que falta el permiso <code>project</code>'
+    solucion: 'Ejecuta <code>gh auth refresh -s project</code> y acepta en el navegador. Los proyectos usan un permiso aparte del resto de <code>gh</code>.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Tablero from '../../../../components/Tablero.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Un proyecto no vive en un repositorio
+
+Un proyecto pertenece a **tu cuenta o a una organización**, no a un repositorio. Por eso puede reunir issues de varios repositorios: el del recetario y el de la app de compras, por ejemplo. Desde un repositorio, la pestaña **Projects** muestra los proyectos vinculados a él.
+
+Se crea en tu perfil → **Projects → New project**, o desde la pestaña Projects de un repositorio. GitHub ofrece plantillas (*Kanban*, *Team planning*, *Roadmap*…), o se empieza en blanco eligiendo una vista.
+
+## Qué se agrega
+
+- **Issues** y **pull requests** de cualquier repositorio: con **+ Add item** y escribiendo `#` para buscarlos, o pegando la dirección.
+- **Borradores** (*draft issues*): una idea que todavía no merece un issue. Viven solo en el proyecto, y con **Convert to issue** se convierten cuando estén maduros.
+
+Un mismo issue puede estar en varios proyectos. Cerrarlo, etiquetarlo o asignarlo se ve en todos.
+
+## Las vistas
+
+Los mismos elementos, vistos de tres formas. Cada vista es una pestaña del proyecto, y puedes tener varias de cada tipo.
+
+### Board: el tablero
+
+<PantallaWeb url="github.com/users/ana/projects/1" titulo="Recetario: lo que falta">
+  <Tablero
+    vistas={['Tablero', 'Tabla', 'Roadmap']}
+    activa="Tablero"
+    columnas={[
+      { nombre: 'Todo', tarjetas: [
+        { ref: 'recetario #8', titulo: 'Página de postres', etiquetas: ['enhancement'] },
+        { tipo: 'borrador', titulo: 'Idea: recetas por temporada' },
+      ] },
+      { nombre: 'In Progress', tarjetas: [
+        { ref: 'recetario #5', titulo: 'Agregar fotos a las recetas', asignada: 'luis' },
+        { tipo: 'pr', ref: 'recetario #9', titulo: 'Añade la receta de causa', asignada: 'ana' },
+      ] },
+      { nombre: 'Done', tarjetas: [
+        { ref: 'recetario #4', titulo: 'El enlace al ceviche da error 404', etiquetas: ['bug'] },
+      ] },
+    ]}
+  />
+</PantallaWeb>
+
+Cada columna es un valor del campo **Status**. Arrastrar una tarjeta de *Todo* a *In Progress* cambia su Status. Es la vista para el día a día: qué está en marcha y qué sigue.
+
+### Table: la tabla
+
+Una fila por elemento, una columna por campo, como una hoja de cálculo:
+
+| Title | Assignees | Status | Labels | Milestone |
+| --- | --- | --- | --- | --- |
+| Página de postres | | Todo | enhancement | Versión 1.0 |
+| Agregar fotos a las recetas | luis | In Progress | | Versión 1.0 |
+| Añade la receta de causa | ana | In Progress | | |
+| El enlace al ceviche da error 404 | ana | Done | bug | Versión 1.0 |
+
+Sirve para editar muchas cosas rápido (se puede cambiar un campo directo en la celda) y para ordenar y agrupar.
+
+### Roadmap: la línea de tiempo
+
+Cada elemento como una barra en un calendario, según un campo de **fecha** o de **iteración**. Sirve para planificar: qué entra este mes, qué choca con qué. Sin campos de fecha, el roadmap no tiene qué dibujar: los vemos en la [próxima lección](/github/organizar/projects-a-fondo).
+
+## Desde la terminal
+
+<Terminal codigo={`
+$ gh auth refresh -s project
+$ gh project create --owner @me --title "Recetario"
+https://github.com/users/ana/projects/1
+$ gh project item-add 1 --owner @me --url https://github.com/ana/recetario/issues/8
+`} />
+
+<Nota titulo="Projects y Projects (classic)">
+
+Si ves «Projects (classic)» en documentación vieja, es la versión anterior, ya retirada. Todo lo de esta sección es la versión actual, la que GitHub llama simplemente Projects.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="org-projects-donde"
+    pregunta="¿A quién pertenece un proyecto de GitHub Projects?"
+    opciones={['A una cuenta o a una organización; puede reunir issues de varios repositorios', 'A un solo repositorio, siempre', 'A un issue', 'A la rama main']}
+    correcta={0}
+    explicacion="Por eso un proyecto puede organizar trabajo repartido en varios repositorios."
+  />
+  <Opciones
+    id="org-projects-borrador"
+    pregunta="Tienes una idea a medio pensar y no quieres llenar la lista de issues. ¿Qué agregas al proyecto?"
+    opciones={['Un borrador (draft issue), que después puedes convertir en issue', 'Un issue con la etiqueta <code>wontfix</code>', 'Un commit vacío', 'Una rama']}
+    correcta={0}
+    explicacion="Los borradores viven solo en el proyecto hasta que los conviertes."
+  />
+  <Opciones
+    id="org-projects-vista"
+    pregunta="Quieres ver qué está en marcha y qué sigue, moviendo tarjetas entre columnas. ¿Qué vista usas?"
+    opciones={['Board', 'Table', 'Roadmap', 'Insights']}
+    correcta={0}
+    explicacion="El tablero agrupa por Status, y arrastrar una tarjeta cambia su Status."
+  />
+  <EscribeComando
+    id="org-escribe-project"
+    enunciado="Con <code>gh</code>, crea un proyecto llamado <code>Recetario</code> en tu cuenta."
+    respuestas={['gh project create --owner @me --title "Recetario"', 'gh project create --owner @me --title Recetario', 'gh project create --title "Recetario" --owner @me', 'gh project create --title Recetario --owner @me']}
+    pista="<code>gh project create</code>, el dueño (<code>@me</code>) y el título."
+    explicacion="Recuerda que antes hace falta <code>gh auth refresh -s project</code>."
+  />
+</Ejercicios>

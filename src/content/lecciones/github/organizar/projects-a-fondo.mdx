@@ -1,0 +1,111 @@
+---
+titulo: 'Campos, vistas y automatizaciones'
+bloque: github
+seccion: organizar
+tema: projects-a-fondo
+minutos: 12
+resumen: 'Cómo adaptar un proyecto de GitHub: campos propios (selección, número, fecha, iteración), vistas con filtros, grupos y orden, automatizaciones integradas y gráficos de Insights.'
+intro: 'Un proyecto recién creado trae lo básico: título, asignados, estado. Lo que lo vuelve útil es adaptarlo a tu forma de trabajar: una prioridad, una estimación, una fecha, vistas para cada pregunta que te haces, y reglas que muevan las tarjetas solas cuando se cierra un issue.'
+comandos:
+  - comando: gh project field-create <número> --owner @me --name "Prioridad" --data-type SINGLE_SELECT --single-select-options "Alta,Media,Baja"
+    que: 'Crea un campo de selección en el proyecto.'
+sintomas:
+  - sintoma: 'Cerré un issue y su tarjeta no pasó a Done'
+    solucion: 'Revisa en <b>… → Workflows</b> que esté activo <b>Item closed</b> y que diga qué valor de Status pone. Si renombraste la columna, el flujo puede estar apuntando a una que ya no existe.'
+  - sintoma: 'El roadmap aparece vacío'
+    solucion: 'Necesita un campo de <b>fecha</b> o de <b>iteración</b> con valores. Elige cuáles usa en el menú de la vista: <b>Date fields</b>.'
+---
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Campos propios
+
+Además de los que vienen de los issues (asignados, etiquetas, hito, repositorio…), un proyecto puede tener sus propios campos. Se crean con el **+** al final de la tabla:
+
+| Tipo | Ejemplo | Para |
+| --- | --- | --- |
+| **Single select** | Prioridad: Alta / Media / Baja | Elegir un valor de una lista. **Status** es uno de estos. |
+| **Number** | Estimación: 3 | Sumar (la tabla y el tablero muestran totales). |
+| **Date** | Fecha de entrega | Ordenar y dibujar el roadmap. |
+| **Iteration** | Semana 1, Semana 2… | Ciclos de trabajo de duración fija, con sus fechas. |
+| **Text** | Notas | Cualquier dato corto. |
+
+Estos campos son **del proyecto**: el issue no los muestra en su descripción, sino en la caja del proyecto, en su panel derecho. Por eso el mismo issue puede tener prioridad alta en un proyecto y baja en otro.
+
+## Vistas: una por cada pregunta
+
+En el menú de cada vista (la flecha junto a su nombre) se configura:
+
+- **Filter**: qué elementos se ven. `assignee:@me status:"In Progress"`, `label:bug`, `-status:Done` (el `-` excluye), `is:issue`, `no:assignee`.
+- **Group by**: agrupar por un campo. Un tablero agrupado por Prioridad, o una tabla agrupada por persona.
+- **Sort by**: ordenar.
+- **Slice by**: un panel a la izquierda para filtrar con un clic por los valores de un campo.
+- **Fields**: qué columnas se ven.
+- **Field sum**: en un campo numérico, el total de cada columna o grupo.
+
+Ejemplos de vistas útiles: «Lo mío» (`assignee:@me -status:Done`), «Errores abiertos» (`label:bug -status:Done`, agrupados por prioridad), «Esta semana» (por iteración actual: `iteration:@current`).
+
+Al cambiar una vista, aparece **Save**. Si no guardas, el cambio solo dura mientras miras.
+
+## Automatizaciones integradas
+
+En el menú **…** del proyecto → **Workflows**:
+
+<PantallaWeb
+  url="github.com/users/ana/projects/1/workflows"
+  titulo="Workflows"
+  campos={[
+    { etiqueta: 'Item added to project', tipo: 'casilla', nota: 'Al agregar un elemento, le pone un Status (por ejemplo, Todo).' },
+    { etiqueta: 'Item closed', tipo: 'casilla', marcado: true, nota: 'Al cerrarse un issue o PR, Status pasa a Done.', clave: true },
+    { etiqueta: 'Pull request merged', tipo: 'casilla', marcado: true, nota: 'Al fusionarse un PR, Status pasa a Done.', clave: true },
+    { etiqueta: 'Auto-add to project', tipo: 'casilla', nota: 'Agrega solos los issues y PR de un repositorio que cumplan un filtro, por ejemplo <code>is:issue label:bug</code>.' },
+    { etiqueta: 'Auto-archive items', tipo: 'casilla', nota: 'Archiva los elementos que cumplen un filtro, como <code>is:closed updated:&lt;@today-2w</code>, para que el tablero no se llene.' },
+    { etiqueta: 'Auto-close issue', tipo: 'casilla', nota: 'Al revés: si mueves una tarjeta a Done, cierra el issue.' },
+  ]}
+  pie="Los nombres son los de GitHub. Para automatizaciones más complejas se usan GitHub Actions, que verás en la línea Actions."
+/>
+
+Con **Item closed** y **Pull request merged** activos, el ciclo de la sección 10 se cierra solo: el commit con `Closes #8` llega a `main`, el issue se cierra y su tarjeta pasa a Done.
+
+## Insights
+
+El ícono de gráfico del proyecto abre **Insights**: gráficos hechos con los campos del proyecto. Por ejemplo, cuántos elementos hay por Status a lo largo del tiempo (un *burn up*), o cuántos tiene cada persona. Se pueden guardar varios.
+
+<Nota titulo="No sobre-planifiques" tipo="consejo">
+
+Un proyecto con quince campos que nadie actualiza miente más que uno con tres. Empieza con Status y, si hace falta, Prioridad. Agrega campos cuando una pregunta concreta los pida.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="org-campo-tipo"
+    pregunta="Quieres trabajar en ciclos de dos semanas y saber qué entra en cada uno. ¿Qué tipo de campo creas?"
+    opciones={['Iteration', 'Text', 'Number', 'Labels']}
+    correcta={0}
+    explicacion="Las iteraciones tienen duración y fechas, y se pueden filtrar con <code>@current</code>."
+  />
+  <Opciones
+    id="org-campo-donde"
+    pregunta="Le pusiste Prioridad Alta a un issue en tu proyecto. ¿Dónde se guarda ese dato?"
+    opciones={['En el proyecto: otro proyecto con el mismo issue puede tener otra prioridad', 'En la descripción del issue', 'En una etiqueta', 'En el commit']}
+    correcta={0}
+    explicacion="Los campos propios son del proyecto, no del issue."
+  />
+  <Opciones
+    id="org-filtro"
+    pregunta="¿Qué filtro muestra lo tuyo que todavía no está terminado?"
+    opciones={['<code>assignee:@me -status:Done</code>', '<code>assignee:@me status:Done</code>', '<code>is:closed</code>', '<code>no:assignee</code>']}
+    correcta={0}
+    explicacion="El <code>-</code> delante de un filtro lo invierte."
+  />
+  <Opciones
+    id="org-workflow"
+    pregunta="Fusionas un PR que dice «Closes #8». El issue #8 está en tu proyecto, en In Progress. ¿Qué hace falta para que pase a Done solo?"
+    opciones={['Tener activo el workflow Item closed', 'Moverlo a mano siempre', 'Una GitHub Action obligatoriamente', 'Borrarlo del proyecto']}
+    correcta={0}
+    explicacion="El PR cierra el issue, y el workflow mueve la tarjeta."
+  />
+</Ejercicios>

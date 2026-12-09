@@ -1,0 +1,68 @@
+---
+// Esquema de un tablero de GitHub Projects (vista Board): columnas por Status con sus tarjetas.
+// Va dentro de <PantallaWeb>, que pone la barra del navegador.
+interface Tarjeta {
+  /** Repositorio y número, p. ej. «recetario #4»; sin número es un borrador (draft) */
+  ref?: string;
+  titulo: string;
+  etiquetas?: string[];
+  /** Quién la tiene asignada */
+  asignada?: string;
+  /** Tipo de elemento: issue (por defecto), pr o borrador */
+  tipo?: 'issue' | 'pr' | 'borrador';
+}
+interface Props {
+  /** Las pestañas de vistas del proyecto; `activa` se resalta */
+  vistas?: string[];
+  activa?: string;
+  columnas: { nombre: string; tarjetas: Tarjeta[] }[];
+}
+const { vistas = [], activa, columnas } = Astro.props;
+const marca = { issue: '○', pr: '⇄', borrador: '◌' };
+---
+{vistas.length > 0 && (
+  <ul class="t-vistas" aria-label="Vistas del proyecto">
+    {vistas.map((v) => <li class:list={{ 't-activa': v === activa }}>{v}{v === activa && <span class="solo-lector"> (abierta)</span>}</li>)}
+  </ul>
+)}
+<div class="t-tablero">
+  {columnas.map((c) => (
+    <section class="t-col" aria-label={`Columna ${c.nombre}`}>
+      <p class="t-col-nombre">{c.nombre} <span>{c.tarjetas.length}</span></p>
+      <ul class="t-tarjetas">
+        {c.tarjetas.map((t) => (
+          <li class:list={['t-tarjeta', `es-${t.tipo ?? 'issue'}`]}>
+            <span class="t-ref"><span aria-hidden="true">{marca[t.tipo ?? 'issue']}</span> {t.ref ?? 'Draft'}{t.tipo === 'pr' && <span class="solo-lector"> (pull request)</span>}</span>
+            <span class="t-titulo">{t.titulo}</span>
+            {(t.etiquetas?.length || t.asignada) && (
+              <span class="t-pie">
+                {t.etiquetas?.map((e) => <span class="t-etq">{e}</span>)}
+                {t.asignada && <span class="t-asignada">@{t.asignada}</span>}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</div>
+
+<style>
+  .t-vistas { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--borde); font-size: 13.5px; color: var(--cuerpo); }
+  .t-vistas li { padding: 0 2px 8px; }
+  .t-activa { color: var(--texto); font-weight: 600; box-shadow: inset 0 -2px 0 #F78166; }
+  .t-tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .t-col { border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); padding: 8px; min-width: 0; }
+  .t-col-nombre { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--texto); }
+  .t-col-nombre span { font-weight: 400; color: var(--tenue); margin-left: 4px; }
+  .t-tarjetas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .t-tarjeta { display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--borde-2); border-radius: 6px; background: var(--hondo); padding: 6px 8px; }
+  .t-ref { font: 400 11.5px var(--mono); color: var(--tenue); }
+  .t-tarjeta.es-issue .t-ref span { color: #3FB950; }
+  .t-tarjeta.es-pr .t-ref span { color: #AB7DF8; }
+  .t-tarjeta.es-borrador { border-style: dashed; }
+  .t-titulo { font-size: 13px; color: var(--texto); overflow-wrap: anywhere; }
+  .t-pie { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .t-etq { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--borde-2); color: var(--cuerpo); }
+  .t-asignada { font-size: 11.5px; color: var(--cuerpo); margin-left: auto; }
+</style>

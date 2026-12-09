@@ -77,7 +77,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 - Astro 7, componentes `.astro` y TypeScript vanilla, sin framework (la misma pila que domina-js). El Markdown y el MDX los procesa Sätteri (el procesador de Astro 7): sus plugins se escriben con su API de hast, no como plugins de rehype.
 - Cloudflare Pages en `domina-git.pages.dev`, conectado al repositorio: cada `git push` a `main` publica. `build.format: 'file'` y `trailingSlash: 'never'`; la URL canónica va sin `.html`.
 - Al compartir: `public/og.jpg` (1200×630, fuente en [`identidad/og.html`](identidad/og.html)) con etiquetas Open Graph y de X, y `apple-touch-icon.png`.
-- Accesibilidad: las 104 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 8 de diciembre de 2026.
+- Accesibilidad: las 109 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 8 de diciembre de 2026.
 
 ## Identidad visual
 
@@ -93,7 +93,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 1. ✔ Recorrido vertical interno: el motor, el visualizador y la lección "Crear y cambiar de rama" con sus ejercicios.
 2. ✔ El bloque Git completo, con toda la infraestructura y al menos un escenario por sección.
 3. ✔ Lanzamiento, con GitHub y Actions como "próximamente".
-4. El bloque GitHub (secciones 8 a 15), sección por sección. La línea se abrió con la sección 8; ya están de la 8 a la 12, y las demás se ven en el temario como «próximamente».
+4. El bloque GitHub (secciones 8 a 15), sección por sección. La línea se abrió con la sección 8; ya están de la 8 a la 13, y las demás se ven en el temario como «próximamente».
    - En la web de GitHub: pasos numerados con los nombres exactos de los botones (en inglés) y, solo donde hace falta, un esquema propio de la pantalla (`PantallaWeb`), nunca capturas, porque GitHub cambia de aspecto a menudo.
    - Autenticación: `gh auth login` por HTTPS como camino principal, SSH como alternativa completa y Git Credential Manager como nota para Windows.
    - `git pull`: recomendamos `pull.rebase true`, `rebase.autoStash true` y `fetch.prune true`, y se explican los tres modos.
@@ -102,4 +102,6 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
   - Issues en el GitHub simulado: `github: issue`, `close` (con motivo), `reopen` y `branch` (Development → Create a branch). Un commit con «Closes/Fixes/Resolves #n» cierra el issue solo cuando llega a la rama por defecto, por push o por edición web. El andén los dibuja debajo del grafo de GitHub, y las misiones tienen el objetivo `issue`.
   - Pull requests en el GitHub simulado: `github: pr` (con `--base`, `--cuerpo` y `--borrador`), `review`, `ready`, `merge` (merge commit, `--squash` o `--rebase`, con `--borrar-rama`, que además cambia la base de los PR apilados) y `protect` (un ruleset: el push directo se rechaza con GH013, y el merge exige las aprobaciones). Un PR con conflictos no se fusiona; el andén los marca. Objetivo de misión `pr`. El motor también simula `git rebase --onto`.
   - Forks y permisos: `github: fork` (con `--dueno`), `sync` (Sync fork) e `invite` (colaborador). Los repositorios de Ana admiten a Ana y a Luis; los de cualquier otra cuenta, solo a su dueño y a sus colaboradores: si no, el push responde 403. Un PR puede venir de un fork (`github: pr <url> luis:rama`): GitHub guarda su punta en el original, el andén la dibuja como `pull/n` y se actualiza con cada push al fork; `git fetch origin pull/n/head:<rama>` la trae. Con un fork, la banda de GitHub muestra el original arriba y el fork abajo. `git merge --ff-only` se niega si no puede avanzar directo.
+  - Hitos y releases: `github: milestone` (con `--fecha` y `--cerrar`), `hito` y `--hito` al abrir un issue; el andén muestra la barra de progreso del hito. `github: release <url> <tag> "título" [--notas] [--prerelease]` crea la etiqueta si no existe y arma las notas con los PR fusionados desde la release anterior. Objetivo de misión `tag-github`.
+  - Projects no se simula en el motor: se explica con el esquema `Tablero` (dentro de `PantallaWeb`).
 5. El bloque GitHub Actions (secciones 16 a 21) y el proyecto continuo.

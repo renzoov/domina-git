@@ -297,3 +297,17 @@ test('repos ajenos: 403 sin invitación, colaborador invitado, fork con upstream
   a = t(a, [`github: edit ${URL} index.html "Recetario nuevo" -m "Cambia la portada"`, 'github: sync https://github.com/luis/recetario.git']);
   assert.equal(a.servidor!['https://github.com/luis/recetario'].ramas.main, a.servidor!['https://github.com/ana/recetario'].ramas.main);
 });
+
+test('hitos y releases: progreso del hito, etiqueta subida y notas con los PR fusionados', async () => {
+  const { cumple } = await import('./objetivos.ts');
+  let r = t(subido(), [`github: milestone ${URL} "Versión 1.0" --fecha 2027-03-31`, `github: issue ${URL} "Falta la causa" --hito "Versión 1.0"`, `github: issue ${URL} "Faltan fotos"`, `github: hito ${URL} 2 "Versión 1.0"`]);
+  const srv = () => r.servidor!['https://github.com/ana/recetario'];
+  assert.deepEqual(srv().issues!.map((i) => i.hito), ['Versión 1.0', 'Versión 1.0']);
+  r = t(r, ['git switch -c causa', 'echo C > causa.html', 'git add .', 'git commit -m "Añade la causa"', 'git push -u origin causa', `github: pr ${URL} causa "Añade la causa" --cuerpo "Closes #1"`, `github: merge ${URL} 3 --squash`,
+    'git switch main', 'git pull', 'git tag -a v1.0 -m "Versión 1.0"']);
+  assert.ok(!cumple(r, { tipo: 'tag-github', nombre: 'v1.0' }));
+  r = t(r, ['git push origin v1.0', `github: release ${URL} v1.0 "Primera versión" --notas`]);
+  assert.ok(cumple(r, { tipo: 'tag-github', nombre: 'v1.0', anotada: true }));
+  assert.deepEqual(srv().releases![0].notas, ['Añade la causa by @ana in #3']);
+  assert.equal(ejecutar(r, `github: release ${URL} v1.1 "Sin etiqueta"`).salida.includes('creada en main'), true);
+});

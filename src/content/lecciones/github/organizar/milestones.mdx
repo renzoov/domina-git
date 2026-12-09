@@ -1,0 +1,115 @@
+---
+titulo: 'Milestones'
+bloque: github
+seccion: organizar
+tema: milestones
+minutos: 9
+resumen: 'Cómo usar los hitos (milestones) de GitHub: crearlos con fecha, sumar issues y PR, seguir el progreso, cerrarlos, y cuándo conviene un hito, una etiqueta o un proyecto.'
+intro: 'Un <b>hito</b> (<i>milestone</i>) responde una sola pregunta: <i>¿cuánto falta para esta meta?</i>. «Versión 1.0», «Recetas de Navidad». Agrupa issues y PR, tiene una fecha opcional y una barra de progreso que avanza sola a medida que se cierran. Lo viste de pasada en la sección 10; aquí, a fondo.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Debajo de los issues aparece el hito con su barra. Mírala avanzar cuando un commit con «Closes» llega a <code>main</code>.'
+comandos:
+  - comando: gh issue create --milestone "Versión 1.0"
+    que: 'Crea un issue ya dentro del hito.'
+  - comando: gh issue edit <n> --milestone "Versión 1.0"
+    que: 'Pone un issue existente en el hito.'
+  - comando: gh issue list --milestone "Versión 1.0"
+    que: 'Lista los issues del hito.'
+sintomas:
+  - sintoma: '<code>gh</code> dice que no encuentra el milestone'
+    solucion: 'El nombre tiene que ser exacto, mayúsculas incluidas, y el hito tiene que existir y estar abierto. Créalo en Issues → Milestones.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const conHito = [
+  'github: new https://github.com/ana/recetario.git',
+  'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+  'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  'github: milestone https://github.com/ana/recetario.git "Navidad" --fecha 2026-12-20',
+  'github: issue https://github.com/ana/recetario.git "Receta de panetón" --hito "Navidad"',
+  'github: issue https://github.com/ana/recetario.git "Receta de chocolate caliente" --hito "Navidad"',
+  'github: issue https://github.com/ana/recetario.git "Receta de pavo" --hito "Navidad"',
+];
+
+<Visualizador
+  id="viz-hito"
+  preparacion={conHito}
+  inicio="El hito Navidad tiene tres issues y vence el 20 de diciembre. Nada cerrado todavía."
+  pasos={[
+    { cmd: 'echo "Panetón" > paneton.html', texto: 'Escribes la receta del panetón…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade el panetón (closes #1)"', texto: '…y la confirmas cerrando el #1.' },
+    { cmd: 'git push', texto: 'Llega a <code>main</code>: el #1 se cierra y el hito pasa a <b>33 %</b>.' },
+    { cmd: 'github: issue https://github.com/ana/recetario.git "Receta de turrón" --hito "Navidad"', texto: 'Aparece algo nuevo para Navidad: un issue más en el hito. La barra <b>baja</b> a 25 %: el hito mide lo que falta, no lo que hiciste.' },
+    { cmd: 'github: close https://github.com/ana/recetario.git 3 --motivo no-planificado', texto: 'El pavo no va a estar a tiempo: se cierra como no planificado. También cuenta como cerrado: 50 %. (Otra opción es sacarlo del hito.)' },
+  ]}
+/>
+
+## Crear y usar un hito
+
+En **Issues → Milestones → New milestone**: título, fecha (*Due date*, opcional) y descripción. Después, en cada issue o PR, el panel derecho tiene **Milestone** para elegirlo. Un issue puede estar en **un solo** hito.
+
+La página del hito muestra sus issues y PR abiertos y cerrados, el porcentaje y cuántos días faltan (o si ya venció). Se pueden reordenar arrastrando, para marcar qué va primero.
+
+Cuando llega la fecha, **Close milestone**. Lo que quedó abierto conviene moverlo al hito siguiente: en la lista de issues del hito, seleccionas todos y cambias el **Milestone** de una vez.
+
+## ¿Hito, etiqueta o proyecto?
+
+| Si quieres… | Usa |
+| --- | --- |
+| Saber cuánto falta para una meta con fecha | **Hito** (uno por issue) |
+| Clasificar por tipo o tema (`bug`, `postres`) | **Etiquetas** (varias por issue) |
+| Ver el estado de todo y planificar con campos propios | **Proyecto** |
+
+Se combinan bien: un proyecto puede agrupar o filtrar por hito (`milestone:"Navidad"`), y un hito suele terminar en una **release**, la próxima lección.
+
+<Nota titulo="Un hito que no cierra nunca" tipo="consejo">
+
+Si un hito siempre llega a la fecha con la mitad abierta, la meta era demasiado grande. Mejor hitos chicos y frecuentes que uno gigante que se posterga.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="org-hito-baja"
+    pregunta="El hito estaba en 50 % y bajó a 40 % sin que nadie reabriera nada. ¿Qué pasó?"
+    opciones={['Alguien agregó issues nuevos al hito', 'GitHub tuvo un error', 'Se borró un commit', 'Venció la fecha']}
+    correcta={0}
+    explicacion="El porcentaje es cerrados sobre total: si el total crece, baja."
+  />
+  <Opciones
+    id="org-hito-uno"
+    pregunta="¿En cuántos hitos puede estar un issue a la vez?"
+    opciones={['En uno solo', 'En todos los que quieras', 'En dos', 'En ninguno: los hitos son solo para PR']}
+    correcta={0}
+    explicacion="Para clasificar de varias formas a la vez, usa etiquetas."
+  />
+  <EscribeComando
+    id="org-escribe-milestone"
+    enunciado="Con <code>gh</code>, pon el issue 12 en el hito <code>Navidad</code>."
+    respuestas={['gh issue edit 12 --milestone "Navidad"', 'gh issue edit 12 --milestone Navidad', 'gh issue edit 12 -m Navidad', 'gh issue edit 12 -m "Navidad"']}
+    pista="<code>gh issue edit</code>, el número y la opción del hito."
+    explicacion="Con <code>--remove-milestone</code>, lo sacas."
+  />
+  <Mision
+    id="org-mision-hito"
+    titulo="Completa el hito"
+    enunciado="<p>El hito <b>Navidad</b> tiene tres issues: #1 panetón, #2 chocolate caliente y #3 pavo. Agrega las recetas que faltan para que el hito llegue al 100 %, cerrando los tres issues con tus commits: <code>paneton.html</code>, <code>chocolate.html</code> y <code>pavo.html</code>.</p>"
+    preparacion={conHito}
+    objetivos={[
+      { que: 'El issue #1 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 1, estado: 'cerrado', porCommit: true } },
+      { que: 'El issue #2 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 2, estado: 'cerrado', porCommit: true } },
+      { que: 'El issue #3 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 3, estado: 'cerrado', porCommit: true } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="Un commit por receta con «closes #n» en el mensaje (o uno con «closes #1, closes #2, closes #3»), y <code>git push</code>."
+    solucion={['echo "Panetón" > paneton.html', 'git add .', 'git commit -m "Añade el panetón (closes #1)"', 'echo "Chocolate caliente" > chocolate.html', 'git add .', 'git commit -m "Añade el chocolate caliente (closes #2)"', 'echo "Pavo al horno" > pavo.html', 'git add .', 'git commit -m "Añade el pavo (closes #3)"', 'git push']}
+    explicacion="Los tres issues se cerraron al llegar tus commits a <code>main</code>, y el hito llegó al 100 %. Ya se puede cerrar y publicar una release."
+  />
+</Ejercicios>

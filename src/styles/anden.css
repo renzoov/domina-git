@@ -93,6 +93,21 @@
 .gh-issue.con-conflicto .gh-i-estado { color: #F9A19B; }
 .gh-pr-ramas { font-family: var(--mono); font-size: 12px; color: var(--tenue); margin-left: 4px; }
 .gh-regla { margin: 6px 0 0; font-size: 12px; color: var(--cuerpo); }
+/* Hitos: barra de progreso */
+.gh-sub-titulo { margin-top: 10px; }
+.gh-hito { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gh-hito-titulo { color: var(--texto); }
+.gh-hito-fecha { font-size: 12px; color: var(--tenue); }
+.gh-hito-barra { flex: 1 1 120px; max-width: 220px; height: 8px; border-radius: 4px; background: var(--borde-2); overflow: hidden; }
+.gh-hito-barra span { display: block; height: 100%; background: #3FB950; }
+.gh-hito.es-cerrado .gh-hito-titulo { color: var(--cuerpo); text-decoration: line-through; }
+.gh-etiqueta.es-hito { border-style: dashed; }
+/* Releases */
+.gh-release { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gh-rel-tag { font-family: var(--mono); font-size: 12px; padding: 0 7px; border-radius: 4px; border: 1px solid var(--borde-2); color: var(--texto); }
+.gh-rel-marca { font-size: 11px; padding: 0 7px; border-radius: 999px; border: 1px solid #D29922; color: #E3B341; }
+.gh-rel-marca.es-latest { border-color: #3FB950; color: #7EE2A8; }
+.gh-rel-notas { flex-basis: 100%; margin: 2px 0 4px 18px !important; font-size: 12px; color: var(--cuerpo); list-style: disc !important; }
 /* Fork: el original arriba y tu fork debajo, dentro de la banda de GitHub */
 .gh-repo { flex-basis: 100%; }
 .gh-repo + .gh-repo { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--borde-2); }

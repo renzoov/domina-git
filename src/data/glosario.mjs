@@ -111,6 +111,9 @@ export const glosario = [
   { termino: 'CONTRIBUTING.md', alias: ['contributing'], def: 'El archivo con las reglas para contribuir a un proyecto: cómo preparar el entorno, nombrar ramas, escribir commits y abrir PR.', ver: ['colaborar/codigo-abierto'], rel: ['licencia', 'codigo-de-conducta'] },
   { termino: 'Licencia', en: 'license', alias: ['licencias', 'license'], def: 'El texto, normalmente en <code>LICENSE</code>, que dice cómo se puede usar, copiar y modificar el código. Sin licencia, un repositorio público no es libre.', ver: ['colaborar/codigo-abierto'], rel: ['contributing-md'] },
   { termino: 'Código de conducta', en: 'code of conduct', alias: ['code of conduct'], def: 'El archivo <code>CODE_OF_CONDUCT.md</code>: cómo se espera que se traten las personas en el proyecto y a quién avisar si algo sale mal.', ver: ['colaborar/codigo-abierto', 'colaborar/cortesia'], rel: ['contributing-md'] },
+  { termino: 'Projects', en: 'GitHub Projects', alias: ['proyecto de GitHub', 'GitHub Projects'], def: 'La herramienta de planificación de GitHub: reúne issues, PR y borradores de uno o varios repositorios, con campos propios y vistas de tablero, tabla y roadmap.', ver: ['organizar/projects', 'organizar/projects-a-fondo'], rel: ['issue', 'hito'] },
+  { termino: 'Release', alias: ['releases'], def: 'Una versión publicada en GitHub: una etiqueta de Git con título, notas y, si hace falta, archivos para descargar.', ver: ['organizar/releases'], rel: ['etiqueta', 'versionado-semantico', 'changelog'] },
+  { termino: 'Changelog', alias: ['CHANGELOG.md'], def: 'El registro de los cambios de cada versión, escrito para quien usa el proyecto. Suele vivir en <code>CHANGELOG.md</code>.', ver: ['organizar/releases'], rel: ['release', 'versionado-semantico'] },
 ];
 
 /** Formas que no se enlazan en las lecciones: salen en casi cada párrafo, o significan otra cosa

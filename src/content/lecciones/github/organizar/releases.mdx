@@ -1,0 +1,164 @@
+---
+titulo: 'Releases y changelog'
+bloque: github
+seccion: organizar
+tema: releases
+minutos: 12
+resumen: 'Cómo publicar una versión en GitHub: una etiqueta de Git, una release con título y notas generadas a partir de los PR, pre-releases, archivos adjuntos y un CHANGELOG.md para quien use tu proyecto.'
+intro: 'Una <b>release</b> es la forma de decir «esta versión está lista». Por dentro es una <b>etiqueta</b> de Git, como las de la sección 7, con algo más encima: un título, notas que explican qué cambió y, si hace falta, archivos para descargar. Es lo que mira quien usa tu proyecto, no quien lo programa.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'La etiqueta se crea en tu computadora y se sube con <code>git push origin v1.0</code>. La release aparece abajo de los PR, con sus notas armadas a partir de los PR fusionados.'
+comandos:
+  - comando: git tag -a v1.0 -m "Versión 1.0"
+    que: 'Crea una etiqueta anotada en el commit actual.'
+    antidoto: '<code>git tag -d v1.0</code>'
+  - comando: git push origin v1.0
+    que: 'Sube la etiqueta a GitHub: <code>git push</code> solo no sube etiquetas.'
+  - comando: gh release create v1.0 --generate-notes
+    que: 'Publica la release de esa etiqueta, con notas generadas a partir de los PR. Si la etiqueta no existe, la crea.'
+sintomas:
+  - sintoma: 'Hice <code>git push</code> pero la etiqueta no aparece en GitHub'
+    solucion: '<code>git push</code> no sube etiquetas. Súbela con <code>git push origin v1.0</code>, o todas con <code>git push --tags</code>.'
+  - sintoma: 'Etiqueté el commit equivocado y ya publiqué la release'
+    solucion: 'Si nadie la descargó todavía: borra la release, borra la etiqueta en GitHub (<code>git push origin --delete v1.0</code>) y en tu computadora (<code>git tag -d v1.0</code>), y vuelve a crearla. Si ya la usan, mejor publica una <code>v1.0.1</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const dosPr = [
+  'github: new https://github.com/ana/recetario.git',
+  'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+  'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  'git switch -c causa', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"', 'git push -u origin causa',
+  'github: pr https://github.com/ana/recetario.git causa "Añade la receta de causa"', 'github: merge https://github.com/ana/recetario.git 1 --squash --borrar-rama',
+  'git switch main', 'git pull', 'git branch -D causa',
+  'git switch -c fotos', 'echo "Fotos" > fotos.html', 'git add .', 'git commit -m "Agrega fotos a las recetas"', 'git push -u origin fotos',
+  'github: pr https://github.com/ana/recetario.git fotos "Agrega fotos a las recetas"', 'github: merge https://github.com/ana/recetario.git 2 --squash --borrar-rama',
+  'git switch main', 'git pull', 'git branch -D fotos', 'git fetch --prune',
+];
+
+<Visualizador
+  id="viz-release"
+  preparacion={dosPr}
+  inicio="Se fusionaron dos PR desde la última vez. Es hora de publicar la versión 1.0."
+  pasos={[
+    { cmd: 'git tag -a v1.0 -m "Versión 1.0: causa y fotos"', texto: 'En tu <code>main</code> al día, una <b>etiqueta anotada</b>: <code>v1.0</code>.' },
+    { cmd: 'git push # falla', texto: '<code>git push</code> no sube etiquetas: no hay nada nuevo en <code>main</code>, así que no pasa nada.' },
+    { cmd: 'git push origin v1.0', texto: 'Hay que nombrarla. Ahora GitHub tiene la etiqueta.' },
+    { cmd: 'github: release https://github.com/ana/recetario.git v1.0 "Recetario 1.0" --notas', texto: 'En <b>Releases → Draft a new release</b> eliges <code>v1.0</code>, le pones título y pulsas <b>Generate release notes</b>: GitHub lista los PR fusionados. Al publicarla, es la <b>Latest</b>.' },
+  ]}
+/>
+
+## Publicar desde la web
+
+En la página del repositorio, panel derecho → **Releases → Create a new release** (o **Draft a new release**):
+
+<PantallaWeb
+  url="github.com/ana/recetario/releases/new"
+  titulo="New release"
+  campos={[
+    { etiqueta: 'Choose a tag', valor: 'v1.0', nota: 'Una etiqueta que ya subiste, o una nueva: si escribes una que no existe, GitHub la crea al publicar, en la rama que elijas como <b>Target</b>.', clave: true },
+    { etiqueta: 'Release title', valor: 'Recetario 1.0' },
+    { etiqueta: 'Describe this release', valor: "## What's Changed …", nota: 'Las notas, en Markdown. El botón <b>Generate release notes</b> las arma con los PR fusionados desde la release anterior y quiénes los hicieron.', clave: true },
+    { etiqueta: 'Attach binaries', tipo: 'fila', nota: 'Archivos para descargar: un instalador, un PDF del recetario… GitHub agrega solo el código como <code>.zip</code> y <code>.tar.gz</code>.' },
+    { etiqueta: 'Set as a pre-release', tipo: 'casilla', nota: 'Una versión de prueba (<code>v2.0-beta.1</code>): se marca como no lista para todos.' },
+    { etiqueta: 'Set as the latest release', tipo: 'casilla', marcado: true, nota: 'La que se muestra como Latest en la página del repositorio.' },
+  ]}
+  boton="Publish release"
+  pie="<b>Save draft</b> la guarda sin publicar, para revisarla antes."
+/>
+
+## Desde la terminal
+
+<Terminal codigo={`
+$ gh release create v1.0 --title "Recetario 1.0" --generate-notes
+https://github.com/ana/recetario/releases/tag/v1.0
+$ gh release list
+TITLE          TYPE    TAG NAME  PUBLISHED
+Recetario 1.0  Latest  v1.0      less than a minute ago
+`} />
+
+## Qué número ponerle
+
+La convención más usada es el **versionado semántico**, que viste en la sección 7: `vMAYOR.MENOR.PARCHE`.
+
+- **PARCHE** (`v1.0.1`): arreglos que no cambian nada para quien usa el proyecto.
+- **MENOR** (`v1.1.0`): algo nuevo, compatible con lo anterior.
+- **MAYOR** (`v2.0.0`): cambios que rompen algo de lo anterior.
+
+## CHANGELOG.md
+
+Las notas de cada release están en GitHub. Muchos proyectos, además, mantienen un archivo `CHANGELOG.md` en el repositorio, con todas las versiones en un solo lugar. El formato más conocido es *Keep a Changelog*:
+
+```markdown
+# Changelog
+
+## [1.1.0] - 2027-01-15
+### Added
+- Recetas de postres.
+### Fixed
+- El enlace al ceviche.
+
+## [1.0.0] - 2026-12-20
+### Added
+- Recetas de causa y fotos.
+```
+
+Lo importante: está escrito **para quien usa el proyecto**, no es la lista de commits. «Corrige typo» no va; «Las recetas ahora se ven bien en el celular», sí.
+
+<Nota titulo="Releases automáticas">
+
+Si los mensajes de commit siguen una convención (por ejemplo *Conventional Commits*: `feat:`, `fix:`), hay herramientas que deciden el número de versión y escriben el changelog solas, normalmente con GitHub Actions. Lo verás en la línea Actions.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="org-release-que-es"
+    pregunta="¿Qué es una release de GitHub, por dentro?"
+    opciones={['Una etiqueta de Git, con título, notas y archivos encima', 'Una rama especial', 'Un fork del repositorio', 'Un commit vacío']}
+    correcta={0}
+    explicacion="Por eso cada release apunta a un commit exacto."
+  />
+  <Opciones
+    id="org-release-push"
+    pregunta="Creaste <code>v1.0</code> con <code>git tag -a</code> e hiciste <code>git push</code>. La etiqueta no aparece en GitHub. ¿Por qué?"
+    opciones={['Porque <code>git push</code> no sube etiquetas: hay que nombrarla', 'Porque las etiquetas anotadas no se pueden subir', 'Porque falta crear la release primero', 'Porque hay que esperar unos minutos']}
+    correcta={0}
+    explicacion="<code>git push origin v1.0</code>, o <code>git push --tags</code> para todas."
+  />
+  <Opciones
+    id="org-release-semver"
+    pregunta="La última release es <code>v1.4.2</code>. Agregaste recetas nuevas sin romper nada. ¿Qué número sigue?"
+    opciones={['<code>v1.5.0</code>', '<code>v1.4.3</code>', '<code>v2.0.0</code>', '<code>v1.4.2.1</code>']}
+    correcta={0}
+    explicacion="Algo nuevo y compatible sube el MENOR y vuelve el PARCHE a cero."
+  />
+  <EscribeComando
+    id="org-escribe-release"
+    enunciado="Con <code>gh</code>, publica la release de <code>v2.0</code> con notas generadas a partir de los PR."
+    respuestas={['gh release create v2.0 --generate-notes']}
+    pista="<code>gh release create</code>, la etiqueta y la opción para generar las notas."
+    explicacion="Si la etiqueta no existe, <code>gh</code> la crea en la rama por defecto."
+  />
+  <Mision
+    id="org-mision-tag"
+    titulo="Etiqueta la versión"
+    enunciado="<p>Los PR de la causa y las fotos ya están en <code>main</code>. Crea la etiqueta <b>anotada</b> <code>v1.0</code> en tu <code>main</code> y súbela a GitHub, para poder publicar la release.</p>"
+    preparacion={dosPr}
+    objetivos={[
+      { que: 'Tienes la etiqueta anotada <code>v1.0</code> en <code>main</code>', comprobar: { tipo: 'tag', nombre: 'v1.0', anotada: true, en: 'main' } },
+      { que: 'GitHub tiene la etiqueta <code>v1.0</code>, anotada, en el commit de las fotos', comprobar: { tipo: 'tag-github', nombre: 'v1.0', anotada: true, mensaje: 'Agrega fotos' } },
+    ]}
+    pista="<code>git tag -a v1.0 -m &quot;Versión 1.0&quot;</code> y <code>git push origin v1.0</code>."
+    solucion={['git tag -a v1.0 -m "Versión 1.0"', 'git push origin v1.0']}
+    explicacion="Con la etiqueta en GitHub, la release se publica eligiéndola en Draft a new release, o con <code>gh release create v1.0 --generate-notes</code>."
+  />
+</Ejercicios>

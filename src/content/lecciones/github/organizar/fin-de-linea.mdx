@@ -1,0 +1,93 @@
+---
+titulo: 'Fin de línea: Organizar el trabajo'
+bloque: github
+seccion: organizar
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 13: elegir entre proyecto, hito y etiqueta, configurar vistas y automatizaciones, y llevar un hito hasta su release.'
+intro: 'Llegaste al final de la sección 13. Unas preguntas sobre cómo organizar el trabajo en GitHub y dos misiones que llevan un hito hasta su versión publicada.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const version = [
+  'github: new https://github.com/ana/recetario.git',
+  'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+  'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  'git tag -a v1.0 -m "Versión 1.0"', 'git push origin v1.0',
+  'github: release https://github.com/ana/recetario.git v1.0 "Recetario 1.0"',
+  'github: milestone https://github.com/ana/recetario.git "Versión 1.1"',
+  'github: issue https://github.com/ana/recetario.git "Receta de suspiro limeño" --hito "Versión 1.1"',
+  'github: issue https://github.com/ana/recetario.git "Receta de mazamorra morada" --hito "Versión 1.1"',
+];
+
+## Lo que pone a prueba
+
+- Elegir la herramienta justa para organizar: proyecto, hito o etiqueta.
+- Hacer que el proyecto se mantenga solo al día.
+- Cerrar un hito y publicar su versión.
+
+Para repasar: [Projects](/github/organizar/projects), [Campos, vistas y automatizaciones](/github/organizar/projects-a-fondo), [Milestones](/github/organizar/milestones) y [Releases](/github/organizar/releases).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-org-herramienta"
+    pregunta="Quieres ver en columnas qué está pendiente, en marcha y terminado, con issues de dos repositorios. ¿Qué usas?"
+    opciones={['Un proyecto con vista Board', 'Un hito', 'Una etiqueta por estado', 'Una rama por estado']}
+    correcta={0}
+    explicacion="Un proyecto reúne varios repositorios y agrupa por Status."
+  />
+  <Opciones
+    id="reto-org-auto"
+    pregunta="Las tarjetas de los issues cerrados se quedan en In Progress. ¿Qué falta?"
+    opciones={['Activar el workflow Item closed del proyecto', 'Agregar una etiqueta <code>done</code>', 'Cerrar el hito', 'Crear una release']}
+    correcta={0}
+    explicacion="Ese workflow pone Status en Done cuando se cierra un issue o PR."
+  />
+  <Opciones
+    id="reto-org-version"
+    pregunta="Desde <code>v1.0.0</code> solo se arreglaron errores. ¿Cómo se llama la próxima versión?"
+    opciones={['<code>v1.0.1</code>', '<code>v1.1.0</code>', '<code>v2.0.0</code>', '<code>v1.0.0-final</code>']}
+    correcta={0}
+    explicacion="Los arreglos suben el PARCHE."
+  />
+  <EscribeComando
+    id="reto-org-push-tag"
+    enunciado="Sube a <code>origin</code> la etiqueta <code>v1.1</code>."
+    respuestas={['git push origin v1.1']}
+    pista="<code>git push</code>, el remoto y el nombre de la etiqueta."
+    explicacion="<code>git push</code> solo no sube etiquetas."
+  />
+  <Mision
+    id="reto-org-mision-hito"
+    titulo="Cierra el hito 1.1"
+    enunciado="<p>El hito <b>Versión 1.1</b> tiene dos issues: #1 suspiro limeño y #2 mazamorra morada. Agrega <code>suspiro.html</code> y <code>mazamorra.html</code> con commits que cierren cada issue, y súbelos.</p>"
+    preparacion={version}
+    objetivos={[
+      { que: 'El issue #1 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 1, estado: 'cerrado', porCommit: true } },
+      { que: 'El issue #2 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 2, estado: 'cerrado', porCommit: true } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="Un commit por receta, con «closes #1» y «closes #2», y <code>git push</code>."
+    solucion={['echo "Suspiro limeño" > suspiro.html', 'git add .', 'git commit -m "Añade el suspiro limeño (closes #1)"', 'echo "Mazamorra morada" > mazamorra.html', 'git add .', 'git commit -m "Añade la mazamorra morada (closes #2)"', 'git push']}
+    explicacion="El hito llegó al 100 %: toca etiquetar la versión."
+  />
+  <Mision
+    id="reto-org-mision-version"
+    titulo="Publica la 1.1"
+    enunciado="<p>Las recetas del hito ya están en <code>main</code> (los dos commits de postres). Crea la etiqueta <b>anotada</b> <code>v1.1</code> en el último commit y súbela a GitHub. Que la <code>v1.0</code> quede donde está.</p>"
+    preparacion={[...version,
+      'echo "Suspiro limeño" > suspiro.html', 'git add .', 'git commit -m "Añade el suspiro limeño (closes #1)"', 'echo "Mazamorra morada" > mazamorra.html', 'git add .', 'git commit -m "Añade la mazamorra morada (closes #2)"', 'git push',
+    ]}
+    objetivos={[
+      { que: 'GitHub tiene <code>v1.1</code>, anotada, en el commit de la mazamorra', comprobar: { tipo: 'tag-github', nombre: 'v1.1', anotada: true, mensaje: 'mazamorra' } },
+      { que: '<code>v1.0</code> sigue en el primer commit', comprobar: { tipo: 'tag-github', nombre: 'v1.0', mensaje: 'Primera versión' } },
+    ]}
+    pista="<code>git tag -a v1.1 -m &quot;Versión 1.1&quot;</code> y <code>git push origin v1.1</code>."
+    solucion={['git tag -a v1.1 -m "Versión 1.1: postres"', 'git push origin v1.1']}
+    explicacion="Ahora la release: <code>gh release create v1.1 --generate-notes</code>, o desde la web."
+  />
+</Ejercicios>

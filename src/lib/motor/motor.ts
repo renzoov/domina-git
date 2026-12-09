@@ -31,7 +31,15 @@ export interface Issue {
   etiquetas?: string[];
   /** El commit que lo cerró con «Closes #n», si fue así */
   cerradoPor?: string;
+  /** El hito (milestone) al que pertenece */
+  hito?: string;
 }
+
+/** Un hito (milestone): una meta con fecha que agrupa issues */
+export interface Hito { titulo: string; fecha?: string; estado: 'abierto' | 'cerrado' }
+
+/** Una release de GitHub: una etiqueta con título y notas */
+export interface Release { tag: string; titulo: string; prerelease?: boolean; notas?: string[] }
 
 /** Un pull request de GitHub (solo en el servidor). Comparte la numeración con los issues */
 export interface PullRequest {
@@ -113,6 +121,9 @@ export interface Repo {
   forkDe?: string;
   /** Solo en el servidor: quienes, además del dueño, pueden escribir */
   colaboradores?: string[];
+  /** Solo en el servidor: hitos y releases */
+  hitos?: Hito[];
+  releases?: Release[];
   /** Remotos configurados: nombre → URL */
   remotos?: Record<string, string>;
   /** Ramas de seguimiento: 'origin/main' → commit. Es tu última foto del remoto, no el remoto */
@@ -724,11 +735,13 @@ function enGithub(repo: Repo, linea: string): Resultado {
     srv.issues ??= [];
     const opcion = (o: string) => { const i = args.indexOf(o); return i >= 0 ? args[i + 1] : undefined; };
     if (accion === 'issue') {
-      const titulo = args.find((a, i) => !a.startsWith('-') && !['--etiqueta', '--autor'].includes(args[i - 1]));
+      const titulo = args.find((a, i) => !a.startsWith('-') && !['--etiqueta', '--autor', '--hito'].includes(args[i - 1]));
       if (!titulo) return falla(repo, 'github: uso: github: issue <url> "título"');
       const n = siguienteNumero(srv);
       const etiquetas = opcion('--etiqueta')?.split(',').filter(Boolean);
-      srv.issues.push({ n, titulo, estado: 'abierto', ...(etiquetas?.length ? { etiquetas } : {}) });
+      const hito = opcion('--hito');
+      if (hito && !srv.hitos?.some((h) => h.titulo === hito)) return falla(repo, `github: no existe el hito «${hito}»`);
+      srv.issues.push({ n, titulo, estado: 'abierto', ...(etiquetas?.length ? { etiquetas } : {}), ...(hito ? { hito } : {}) });
       return ok(repo, `Issue #${n} abierto: ${titulo}`);
     }
     const n = Number(args[0]);
@@ -761,6 +774,61 @@ function enGithub(repo: Repo, linea: string): Resultado {
     return ok(repo, `Rama creada en GitHub desde el issue #${n}: ${rama}`);
   }
   if (['pr', 'review', 'ready', 'merge', 'protect'].includes(accion)) return prEnGithub(repo, accion, url, args);
+  if (accion === 'milestone' || accion === 'hito' || accion === 'release') {
+    const b = url ? buscarServidor(repo, url) : null;
+    if (!b) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
+    const srv = b.srv;
+    const opcion = (o: string) => { const i = args.indexOf(o); return i >= 0 ? args[i + 1] : undefined; };
+    const sueltos = args.filter((a, i) => !a.startsWith('-') && !['--fecha', '--desde'].includes(args[i - 1]));
+    if (accion === 'milestone') {
+      // github: milestone <url> "título" [--fecha 2027-03-31] [--cerrar]
+      const titulo = sueltos[0];
+      if (!titulo) return falla(repo, 'github: uso: github: milestone <url> "título" [--fecha AAAA-MM-DD]');
+      srv.hitos ??= [];
+      const existe = srv.hitos.find((h) => h.titulo === titulo);
+      if (args.includes('--cerrar')) {
+        if (!existe) return falla(repo, `github: no existe el hito «${titulo}»`);
+        existe.estado = 'cerrado';
+        return ok(repo, `Hito cerrado: ${titulo}`);
+      }
+      if (existe) return falla(repo, `github: ya existe el hito «${titulo}»`);
+      const fecha = opcion('--fecha');
+      srv.hitos.push({ titulo, estado: 'abierto', ...(fecha ? { fecha } : {}) });
+      return ok(repo, `Hito creado: ${titulo}${fecha ? ` (vence el ${fecha})` : ''}`);
+    }
+    if (accion === 'hito') {
+      // github: hito <url> <n> "título": pone el issue #n en ese hito
+      const issue = srv.issues?.find((x) => x.n === Number(sueltos[0]));
+      const titulo = sueltos[1];
+      if (!issue) return falla(repo, `github: no existe el issue #${sueltos[0] ?? ''}`);
+      if (!titulo || !srv.hitos?.some((h) => h.titulo === titulo)) return falla(repo, `github: no existe el hito «${titulo ?? ''}»`);
+      issue.hito = titulo;
+      return ok(repo, `Issue #${issue.n} → hito ${titulo}`);
+    }
+    // github: release <url> <tag> "título" [--prerelease] [--notas]: si la etiqueta no existe, la crea en la rama por defecto
+    const [tag, titulo] = sueltos;
+    if (!tag) return falla(repo, 'github: uso: github: release <url> <tag> "título"');
+    srv.releases ??= [];
+    if (srv.releases.some((x) => x.tag === tag)) return falla(repo, `github: ya hay una release para ${tag}`);
+    const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+    let creada = '';
+    if (!srv.tags[tag]) {
+      if (!srv.ramas[defecto]) return falla(repo, 'github: el repositorio no tiene commits');
+      srv.tags[tag] = { id: srv.ramas[defecto] };
+      creada = ` (etiqueta ${tag} creada en ${defecto})`;
+    }
+    let notas: string[] | undefined;
+    if (args.includes('--notas')) {
+      // Generate release notes: los PR fusionados desde la release anterior
+      const anterior = srv.releases.at(-1);
+      const antes = anterior && srv.tags[anterior.tag] ? ancestros(srv, srv.tags[anterior.tag].id) : new Set<string>();
+      const ahora = ancestros(srv, srv.tags[tag].id);
+      notas = (srv.prs ?? []).filter((p) => p.estado === 'fusionado' && p.fusion && ahora.has(p.fusion) && !antes.has(p.fusion))
+        .map((p) => `${p.titulo} by @${duenoDe(p.desde ?? b.clave)} in #${p.n}`);
+    }
+    srv.releases.push({ tag, titulo: titulo ?? tag, ...(args.includes('--prerelease') ? { prerelease: true } : {}), ...(notas ? { notas } : {}) });
+    return ok(repo, `Release publicada: ${titulo ?? tag} (${tag})${creada}${notas ? `, con notas de ${notas.length} PR` : ''}`);
+  }
   if (accion === 'fork') {
     // github: fork <url> [--dueno ana] [--todas-las-ramas]: copia el repositorio a la cuenta de esa persona
     const b = url ? buscarServidor(repo, url) : null;
