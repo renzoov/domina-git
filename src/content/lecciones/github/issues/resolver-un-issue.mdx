@@ -1,0 +1,142 @@
+---
+titulo: 'Resolver un issue: rama y «Closes #12»'
+bloque: github
+seccion: issues
+tema: resolver-un-issue
+minutos: 12
+resumen: 'Cómo conectar el código con los issues: crear una rama desde el issue, mencionarlo en los commits y cerrarlo solo con «Closes #n» cuando el cambio llega a la rama por defecto.'
+intro: 'Cerrar un issue a mano funciona, pero deja una pregunta abierta: <i>¿qué commit lo arregló?</i>. Si escribes <b>Closes #12</b> en el mensaje del commit, GitHub une las dos cosas: el issue se cierra solo cuando ese commit llega a <code>main</code>, y en la conversación queda el enlace al cambio exacto.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Fíjate <b>cuándo</b> se cierra el issue: no cuando subes la rama, sino cuando el commit llega a <code>main</code> en GitHub.'
+comandos:
+  - comando: 'git commit -m "… (closes #12)"'
+    que: 'Un commit que cerrará el issue #12 al llegar a la rama por defecto de GitHub.'
+  - comando: gh issue develop <n> --checkout
+    que: 'Crea en GitHub una rama vinculada al issue y te cambia a ella en tu computadora.'
+sintomas:
+  - sintoma: 'Escribí «Closes #12» y el issue sigue abierto'
+    solucion: 'El commit todavía no está en la <b>rama por defecto</b> de GitHub: falta integrar tu rama en <code>main</code> y hacer <code>git push</code> (o fusionar el pull request). Revisa también que la palabra esté bien escrita y pegada al número: <code>Closes #12</code>, no <code>Closes 12</code>.'
+  - sintoma: 'Se cerró un issue que no quería cerrar'
+    solucion: 'Algún commit decía «fixes #n» con otro número. Reábrelo con <b>Reopen issue</b>: el commit no se puede cambiar sin reescribir la historia, pero el issue sí.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-closes"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'github: issue https://github.com/ana/recetario.git "Falta la receta de causa" --etiqueta enhancement',
+  ]}
+  inicio="El issue #1 pide la receta de causa. Vas a resolverlo."
+  pasos={[
+    { cmd: 'github: branch https://github.com/ana/recetario.git 1', texto: 'En el issue, <b>Development → Create a branch</b>. GitHub crea la rama <code>1-falta-la-receta-de-causa</code> desde <code>main</code>, ya vinculada al issue.' },
+    { cmd: 'git fetch', texto: 'Tráela a tu computadora: aparece como <code>origin/1-falta-la-receta-de-causa</code>.' },
+    { cmd: 'git switch 1-falta-la-receta-de-causa', texto: '<code>git switch</code> crea la rama local que la sigue.' },
+    { cmd: 'echo "Causa limeña" > causa.html', texto: 'Escribes la receta.' },
+    { cmd: 'git add causa.html', texto: 'La preparas.' },
+    { cmd: 'git commit -m "Añade la receta de causa (closes #1)"', texto: 'Y la confirmas con <b>closes #1</b> en el mensaje.' },
+    { cmd: 'git push', texto: 'La subes. Mira el issue: <b>sigue abierto</b>. El commit está en GitHub, pero en su rama, no en <code>main</code>.' },
+    { cmd: 'git switch main', texto: 'Vuelves a <code>main</code>…' },
+    { cmd: 'git merge 1-falta-la-receta-de-causa', texto: '…integras la rama (un avance rápido)…' },
+    { cmd: 'git push', texto: '…y subes <code>main</code>. Ahora sí: el commit llegó a la rama por defecto y el issue #1 se cierra como <b>completado</b>, con el enlace al commit.' },
+  ]}
+/>
+
+## Las palabras que cierran
+
+GitHub reconoce estas palabras, en mayúsculas o minúsculas, seguidas de `#` y el número:
+
+| Palabras | Ejemplo |
+| --- | --- |
+| `close`, `closes`, `closed` | `Añade la receta de causa (closes #1)` |
+| `fix`, `fixes`, `fixed` | `Corrige el enlace al ceviche, fixes #4` |
+| `resolve`, `resolves`, `resolved` | `Resolves #7` |
+
+Para cerrar varios, repite la palabra: `Closes #3, closes #5`. Para un issue de **otro** repositorio: `Closes ana/otro-repo#2`.
+
+Se pueden poner en el título o en el cuerpo del commit. Lo más habitual es escribirlas en la **descripción del pull request** (sección 11): el issue se cierra cuando se fusiona el PR. El efecto es el mismo: se cierra cuando el cambio llega a la rama por defecto.
+
+## Mencionar sin cerrar
+
+Escribir solo `#1`, sin palabra de cierre, **enlaza** el issue: en su conversación aparece «Ana mentioned this issue» con el commit. Sirve para cambios que avanzan pero no terminan:
+
+```
+git commit -m "Agrega los ingredientes de la causa (#1)"
+```
+
+## La rama desde el issue
+
+En el panel derecho del issue, **Development → Create a branch** crea la rama en GitHub, ya vinculada, y te muestra los comandos para traerla. Desde la terminal, `gh` hace todo de una vez:
+
+<Terminal codigo={`
+$ gh issue develop 1 --checkout
+github.com/ana/recetario/tree/1-falta-la-receta-de-causa
+Cambiado a nueva rama '1-falta-la-receta-de-causa'
+`} />
+
+No es obligatorio: puedes crear la rama con `git switch -c` como siempre. La ventaja de hacerlo desde el issue es que el vínculo queda a la vista, en el panel **Development** del issue.
+
+<Nota titulo="Solo la rama por defecto cierra" tipo="cuidado">
+
+Si tu proyecto trabaja en una rama `develop` y solo cada tanto pasa los cambios a `main`, los issues se cierran recién al llegar a `main`. Para cerrarlos antes, ciérralos a mano.
+
+</Nota>
+
+<ConIA titulo="Que el asistente nombre el issue">
+
+Cuando le pidas a un asistente de código que resuelva un issue, pídele que incluya `Closes #n` en el mensaje del commit o en la descripción del PR. Revisa el número antes de confirmar: un número equivocado cierra el issue equivocado.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="issues-cuando-cierra"
+    pregunta="Confirmas «Corrige el enlace (fixes #4)» en tu rama <code>enlace</code> y haces <code>git push</code>. ¿Qué pasa con el issue #4?"
+    opciones={['Sigue abierto hasta que el commit llegue a <code>main</code> en GitHub', 'Se cierra en ese momento', 'Se borra', 'Se cierra como no planificado']}
+    correcta={0}
+    explicacion="Solo la rama por defecto cierra issues. Mientras tanto, el issue muestra que un commit lo menciona."
+  />
+  <Opciones
+    id="issues-mencionar"
+    pregunta="Tu commit avanza el issue #1 pero no lo termina. ¿Qué escribes en el mensaje?"
+    opciones={['<code>#1</code>, sin palabra de cierre', '<code>Closes #1</code>', '<code>Fixes 1</code>', 'Nada: no se puede enlazar']}
+    correcta={0}
+    explicacion="La mención sola enlaza el commit en el issue, sin cerrarlo."
+  />
+  <EscribeComando
+    id="issues-escribe-develop"
+    enunciado="Con <code>gh</code>, crea la rama del issue 12 y cámbiate a ella en un solo paso."
+    respuestas={['gh issue develop 12 --checkout', 'gh issue develop 12 -c']}
+    pista="<code>gh issue develop</code>, el número y la opción para cambiarte a la rama."
+    explicacion="Crea la rama en GitHub, vinculada al issue, la trae y te cambia a ella."
+  />
+  <Mision
+    id="issues-mision-closes"
+    titulo="Cierra el issue con tu commit"
+    enunciado="<p>El issue <b>#1</b> pide la receta de causa. Trabaja en una rama, confirma <code>causa.html</code> con un mensaje que cierre el issue, integra la rama en <code>main</code> y súbelo para que el issue se cierre solo.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'github: issue https://github.com/ana/recetario.git "Falta la receta de causa"',
+    ]}
+    objetivos={[
+      { que: 'El issue #1 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 1, estado: 'cerrado', porCommit: true } },
+      { que: '<code>causa.html</code> está en el <code>main</code> de GitHub', comprobar: { tipo: 'archivo', nombre: 'causa.html', donde: 'commit', rama: 'origin/main' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="<code>git switch -c causa</code>, crea y confirma el archivo con <code>-m &quot;Añade la receta de causa (closes #1)&quot;</code>, luego <code>git switch main</code>, <code>git merge causa</code> y <code>git push</code>."
+    solucion={['git switch -c causa', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa (closes #1)"', 'git switch main', 'git merge causa', 'git push']}
+    explicacion="El issue se cerró cuando el commit con «closes #1» llegó al <code>main</code> de GitHub. Subir solo la rama no lo habría cerrado."
+  />
+</Ejercicios>

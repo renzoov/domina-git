@@ -21,6 +21,18 @@ export interface Commit {
 
 export type Head = { tipo: 'rama'; rama: string } | { tipo: 'suelto'; commit: string };
 
+/** Un issue de GitHub (solo en el servidor) */
+export interface Issue {
+  n: number;
+  titulo: string;
+  estado: 'abierto' | 'cerrado';
+  /** Por qué se cerró: completado, no planificado o duplicado */
+  motivo?: 'completado' | 'no planificado' | 'duplicado';
+  etiquetas?: string[];
+  /** El commit que lo cerró con «Closes #n», si fue así */
+  cerradoPor?: string;
+}
+
 export interface EntradaReflog { id: string; accion: string }
 
 /** Fusión a medias: hay conflictos sin resolver o falta el commit de fusión */
@@ -63,6 +75,8 @@ export interface Repo {
   servidor?: Record<string, Repo>;
   /** Solo en el servidor: el repositorio se renombró y esta URL redirige a la nueva (sin .git) */
   movidoA?: string;
+  /** Solo en el servidor: los issues del repositorio */
+  issues?: Issue[];
   /** Remotos configurados: nombre → URL */
   remotos?: Record<string, string>;
   /** Ramas de seguimiento: 'origin/main' → commit. Es tu última foto del remoto, no el remoto */
@@ -409,6 +423,23 @@ export function buscarServidor(repo: Repo, url: string): { clave: string; srv: R
   return srv ? { clave, srv, movido } : null;
 }
 
+/** Palabras que cierran un issue al llegar a la rama por defecto: «Closes #12», «fixes #3», «resolved #7»… */
+const PALABRAS_CIERRE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi;
+
+/** Si la rama por defecto del servidor avanzó, cierra los issues que nombran sus commits nuevos */
+function cerrarPorPalabras(srv: Repo, rama: string, viejo: string | undefined, nuevo: string) {
+  const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+  if (rama !== defecto || !srv.issues?.length) return;
+  const antes = viejo && viejo in srv.commits ? ancestros(srv, viejo) : new Set<string>();
+  for (const id of ancestros(srv, nuevo)) {
+    if (antes.has(id)) continue;
+    for (const m of srv.commits[id].mensaje.matchAll(PALABRAS_CIERRE)) {
+      const issue = srv.issues.find((x) => x.n === Number(m[1]));
+      if (issue && issue.estado === 'abierto') Object.assign(issue, { estado: 'cerrado', motivo: 'completado', cerradoPor: id });
+    }
+  }
+}
+
 /** Como GitHub: si el repositorio se renombró, la dirección vieja funciona pero avisa */
 function avisoMovido(repo: Repo, args: string[]): string {
   const nombre = args.find((a) => !a.startsWith('-') && repo.remotos?.[a]) ?? 'origin';
@@ -489,7 +520,47 @@ function enGithub(repo: Repo, linea: string): Resultado {
     srv.config['user.name'] = opcion('--autor') === 'luis' ? LUIS.nombre : repo.config['user.name'] ?? AUTOR.nombre;
     srv.contador = Math.max(srv.contador, repo.contador, repo.luis?.contador ?? 0);
     srv.ramas[rama] = nuevoCommit(srv, [base], mensaje, { ...srv.commits[base].arbol, [archivo]: texto.endsWith('\n') ? texto.slice(0, -1) : texto });
+    cerrarPorPalabras(srv, rama, base, srv.ramas[rama]);
     return ok(repo, `Commit en GitHub (${rama}): ${mensaje}`);
+  }
+  // Issues: github: issue <url> "título" [--etiqueta a,b] · close <url> <n> [--motivo no-planificado|duplicado]
+  //         reopen <url> <n> · branch <url> <n> (Development → Create a branch, desde la rama por defecto)
+  if (accion === 'issue' || accion === 'close' || accion === 'reopen' || accion === 'branch') {
+    const b = url ? buscarServidor(repo, url) : null;
+    if (!b) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
+    const srv = b.srv;
+    srv.issues ??= [];
+    const opcion = (o: string) => { const i = args.indexOf(o); return i >= 0 ? args[i + 1] : undefined; };
+    if (accion === 'issue') {
+      const titulo = args.find((a, i) => !a.startsWith('-') && !['--etiqueta', '--autor'].includes(args[i - 1]));
+      if (!titulo) return falla(repo, 'github: uso: github: issue <url> "título"');
+      const n = Math.max(0, ...srv.issues.map((x) => x.n)) + 1;
+      const etiquetas = opcion('--etiqueta')?.split(',').filter(Boolean);
+      srv.issues.push({ n, titulo, estado: 'abierto', ...(etiquetas?.length ? { etiquetas } : {}) });
+      return ok(repo, `Issue #${n} abierto: ${titulo}`);
+    }
+    const n = Number(args[0]);
+    const issue = srv.issues.find((x) => x.n === n);
+    if (!issue) return falla(repo, `github: no existe el issue #${args[0] ?? ''}`);
+    if (accion === 'close') {
+      const m = opcion('--motivo');
+      issue.estado = 'cerrado';
+      issue.motivo = m === 'no-planificado' ? 'no planificado' : m === 'duplicado' ? 'duplicado' : 'completado';
+      return ok(repo, `Issue #${n} cerrado (${issue.motivo})`);
+    }
+    if (accion === 'reopen') {
+      issue.estado = 'abierto';
+      delete issue.motivo;
+      delete issue.cerradoPor;
+      return ok(repo, `Issue #${n} reabierto`);
+    }
+    const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+    const rama = `${n}-${issue.titulo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+    if (!srv.ramas[defecto]) return falla(repo, 'github: el repositorio no tiene commits');
+    if (rama in srv.ramas) return falla(repo, `github: la rama ${rama} ya existe`);
+    srv.ramas[rama] = srv.ramas[defecto];
+    registrarRama(srv, rama);
+    return ok(repo, `Rama creada en GitHub desde el issue #${n}: ${rama}`);
   }
   if (accion === 'rename') {
     // github: rename <url> <nombre-nuevo>: Settings → Repository name → Rename. La URL vieja redirige
@@ -684,6 +755,7 @@ function push(repo: Repo, args: string[]): Resultado {
     copiarHistoria(repo, srv, local);
     if (!(destino in srv.ramas)) registrarRama(srv, destino);
     srv.ramas[destino] = local;
+    cerrarPorPalabras(srv, destino, viejo, local);
     if (srv.head.tipo === 'rama' && !(srv.head.rama in srv.ramas)) srv.head = { tipo: 'rama', rama: destino };
     repo.seguimiento[k] = local;
     if (!viejo) lineas.push(` * [nueva rama]      ${origen} -> ${destino}`);

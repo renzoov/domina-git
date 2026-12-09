@@ -1,0 +1,88 @@
+---
+titulo: 'Sub-issues y tipos de issue'
+bloque: github
+seccion: issues
+tema: sub-issues-y-tipos
+minutos: 9
+resumen: 'Partir un issue grande en sub-issues con su progreso, marcar qué issue bloquea a otro, y clasificar con tipos de issue (Bug, Feature, Task) en las organizaciones. Cuándo alcanza con una lista de casillas.'
+intro: '«Agregar la sección de postres» no es una tarea: son cinco. Escribir cada receta, hacer la página, enlazarla desde la portada… Un <b>sub-issue</b> es un issue que cuelga de otro: así cada parte se puede asignar y cerrar por separado, y el issue grande muestra cuánto falta.'
+sintomas:
+  - sintoma: 'No me aparece el campo «Type» en los issues'
+    solucion: 'Los tipos de issue se definen en las <b>organizaciones</b> (en la configuración de la organización). En los repositorios de una cuenta personal no están disponibles: usa etiquetas.'
+---
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Sub-issues
+
+En un issue, debajo de la descripción, el botón **Create sub-issue** abre un issue nuevo que queda **colgado** de este. Con la flecha de al lado, **Add existing issue**, cuelgas uno que ya existía.
+
+<PantallaWeb
+  url="github.com/ana/recetario/issues/5"
+  titulo="#5 Agregar la sección de postres"
+  campos={[
+    { etiqueta: 'Sub-issues  2 of 4', tipo: 'fila', nota: 'El progreso: cuántos sub-issues están cerrados.', clave: true },
+    { etiqueta: '✓ #6 Receta de suspiro limeño', tipo: 'fila' },
+    { etiqueta: '✓ #7 Receta de mazamorra morada', tipo: 'fila' },
+    { etiqueta: '○ #8 Página de postres', tipo: 'fila' },
+    { etiqueta: '○ #9 Enlazar los postres desde la portada', tipo: 'fila' },
+  ]}
+/>
+
+Cada sub-issue es un issue completo: tiene su número, su conversación, sus asignados y se cierra solo. El padre muestra el avance, y en cada sub-issue aparece un enlace a su padre. Un sub-issue puede tener a su vez sub-issues (hasta varios niveles), aunque con uno o dos casi siempre alcanza.
+
+## Dependencias: qué bloquea a qué
+
+En el panel derecho, **Relationships** también permite marcar que un issue está **bloqueado por** otro (*blocked by*): «Enlazar los postres desde la portada» no se puede hacer hasta que exista la página. El issue bloqueado lo muestra con una marca, y así nadie empieza por el final.
+
+## ¿Sub-issues o una lista de casillas?
+
+En la descripción de un issue puedes escribir una lista de casillas:
+
+```markdown
+- [x] Receta de suspiro limeño
+- [ ] Página de postres
+```
+
+| Usa… | Cuando… |
+| --- | --- |
+| **Una lista de casillas** | Son pasos pequeños que hace la misma persona, en el mismo trabajo. |
+| **Sub-issues** | Cada parte merece su propia conversación, otra persona puede tomarla o se cierra en otro momento. |
+
+## Tipos de issue
+
+En los repositorios de una **organización**, cada issue puede tener un **tipo**: por defecto **Bug**, **Feature** y **Task**, y la organización puede crear otros. La diferencia con las etiquetas es que el tipo es **uno solo** por issue y es el mismo en todos los repositorios de la organización, así que sirve para preguntas como «¿cuántos bugs abiertos tenemos en total?». Se filtra con `type:Bug`.
+
+En tu cuenta personal no hay tipos: las etiquetas `bug` y `enhancement` cumplen ese papel.
+
+<Nota titulo="No partas de más">
+
+Un issue con veinte sub-issues de una línea cada uno es más trabajo de administrar que de hacer. Parte cuando las partes tienen vida propia.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="issues-sub-o-casillas"
+    pregunta="«Agregar la sección de postres» tiene cuatro partes, y Luis y tú van a hacer dos cada uno. ¿Qué conviene?"
+    opciones={['Sub-issues, para asignar y cerrar cada parte por separado', 'Una lista de casillas en la descripción', 'Cuatro etiquetas', 'Un solo issue, sin partes']}
+    correcta={0}
+    explicacion="Cada sub-issue tiene sus propios asignados y su propio cierre, y el padre muestra el progreso."
+  />
+  <Opciones
+    id="issues-tipo-vs-etiqueta"
+    pregunta="¿En qué se diferencia un tipo de issue de una etiqueta?"
+    opciones={['Un issue tiene un solo tipo, definido para toda la organización; etiquetas puede tener varias, de cada repositorio', 'No hay diferencia', 'Los tipos solo existen en repositorios personales', 'Las etiquetas no se pueden filtrar']}
+    correcta={0}
+    explicacion="Los tipos son de la organización y únicos por issue: sirven para contar y filtrar en todos sus repositorios a la vez."
+  />
+  <Opciones
+    id="issues-bloqueado"
+    pregunta="La página de postres tiene que existir antes de enlazarla desde la portada. ¿Cómo lo dejas registrado?"
+    opciones={['Marcando el issue del enlace como bloqueado por el de la página (Relationships)', 'Con la etiqueta <code>wontfix</code>', 'Cerrando el issue del enlace', 'Asignando los dos a la misma persona']}
+    correcta={0}
+    explicacion="Las dependencias muestran qué no se puede empezar todavía."
+  />
+</Ejercicios>

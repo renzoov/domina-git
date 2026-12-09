@@ -1,0 +1,117 @@
+---
+titulo: 'Editar, cerrar, reabrir y transferir'
+bloque: github
+seccion: issues
+tema: cerrar-y-reabrir
+minutos: 9
+resumen: 'La vida de un issue: editarlo, cerrarlo como completado, como no planificado o como duplicado, reabrirlo, transferirlo a otro repositorio, fijarlo y bloquear la conversación.'
+intro: 'Un issue no se borra cuando se termina: se <b>cierra</b>. Y no es lo mismo cerrarlo porque se hizo que porque se decidió no hacerlo. GitHub distingue tres formas de cerrar, y elegir la correcta deja la historia del proyecto clara para quien llegue después.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Debajo del grafo de GitHub, cada issue cambia de color al cerrarse: <b>violeta</b> si se completó, <b>gris</b> si no se va a hacer o es un duplicado.'
+comandos:
+  - comando: gh issue close <n>
+    que: 'Cierra un issue como completado. Con <code>--reason "not planned"</code>, como no planificado; con <code>--comment</code>, deja un comentario al cerrar.'
+    antidoto: '<code>gh issue reopen &lt;n&gt;</code>'
+  - comando: gh issue reopen <n>
+    que: 'Vuelve a abrir un issue cerrado.'
+  - comando: gh issue transfer <n> <dueño/repositorio>
+    que: 'Mueve el issue a otro repositorio del mismo dueño.'
+sintomas:
+  - sintoma: 'Cerré un issue por error'
+    solucion: 'Ábrelo de nuevo con <b>Reopen issue</b> (o <code>gh issue reopen &lt;n&gt;</code>). Queda registrado en la conversación, sin problema.'
+  - sintoma: 'Abrieron el issue en el repositorio equivocado'
+    solucion: 'En el panel derecho, <b>Transfer issue</b>, si los dos repositorios son del mismo dueño y tienes permiso de escritura en ambos.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-cerrar-issues"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'github: issue https://github.com/ana/recetario.git "Agregar fotos a las recetas"',
+    'github: issue https://github.com/ana/recetario.git "Traducir el recetario al japonés"',
+    'github: issue https://github.com/ana/recetario.git "Falta la receta de causa"',
+    'github: issue https://github.com/ana/recetario.git "No está la causa"',
+  ]}
+  inicio="Hay cuatro issues abiertos. Toca ordenar."
+  pasos={[
+    { cmd: 'github: close https://github.com/ana/recetario.git 1', texto: 'Ya agregaste las fotos: <b>Close as completed</b>. El #1 pasa a violeta.' },
+    { cmd: 'github: close https://github.com/ana/recetario.git 2 --motivo no-planificado', texto: 'Nadie en la familia habla japonés: <b>Close as not planned</b>. No se hizo y no se va a hacer, y queda en gris.' },
+    { cmd: 'github: close https://github.com/ana/recetario.git 4 --motivo duplicado', texto: 'El #4 pide lo mismo que el #3: <b>Close as duplicate</b>, eligiendo el #3 como el original. La conversación sigue en uno solo.' },
+    { cmd: 'github: reopen https://github.com/ana/recetario.git 1', texto: 'Resulta que faltaban fotos en dos recetas: <b>Reopen issue</b>. Vuelve a estar abierto, con toda su conversación.' },
+  ]}
+/>
+
+## Editar
+
+El título y la descripción se pueden editar en cualquier momento (el menú **…** de la descripción → **Edit**, o el botón **Edit** junto al título). La conversación marca el cambio con **edited**, y con un clic se ven las versiones anteriores: editar no borra la historia.
+
+## Tres formas de cerrar
+
+El botón **Close issue** tiene una flecha con las opciones:
+
+| Opción | Cuándo | Cómo se ve |
+| --- | --- | --- |
+| **Close as completed** | Se hizo. | Violeta, con una marca de listo |
+| **Close as not planned** | No se va a hacer: no corresponde, no se pudo reproducir, ya no hace falta. | Gris |
+| **Close as duplicate** | Ya existe otro issue igual. Eliges cuál es el original. | Gris, con enlace al original |
+
+Al cerrar, conviene dejar un comentario breve con el porqué, sobre todo si no se va a hacer: quien abrió el issue lo agradece. El botón **Close with comment** hace las dos cosas a la vez.
+
+<Terminal codigo={`
+$ gh issue close 2 --reason "not planned" --comment "Por ahora el recetario es solo en español."
+✓ Closed issue ana/recetario#2 (Traducir el recetario al japonés)
+`} />
+
+Lo más común, de todos modos, es que un issue se cierre **solo**, con un commit o un *pull request* que dice «Closes #3». Es la [próxima lección](/github/issues/resolver-un-issue).
+
+## Reabrir
+
+Un issue cerrado se puede abrir de nuevo con **Reopen issue**. Pasa seguido con los errores: se arregló, se cerró, y vuelve a aparecer. Mejor reabrir el original, con todo su contexto, que abrir uno nuevo.
+
+## Transferir, fijar y bloquear
+
+En el panel derecho, abajo, hay acciones menos frecuentes:
+
+- **Transfer issue**: moverlo a otro repositorio del mismo dueño, si se abrió en el equivocado. Conserva la conversación; las etiquetas y el hito solo se mantienen si existen con el mismo nombre en el repositorio de destino.
+- **Pin issue**: fijarlo arriba de la lista (hasta tres). Útil para avisos o para el error que todos están reportando.
+- **Lock conversation**: impedir comentarios nuevos, cuando la conversación se desvió o se volvió hostil.
+- **Delete issue**: borrarlo de verdad. Solo pueden quienes administran el repositorio, y no se puede deshacer. Casi nunca hace falta: cerrar es mejor.
+
+<Nota titulo="Cerrado no es borrado">
+
+Los issues cerrados siguen ahí, se pueden buscar (`is:closed`) y enlazar. Son la memoria del proyecto: por qué se decidió algo, cómo se arregló un error parecido.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="issues-not-planned"
+    pregunta="Alguien pide que el recetario tenga un modo oscuro, y el equipo decide que no. ¿Cómo cierras el issue?"
+    opciones={['Close as not planned, con un comentario explicando por qué', 'Close as completed', 'Lo borras', 'Lo dejas abierto para siempre']}
+    correcta={0}
+    explicacion="No se hizo ni se va a hacer: <i>not planned</i>. El comentario evita que vuelvan a pedirlo sin saber la razón."
+  />
+  <Opciones
+    id="issues-duplicado"
+    pregunta="El issue #9 reporta exactamente lo mismo que el #4, que sigue abierto. ¿Qué haces?"
+    opciones={['Cierro el #9 como duplicado del #4', 'Cierro el #4 como completado', 'Dejo los dos abiertos', 'Borro el #9']}
+    correcta={0}
+    explicacion="Así la conversación se concentra en un solo issue, y el #9 enlaza al original."
+  />
+  <EscribeComando
+    id="issues-escribe-reopen"
+    enunciado="Con <code>gh</code>, vuelve a abrir el issue 12."
+    respuestas={['gh issue reopen 12']}
+    pista="<code>gh issue</code> y la acción contraria a cerrar."
+    explicacion="El issue vuelve a la lista de abiertos, con toda su conversación."
+  />
+</Ejercicios>

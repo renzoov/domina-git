@@ -1,0 +1,149 @@
+---
+titulo: 'Plantillas y formularios de issue'
+bloque: github
+seccion: issues
+tema: plantillas
+minutos: 12
+resumen: 'Cómo hacer que cada issue llegue con la información que necesitas: plantillas en Markdown, formularios en YAML y el archivo config.yml, todos en .github/ISSUE_TEMPLATE/.'
+intro: 'Puedes explicar mil veces cómo se escribe un buen reporte, o puedes hacer que el propio GitHub lo pida. Con una <b>plantilla</b>, al pulsar <b>New issue</b> la persona elige qué quiere abrir («Reporte de error», «Nueva receta») y encuentra los campos que tiene que llenar. Las plantillas son archivos del repositorio: se crean, se confirman y se suben como cualquier otro.'
+comandos:
+  - comando: mkdir -p .github/ISSUE_TEMPLATE
+    que: 'Crea la carpeta donde GitHub busca las plantillas de issues.'
+sintomas:
+  - sintoma: 'Subí la plantilla y no aparece al crear un issue'
+    solucion: 'Las plantillas tienen que estar en la <b>rama por defecto</b> (normalmente <code>main</code>), dentro de <code>.github/ISSUE_TEMPLATE/</code>. Si es un formulario <code>.yml</code>, revisa que el YAML sea válido: GitHub muestra el error al abrir el archivo en la web.'
+---
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Dónde van
+
+Todas viven en una carpeta especial del repositorio:
+
+```
+recetario/
+└── .github/
+    └── ISSUE_TEMPLATE/
+        ├── reporte-de-error.yml   ← un formulario
+        ├── nueva-receta.md        ← una plantilla en Markdown
+        └── config.yml             ← la configuración del selector
+```
+
+GitHub las lee de la **rama por defecto**. Mientras estén solo en tu computadora o en otra rama, no aparecen.
+
+También puedes crearlas desde la web: **Settings → General → Features → Issues → Set up templates**. GitHub te arma los archivos y los confirma por ti.
+
+## Plantillas en Markdown
+
+Un archivo `.md` con un encabezado en YAML (entre `---`) y el texto que aparecerá ya escrito en la descripción:
+
+```markdown
+---
+name: Nueva receta
+about: Propón una receta para el recetario
+title: "Receta: "
+labels: enhancement
+assignees: ''
+---
+
+## La receta
+Nombre del plato y de dónde viene.
+
+## Ingredientes
+
+## Por qué debería estar en el recetario
+```
+
+`name` y `about` se ven en el selector; `title` y `labels` se completan solos en el issue nuevo. Es simple, pero la persona puede borrar el texto y escribir lo que quiera.
+
+## Formularios en YAML
+
+Un **formulario** (*issue form*) es un archivo `.yml` que muestra campos de verdad: cajas de texto, listas desplegables y casillas, y algunos obligatorios. El resultado llega ordenado, siempre igual:
+
+```yaml
+name: Reporte de error
+description: Algo del recetario no funciona
+title: "[Error]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Gracias por avisar. Cuéntanos qué pasó.
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      placeholder: "1. Abre la portada…"
+    validations:
+      required: true
+  - type: input
+    id: esperado
+    attributes:
+      label: Qué esperabas que pasara
+  - type: dropdown
+    id: navegador
+    attributes:
+      label: Navegador
+      options:
+        - Chrome
+        - Firefox
+        - Safari
+        - Otro
+```
+
+Los tipos de campo son `markdown` (texto fijo, no se llena), `input` (una línea), `textarea` (varias), `dropdown` (elegir) y `checkboxes` (marcar). Con `required: true`, el issue no se puede crear hasta llenarlo.
+
+<Nota titulo="YAML no perdona la sangría" tipo="cuidado">
+
+En YAML, los espacios del principio de cada línea son la estructura. Usa siempre espacios (nunca tabulaciones) y alinea con cuidado. Si el formulario tiene un error, GitHub no lo muestra en el selector; al abrir el archivo en la web te dice qué línea falla.
+
+</Nota>
+
+## config.yml: el selector
+
+```yaml
+blank_issues_enabled: false
+contact_links:
+  - name: Preguntas sobre las recetas
+    url: https://github.com/ana/recetario/discussions
+    about: Para dudas, usa Discussions.
+```
+
+- `blank_issues_enabled: false` obliga a usar una plantilla: desaparece la opción de abrir un issue en blanco.
+- `contact_links` agrega enlaces al selector, por ejemplo para mandar las preguntas a Discussions en vez de a Issues.
+
+<Ejercicios>
+  <Opciones
+    id="issues-plantilla-donde"
+    pregunta="¿Dónde tiene que estar un formulario de issue para que GitHub lo muestre?"
+    opciones={['En <code>.github/ISSUE_TEMPLATE/</code>, en la rama por defecto', 'En cualquier carpeta, en cualquier rama', 'En la wiki', 'En la raíz del repositorio, con el nombre <code>ISSUE.md</code>']}
+    correcta={0}
+    explicacion="GitHub busca en esa carpeta y solo en la rama por defecto."
+  />
+  <Opciones
+    id="issues-form-o-md"
+    pregunta="¿Qué ventaja tiene un formulario <code>.yml</code> sobre una plantilla <code>.md</code>?"
+    opciones={['Tiene campos de verdad, y puede haber campos obligatorios', 'Se escribe más rápido', 'Funciona sin subirlo a GitHub', 'Permite issues en blanco']}
+    correcta={0}
+    explicacion="Con una plantilla Markdown, la persona puede borrar todo. Con un formulario, los campos obligatorios se tienen que llenar."
+  />
+  <Mision
+    id="issues-mision-sin-blanco"
+    titulo="Nada de issues en blanco"
+    enunciado="<p>Llegan demasiados issues vacíos. Crea <code>.github/ISSUE_TEMPLATE/config.yml</code> con la línea <code>blank_issues_enabled: false</code>, confírmalo y súbelo para que GitHub lo aplique.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    ]}
+    objetivos={[
+      { que: 'En GitHub, <code>main</code> tiene <code>.github/ISSUE_TEMPLATE/config.yml</code> con <code>blank_issues_enabled: false</code>', comprobar: { tipo: 'archivo', nombre: '.github/ISSUE_TEMPLATE/config.yml', donde: 'commit', rama: 'origin/main', contiene: 'blank_issues_enabled: false' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="<code>mkdir -p .github/ISSUE_TEMPLATE</code>, luego <code>echo &quot;blank_issues_enabled: false&quot; &gt; .github/ISSUE_TEMPLATE/config.yml</code>, <code>git add</code>, <code>git commit</code> y <code>git push</code>."
+    solucion={['mkdir -p .github/ISSUE_TEMPLATE', 'echo "blank_issues_enabled: false" > .github/ISSUE_TEMPLATE/config.yml', 'git add .', 'git commit -m "Desactiva los issues en blanco"', 'git push']}
+    explicacion="Las plantillas son archivos como cualquier otro: hasta que no llegan a la rama por defecto de GitHub, no hacen nada."
+  />
+</Ejercicios>

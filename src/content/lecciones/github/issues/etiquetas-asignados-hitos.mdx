@@ -1,0 +1,130 @@
+---
+titulo: 'Etiquetas, asignados e hitos'
+bloque: github
+seccion: issues
+tema: etiquetas-asignados-hitos
+minutos: 10
+resumen: 'El panel derecho de un issue: asignar a alguien, clasificar con etiquetas, agrupar en hitos con fecha, y filtrar la lista de issues con todo eso, desde la web y con gh.'
+intro: 'Con tres issues no hace falta organizar nada. Con treinta, sí: ¿cuáles son errores?, ¿quién se encarga de cada uno?, ¿cuáles tienen que estar listos para la próxima versión? Para eso está el panel derecho de cada issue.'
+comandos:
+  - comando: gh issue edit <n> --add-label <etiqueta>
+    que: 'Agrega una etiqueta a un issue (<code>--remove-label</code> la quita).'
+  - comando: gh issue edit <n> --add-assignee @me
+    que: 'Te asigna el issue.'
+  - comando: gh issue list --label bug --assignee @me
+    que: 'Lista los issues que cumplen esos filtros.'
+sintomas:
+  - sintoma: 'No puedo asignarle un issue a alguien'
+    solucion: 'Solo se puede asignar a personas con acceso al repositorio (colaboradores) o que comentaron en ese issue. Invítala en Settings → Collaborators.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<PantallaWeb
+  url="github.com/ana/recetario/issues/1"
+  titulo="El panel derecho de un issue"
+  campos={[
+    { etiqueta: 'Assignees', tipo: 'fila', nota: 'Quién se encarga. Hasta 10 personas, aunque lo sano es una. <b>assign yourself</b> te lo asigna a ti.', clave: true },
+    { etiqueta: 'Labels', tipo: 'fila', nota: 'Etiquetas para clasificar: <code>bug</code>, <code>documentation</code>…', clave: true },
+    { etiqueta: 'Type', tipo: 'fila', nota: 'El tipo de issue (Bug, Feature, Task), en repositorios de organizaciones. Lo vemos en la lección de sub-issues.' },
+    { etiqueta: 'Projects', tipo: 'fila', nota: 'Agregarlo a un tablero. Sección 13.' },
+    { etiqueta: 'Milestone', tipo: 'fila', nota: 'El hito al que pertenece: una meta con fecha.', clave: true },
+    { etiqueta: 'Relationships', tipo: 'fila', nota: 'Su issue padre y de qué otros issues depende.' },
+    { etiqueta: 'Development', tipo: 'fila', nota: 'Ramas y pull requests que lo resuelven. Lo vemos en «Resolver un issue».' },
+  ]}
+/>
+
+## Asignados: quién se encarga
+
+Asignar un issue es decir «esto lo hago yo» (o «esto lo hace Luis»). Evita que dos personas trabajen en lo mismo sin saberlo, y que nadie trabaje en algo porque cada uno creía que lo hacía el otro.
+
+Antes de ponerte a trabajar en un issue, **asígnatelo**, o comenta que lo tomas. En proyectos ajenos, pregunta primero: lo vemos en la sección 12.
+
+## Etiquetas: qué clase de cosa es
+
+Todo repositorio nuevo trae estas etiquetas:
+
+| Etiqueta | Para |
+| --- | --- |
+| `bug` | Algo que no funciona |
+| `enhancement` | Una mejora o algo nuevo |
+| `documentation` | Mejoras de la documentación |
+| `question` | Una pregunta |
+| `duplicate` | Ya existe otro issue igual |
+| `invalid` | No corresponde |
+| `wontfix` | No se va a hacer |
+| `good first issue` | Ideal para quien recién llega al proyecto |
+| `help wanted` | Se agradece ayuda de afuera |
+
+Puedes crear las tuyas en **Issues → Labels → New label**: nombre, descripción y color. Por ejemplo `postres` o `prioridad: alta`. `good first issue` es especial: GitHub la usa para recomendar issues a quienes buscan dónde empezar a colaborar.
+
+## Hitos: una meta con fecha
+
+Un **hito** (*milestone*) agrupa los issues que tienen que estar listos para algo: «Versión 1.0», «Recetas de Navidad». Se crea en **Issues → Milestones → New milestone**, con título, fecha límite opcional y descripción.
+
+En la lista de hitos, cada uno muestra una **barra de progreso**: qué porcentaje de sus issues ya está cerrado.
+
+## Filtrar la lista
+
+La barra de búsqueda de Issues entiende filtros:
+
+| Filtro | Muestra |
+| --- | --- |
+| `is:open label:bug` | Los errores abiertos |
+| `assignee:@me` | Los tuyos |
+| `no:assignee` | Los que nadie tomó |
+| `milestone:"Versión 1.0"` | Los de ese hito |
+| `label:"good first issue" is:open` | Buenos para empezar |
+
+Y lo mismo desde la terminal:
+
+<Terminal codigo={`
+$ gh issue edit 1 --add-label bug --add-assignee @me
+https://github.com/ana/recetario/issues/1
+$ gh issue list --label bug --assignee @me
+Showing 1 of 1 open issue in ana/recetario that matches your search
+
+ID  TITLE                                            LABELS  UPDATED
+#1  El enlace al ceviche da error 404 en la portada  bug     less than a minute ago
+`} />
+
+<Nota titulo="Pocas etiquetas, bien usadas" tipo="consejo">
+
+Diez etiquetas que todo el equipo entiende sirven más que cincuenta que nadie recuerda. Si una etiqueta no se usa para filtrar ni para decidir nada, sobra.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="issues-hito"
+    pregunta="Quieres agrupar los 12 issues que tienen que estar listos para la versión de Navidad, con su fecha. ¿Qué usas?"
+    opciones={['Un hito (milestone)', 'Una etiqueta <code>navidad</code>', 'Un asignado', 'Una rama']}
+    correcta={0}
+    explicacion="El hito tiene fecha y muestra el porcentaje de issues cerrados. Una etiqueta clasifica, pero no tiene fecha ni progreso."
+  />
+  <Opciones
+    id="issues-good-first"
+    pregunta="¿Para qué sirve la etiqueta <code>good first issue</code>?"
+    opciones={['Para señalar issues sencillos, ideales para quien llega al proyecto', 'Para marcar el primer issue del repositorio', 'Para los issues más urgentes', 'Para los issues ya resueltos']}
+    correcta={0}
+    explicacion="GitHub la usa para recomendar esos issues a quienes buscan cómo empezar a colaborar."
+  />
+  <Opciones
+    id="issues-filtro"
+    pregunta="¿Qué filtro muestra los issues abiertos que nadie tomó?"
+    opciones={['<code>is:open no:assignee</code>', '<code>is:open assignee:@me</code>', '<code>is:closed no:label</code>', '<code>label:wontfix</code>']}
+    correcta={0}
+    explicacion="<code>no:assignee</code> busca los issues sin nadie asignado."
+  />
+  <EscribeComando
+    id="issues-escribe-label"
+    enunciado="Con <code>gh</code>, agrega la etiqueta <code>bug</code> al issue 7."
+    respuestas={['gh issue edit 7 --add-label bug', 'gh issue edit 7 --add-label "bug"']}
+    pista="<code>gh issue edit</code>, el número y la opción para agregar una etiqueta."
+    explicacion="<code>--add-label</code> agrega; <code>--remove-label</code> quita."
+  />
+</Ejercicios>

@@ -287,7 +287,20 @@ export function dibujarGithub(repo: Repo, op: OpcionesDibujo = {}): string {
   return dibujarGrafo(g.srv, {
     ...op, sinHead: true, colores: repo.colores, vacio: 'Repositorio vacío',
     etiqueta: `GitHub, ${g.url}: ${ramas ? describir(g.srv).replace(/ HEAD [^.]*\.$/, '') : 'repositorio vacío, sin commits'}`,
-  });
+  }) + dibujarIssues(g.srv);
+}
+
+/** Los issues del repositorio de GitHub, debajo de su grafo: abiertos en verde, cerrados en violeta o gris */
+function dibujarIssues(srv: Repo): string {
+  const issues = srv.issues ?? [];
+  if (!issues.length) return '';
+  const fila = (i: NonNullable<Repo['issues']>[number]) => {
+    const clase = i.estado === 'abierto' ? 'abierto' : i.motivo === 'completado' ? 'completado' : 'descartado';
+    const estado = i.estado === 'abierto' ? 'abierto' : `cerrado, ${i.motivo}${i.cerradoPor ? ` por ${i.cerradoPor}` : ''}`;
+    const etiquetas = (i.etiquetas ?? []).map((e) => `<span class="gh-etiqueta">${esc(e)}</span>`).join('');
+    return `<li class="gh-issue es-${clase}"><span class="gh-i-marca" aria-hidden="true"></span><span class="gh-i-texto"><span class="gh-i-n">#${i.n}</span> <span class="gh-i-titulo">${esc(i.titulo)}</span>${etiquetas}</span><span class="gh-i-estado">${esc(estado)}</span></li>`;
+  };
+  return `<div class="gh-issues"><p class="gh-issues-titulo">Issues</p><ul>${issues.map(fila).join('')}</ul></div>`;
 }
 
 /** Descripción en texto del grafo, para lectores de pantalla */

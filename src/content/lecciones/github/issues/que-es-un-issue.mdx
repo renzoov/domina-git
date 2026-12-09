@@ -1,0 +1,157 @@
+---
+titulo: 'Qué es un issue y cómo escribir uno bueno'
+bloque: github
+seccion: issues
+tema: que-es-un-issue
+minutos: 11
+resumen: 'Qué es un issue de GitHub, sus partes, cómo escribir un buen reporte de error o una buena propuesta, y cómo crear y listar issues desde la web y con gh.'
+intro: 'Un <b>issue</b> es una ficha en la lista de pendientes del proyecto: un error que alguien encontró, una receta que falta, una idea. Tiene número, título, descripción y conversación, y vive en GitHub, no en tu repositorio. Un issue bien escrito se resuelve rápido; uno mal escrito se queda meses esperando una respuesta a «¿qué pasó exactamente?».'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Los issues aparecen <b>debajo del grafo de GitHub</b>, numerados. Abajo, en tu computadora, no cambia nada: los issues no son parte de Git ni viajan con <code>git clone</code>.'
+comandos:
+  - comando: gh issue create
+    que: 'Crea un issue desde la terminal: te pregunta el título y la descripción (o pásalos con <code>--title</code> y <code>--body</code>).'
+  - comando: gh issue list
+    que: 'Lista los issues abiertos del repositorio en el que estás.'
+  - comando: gh issue view <n>
+    que: 'Muestra un issue en la terminal; con <code>--web</code>, lo abre en el navegador.'
+sintomas:
+  - sintoma: 'Abrí un issue y nadie responde'
+    solucion: 'Revisa que tenga lo necesario para actuar: pasos para reproducirlo, qué esperabas y qué pasó. Busca también si ya existía uno igual. Y ten paciencia: en proyectos de voluntarios, las respuestas pueden tardar.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-primer-issue"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  ]}
+  inicio="El recetario está en GitHub, sin issues todavía."
+  pasos={[
+    { cmd: 'github: issue https://github.com/ana/recetario.git "El enlace al ceviche da error 404 en la portada"', texto: 'Luis prueba la página y el enlace al ceviche no funciona. En <b>Issues → New issue</b> lo reporta: es el issue <b>#1</b>.' },
+    { cmd: 'github: issue https://github.com/ana/recetario.git "Falta la receta de causa"', texto: 'Y de paso anota algo que falta: el <b>#2</b>. Cada issue recibe el número siguiente, y ese número no cambia nunca.' },
+    { cmd: 'git fetch', texto: 'En tu computadora, <code>git fetch</code> no trae nada: los issues no son commits ni ramas. Viven solo en GitHub.' },
+  ]}
+/>
+
+## Las partes de un issue
+
+- **Número**: `#1`, `#2`… Lo comparten issues y *pull requests* del mismo repositorio, y sirve para nombrarlo desde cualquier lado: escribir `#1` en un comentario o en un commit crea un enlace.
+- **Título**: lo que se lee en la lista. Tiene que bastar para entender de qué trata.
+- **Descripción**: el detalle, en Markdown.
+- **Conversación**: los comentarios, y también un registro de todo lo que le pasa (quién lo etiquetó, qué commits lo mencionan, cuándo se cerró).
+- **Panel derecho**: asignados, etiquetas, hito, proyecto… Lo vemos en la [próxima lección](/github/issues/etiquetas-asignados-hitos).
+
+## Crear un issue
+
+En la pestaña **Issues**, el botón **New issue**:
+
+<PantallaWeb
+  url="github.com/ana/recetario/issues/new"
+  titulo="Create new issue"
+  campos={[
+    { etiqueta: 'Add a title', valor: 'El enlace al ceviche da error 404 en la portada', nota: 'Concreto: qué falla y dónde. No «No funciona» ni «Ayuda».', clave: true },
+    { etiqueta: 'Add a description', valor: '## Pasos para reproducirlo …', nota: 'En Markdown. Puedes arrastrar capturas de pantalla.' },
+  ]}
+  boton="Create"
+/>
+
+Desde la terminal, con `gh`:
+
+<Terminal codigo={`
+$ gh issue create --title "Falta la receta de causa" --body "La portada la menciona, pero no hay página."
+https://github.com/ana/recetario/issues/2
+$ gh issue list
+Showing 2 of 2 open issues in ana/recetario
+
+ID  TITLE                                            LABELS  UPDATED
+#2  Falta la receta de causa                                 less than a minute ago
+#1  El enlace al ceviche da error 404 en la portada          about 5 minutes ago
+`} />
+
+## Un buen reporte de error
+
+Quien lo lea no está en tu computadora ni vio lo que viste. Dale lo necesario para **reproducirlo**:
+
+```markdown
+## Pasos para reproducirlo
+1. Abre la portada del recetario.
+2. Haz clic en «Ceviche».
+
+## Qué esperaba
+Ver la receta de ceviche.
+
+## Qué pasó
+Una página de error 404. La dirección es /cebiche.html (con b).
+
+## Dónde
+Chrome 142 en Windows 11, también en el celular.
+```
+
+Antes de crearlo, **busca** en los issues (abiertos y cerrados) si alguien ya lo reportó. Si existe, suma tu caso en un comentario en vez de abrir otro.
+
+## Una buena propuesta
+
+Para pedir algo nuevo, explica **el problema antes que la solución**: «Cuando cocino siguiendo la receta en el celular, la pantalla se apaga» dice más que «Agreguen un modo cocina». Así quien mantiene el proyecto puede pensar la mejor forma de resolverlo.
+
+## Markdown que vas a usar
+
+| Escribes | Sirve para |
+| --- | --- |
+| `#2` | Enlazar otro issue o pull request |
+| `@luis` | Mencionar a alguien: le llega una notificación |
+| `- [ ] Probar en el celular` | Una casilla que se puede marcar |
+| `> texto` | Citar a alguien |
+
+<Nota titulo="Los issues no viajan con Git">
+
+Un issue no está en ningún commit: si clonas el repositorio, no te llevas los issues, y si lo borras de GitHub, se pierden. Lo que sí queda en Git son los commits que los **mencionan**, como verás en «Resolver un issue».
+
+</Nota>
+
+<ConIA titulo="Un reporte que una IA pueda resolver">
+
+Un buen issue sirve igual para una persona que para un asistente de código: pasos para reproducirlo, qué esperabas y qué pasó. Si le pides a una IA que redacte el issue, revisa que no invente pasos que no hiciste ni versiones que no usas: un reporte con datos falsos hace perder más tiempo que uno corto.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="issues-buen-titulo"
+    pregunta="¿Cuál es el mejor título para un issue?"
+    opciones={['«El enlace al ceviche da error 404 en la portada»', '«No funciona»', '«URGENTE!!!»', '«Problema con la página»']}
+    correcta={0}
+    explicacion="Dice qué falla y dónde. Quien lo lea en la lista ya sabe de qué trata."
+  />
+  <Opciones
+    id="issues-reproducir"
+    pregunta="¿Qué es lo más importante en un reporte de error?"
+    opciones={['Los pasos para reproducirlo, qué esperabas y qué pasó', 'Explicar lo molesto que es', 'Proponer el código que lo arregla', 'Mencionar a todo el equipo']}
+    correcta={0}
+    explicacion="Si no se puede reproducir, no se puede arreglar con seguridad."
+  />
+  <Opciones
+    id="issues-clone"
+    pregunta="Clonas un repositorio con 40 issues abiertos. ¿Dónde están los issues en tu computadora?"
+    opciones={['En ningún lado: viven solo en GitHub', 'En la carpeta <code>.git/issues</code>', 'En la rama <code>issues</code>', 'En el README']}
+    correcta={0}
+    explicacion="Los issues son de GitHub, no de Git. Para verlos desde la terminal, usa <code>gh issue list</code>."
+  />
+  <EscribeComando
+    id="issues-escribe-list"
+    enunciado="Lista los issues abiertos del repositorio, desde la terminal."
+    respuestas={['gh issue list']}
+    pista="Es un comando de <code>gh</code>, no de <code>git</code>."
+    explicacion="<code>gh issue list</code> muestra los abiertos; con <code>--state closed</code>, los cerrados."
+  />
+</Ejercicios>

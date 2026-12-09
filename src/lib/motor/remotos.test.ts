@@ -188,3 +188,21 @@ test('github: rename: la dirección vieja sigue funcionando pero avisa; set-url 
   assert.doesNotMatch(ejecutar(r, 'git fetch').salida, /moved/);
   assert.match(ejecutar(r, 'git clone https://github.com/ana/recetario.git otra').salida, /Clonando en 'otra'/);
 });
+
+test('issues: abrir, rama desde el issue, Closes #n solo al llegar a main, cerrar y reabrir', async () => {
+  const { cumple } = await import('./objetivos.ts');
+  let r = t(subido(), [`github: issue ${URL} "Falta la receta de causa" --etiqueta mejora`, `github: issue ${URL} "El ceviche no carga"`]);
+  const srv = () => r.servidor!['https://github.com/ana/recetario'];
+  assert.deepEqual(srv().issues!.map((i) => i.n), [1, 2]);
+  assert.equal(ejecutar(r, `github: branch ${URL} 1`).salida, 'Rama creada en GitHub desde el issue #1: 1-falta-la-receta-de-causa');
+  r = t(r, [`github: branch ${URL} 1`, 'git fetch', 'git switch 1-falta-la-receta-de-causa', 'echo Causa > causa.html', 'git add .', 'git commit -m "Añade la receta de causa (closes #1)"', 'git push']);
+  assert.equal(srv().issues![0].estado, 'abierto'); // está en su rama, todavía no en main
+  r = t(r, ['git switch main', 'git merge 1-falta-la-receta-de-causa', 'git push']);
+  assert.equal(srv().issues![0].estado, 'cerrado');
+  assert.equal(srv().issues![0].motivo, 'completado');
+  assert.ok(cumple(r, { tipo: 'issue', numero: 1, estado: 'cerrado', porCommit: true }));
+  r = t(r, [`github: close ${URL} 2 --motivo no-planificado`]);
+  assert.ok(cumple(r, { tipo: 'issue', numero: 2, estado: 'cerrado', motivo: 'no planificado' }));
+  r = t(r, [`github: reopen ${URL} 2`]);
+  assert.ok(cumple(r, { tipo: 'issue', numero: 2, estado: 'abierto' }));
+});

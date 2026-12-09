@@ -1,0 +1,91 @@
+---
+titulo: 'Del reporte a la solución'
+bloque: github
+seccion: issues
+tema: triage
+minutos: 10
+resumen: 'El recorrido completo de un issue: llega un reporte, se revisa y clasifica (triage), se reproduce, se asigna, se resuelve en una rama y se cierra solo. Y cómo responder cuando falta información.'
+intro: 'Ya viste cada pieza por separado. Esta lección las junta en el orden en que pasan en un proyecto real: desde que alguien escribe «el ceviche no carga» hasta que el arreglo está en <code>main</code> y el issue se cierra solo. A la primera parte, revisar lo que llega y decidir qué hacer, se le llama <b>triage</b>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Llegan tres issues y cada uno termina distinto: uno se resuelve con un commit, otro era un duplicado y otro no se va a hacer.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-triage"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'echo "Ceviche con limón" > cebiche.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  ]}
+  inicio="Un lunes cualquiera en el recetario."
+  pasos={[
+    { cmd: 'github: issue https://github.com/ana/recetario.git "El ceviche no carga"', texto: 'Llega el #1. Le falta información: ¿dónde?, ¿qué pasa? Le preguntas en un comentario y le pones la etiqueta <code>bug</code>.' },
+    { cmd: 'github: issue https://github.com/ana/recetario.git "Enlace roto al ceviche en la portada"', texto: 'Llega el #2, más claro. Es el mismo problema que el #1.' },
+    { cmd: 'github: issue https://github.com/ana/recetario.git "Agregar recetas de comida rápida"', texto: 'Y el #3: una propuesta que no va con un recetario familiar.' },
+    { cmd: 'github: close https://github.com/ana/recetario.git 1 --motivo duplicado', texto: 'Triage: el #1 se cierra como <b>duplicado</b> del #2, que tiene mejores datos.' },
+    { cmd: 'github: close https://github.com/ana/recetario.git 3 --motivo no-planificado', texto: 'El #3 se cierra como <b>no planificado</b>, con un comentario amable que explica por qué.' },
+    { cmd: 'git mv cebiche.html ceviche.html', texto: 'El #2 sí va. Lo reproduces: el archivo se llama <code>cebiche.html</code>, con b. Lo renombras.' },
+    { cmd: 'git commit -m "Renombra la página del ceviche (fixes #2)"', texto: 'Confirmas, nombrando el issue.' },
+    { cmd: 'git push', texto: 'Al llegar a <code>main</code>, el #2 se cierra solo. Los tres issues quedan cerrados, cada uno con su motivo.' },
+  ]}
+/>
+
+## Los pasos
+
+1. **Llega el reporte.** Alguien abre un issue. Si hay plantillas, ya trae lo básico.
+2. **Triage: revisar y clasificar.** Quien mantiene el proyecto lo lee y decide:
+   - ¿Está claro? Si no, **pide lo que falta** y espera.
+   - ¿Ya existe? Ciérralo como **duplicado** y enlaza el original.
+   - ¿Corresponde? Si no, ciérralo como **no planificado**, explicando por qué.
+   - Si va: **etiquétalo** (`bug`, `enhancement`…) y, si hay fecha, ponlo en un **hito**.
+3. **Reproducir.** Antes de arreglar un error, haz que pase en tu computadora. Si no puedes reproducirlo, no sabrás si lo arreglaste.
+4. **Asignar.** Quien lo toma se lo asigna, para que nadie más trabaje en lo mismo.
+5. **Resolver.** Una rama, los commits, y `Closes #n` en el commit o en el pull request.
+6. **Cierre.** Al llegar a `main`, el issue se cierra solo y queda enlazado al cambio.
+
+## Cuando falta información
+
+Una respuesta que funciona:
+
+> ¡Gracias por avisar! Para poder revisarlo, ¿nos cuentas en qué página pasa y qué ves exactamente? Una captura de pantalla ayuda mucho.
+
+Muchos proyectos usan una etiqueta como `needs info` (falta información) y cierran como **no planificado** los issues que siguen sin respuesta después de unas semanas. Si la persona vuelve con los datos, se reabre.
+
+## Lo que deja
+
+Al final, el issue cuenta la historia completa: quién lo reportó, qué se habló, qué commit lo arregló y cuándo. Si dentro de un año el error vuelve, buscarlo en los issues cerrados te ahorra empezar de cero.
+
+<Nota titulo="Sé amable con quien reporta" tipo="consejo">
+
+Quien abre un issue te regaló su tiempo para avisarte de un problema. Aunque el reporte sea flojo o no corresponda, una respuesta cordial hace que la próxima vez escriba uno mejor.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="issues-triage-que-es"
+    pregunta="¿Qué es hacer <b>triage</b> de issues?"
+    opciones={['Revisar los que llegan y decidir qué hacer con cada uno: pedir datos, etiquetar, cerrar duplicados…', 'Resolver todos los issues de una vez', 'Borrar los issues viejos', 'Asignarle todos los issues a una persona']}
+    correcta={0}
+    explicacion="Es la primera revisión: clasificar y decidir, antes de ponerse a resolver."
+  />
+  <Opciones
+    id="issues-triage-reproducir"
+    pregunta="¿Por qué conviene reproducir un error antes de arreglarlo?"
+    opciones={['Porque si no lo ves pasar, no puedes comprobar que tu cambio lo arregla', 'Porque GitHub lo exige para cerrar el issue', 'Porque así se cierra solo', 'No conviene: es perder tiempo']}
+    correcta={0}
+    explicacion="Reproducirlo te da la prueba: antes del cambio falla, después no."
+  />
+  <Opciones
+    id="issues-triage-falta"
+    pregunta="Llega «No funciona», sin más. ¿Qué haces?"
+    opciones={['Respondes con amabilidad pidiendo qué página, qué pasa y en qué navegador', 'Lo cierras sin comentar', 'Lo borras', 'Te lo asignas y empiezas a buscar el error']}
+    correcta={0}
+    explicacion="Sin datos no hay por dónde empezar. Pide lo necesario y etiquétalo, por ejemplo, <code>needs info</code>."
+  />
+</Ejercicios>

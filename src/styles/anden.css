@@ -67,6 +67,24 @@
 .v-local-barra { color: var(--texto); }
 .gh-grafo { border-right: 0; padding-top: 4px; }
 .gh-sin { margin: 10px 0 14px; color: var(--tenue); font-style: italic; }
+/* Los issues de GitHub, debajo de su grafo */
+.gh-grafo { flex-wrap: wrap; }
+.gh-issues { flex-basis: 100%; margin: 4px 0 6px; font-size: 13px; }
+.gh-issues-titulo { margin: 0 0 4px; font: 400 17px/1 var(--pixel); color: #D7C2FA; letter-spacing: .04em; }
+.gh-issues ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gh-issue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gh-i-marca { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #3FB950; flex: none; }
+.gh-issue.es-completado .gh-i-marca { border-color: #AB7DF8; background: #AB7DF8; }
+.gh-issue.es-descartado .gh-i-marca { border-color: var(--tenue); background: var(--tenue); }
+.gh-i-n { color: var(--tenue); font-family: var(--mono); }
+.gh-i-texto { flex: 1 1 14em; min-width: 0; }
+.gh-i-texto .gh-etiqueta { margin-left: 6px; }
+.gh-i-titulo { color: var(--texto); }
+.gh-issue.es-completado .gh-i-titulo, .gh-issue.es-descartado .gh-i-titulo { color: var(--cuerpo); }
+.gh-etiqueta { font-size: 11px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--borde-2); color: var(--cuerpo); }
+.gh-i-estado { margin-left: auto; font-size: 12px; color: var(--tenue); text-align: right; }
+.gh-issue.es-abierto .gh-i-estado { color: #7EE2A8; }
+.gh-issue.es-completado .gh-i-estado { color: #C9A8FA; }
 .es-doble .v-cuerpo .v-grafo { padding-top: 4px; }
 /* En el andén doble, los dos grafos van a tamaño real y pegados a la izquierda:
    así un mismo commit cae en la misma columna arriba y abajo */

@@ -1,0 +1,95 @@
+---
+titulo: 'Fin de línea: Issues'
+bloque: github
+seccion: issues
+tema: fin-de-linea
+reto: true
+minutos: 14
+resumen: 'Reto de la sección 10: escribir y organizar issues, cerrarlos con el motivo correcto y resolverlos con una rama y «Closes #n».'
+intro: 'Llegaste al final de la sección 10. Unas preguntas para ver si sabes cuidar la lista de issues, y dos misiones donde tus commits cierran issues de verdad.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Escribir un issue útil y organizarlo con etiquetas, asignados e hitos.
+- Elegir cómo cerrar: completado, no planificado o duplicado.
+- Cerrar un issue con un commit, y saber cuándo se cierra.
+
+Para repasar: [Qué es un issue](/github/issues/que-es-un-issue), [Plantillas](/github/issues/plantillas), [Cerrar y reabrir](/github/issues/cerrar-y-reabrir) y [Resolver un issue](/github/issues/resolver-un-issue).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-issues-reporte"
+    pregunta="¿Qué le falta a este reporte? <i>«La receta de causa se ve mal en mi celular.»</i>"
+    opciones={['Qué se ve mal exactamente, qué esperabas y en qué celular y navegador', 'Nada, está completo', 'Mencionar a todo el equipo', 'Un título en mayúsculas']}
+    correcta={0}
+    explicacion="Sin detalles, nadie puede reproducirlo. Una captura de pantalla también ayuda."
+  />
+  <Opciones
+    id="reto-issues-motivo"
+    pregunta="El issue #8 pide fotos en las recetas, y ya las agregaste en un commit que no lo mencionaba. ¿Cómo lo cierras?"
+    opciones={['Close as completed, con un comentario que enlace el commit', 'Close as not planned', 'Close as duplicate', 'Lo borras']}
+    correcta={0}
+    explicacion="Se hizo: <i>completed</i>. Enlazar el commit deja la historia clara."
+  />
+  <Opciones
+    id="reto-issues-rama"
+    pregunta="Subiste la rama <code>arreglo</code> con un commit que dice «fixes #5». El issue sigue abierto. ¿Por qué?"
+    opciones={['Porque el commit todavía no llegó a la rama por defecto', 'Porque «fixes» no cierra issues', 'Porque hay que esperar un día', 'Porque el issue tiene etiquetas']}
+    correcta={0}
+    explicacion="Se cierra cuando el commit llega a <code>main</code>: al integrar la rama y subirla, o al fusionar el PR."
+  />
+  <EscribeComando
+    id="reto-issues-close"
+    enunciado="Con <code>gh</code>, cierra el issue 3 como no planificado."
+    respuestas={['gh issue close 3 --reason "not planned"', "gh issue close 3 --reason 'not planned'", 'gh issue close 3 -r "not planned"']}
+    pista="<code>gh issue close</code>, el número y la opción del motivo, entre comillas."
+    explicacion="Sin <code>--reason</code>, se cierra como completado."
+  />
+  <Mision
+    id="reto-issues-mision-rama"
+    titulo="La rama que creó GitHub"
+    enunciado="<p>Luis creó desde el issue <b>#1</b> la rama <code>1-falta-la-receta-de-causa</code> en GitHub y te pidió que la hicieras tú. Tráela, confirma ahí <code>causa.html</code> con un mensaje que cierre el #1, integra la rama en <code>main</code> y súbelo. El issue <b>#2</b> no tiene nada que ver: tiene que seguir abierto.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'github: issue https://github.com/ana/recetario.git "Falta la receta de causa"',
+      'github: issue https://github.com/ana/recetario.git "Agregar fotos a las recetas"',
+      'github: branch https://github.com/ana/recetario.git 1',
+    ]}
+    objetivos={[
+      { que: 'Tienes la rama local <code>1-falta-la-receta-de-causa</code>', comprobar: { tipo: 'rama', nombre: '1-falta-la-receta-de-causa' } },
+      { que: 'El issue #1 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 1, estado: 'cerrado', porCommit: true } },
+      { que: 'El issue #2 sigue abierto', comprobar: { tipo: 'issue', numero: 2, estado: 'abierto' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="<code>git fetch</code>, <code>git switch 1-falta-la-receta-de-causa</code>, crea y confirma <code>causa.html</code> con «closes #1» en el mensaje, y luego <code>git switch main</code>, <code>git merge</code> y <code>git push</code>."
+    solucion={['git fetch', 'git switch 1-falta-la-receta-de-causa', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa (closes #1)"', 'git switch main', 'git merge 1-falta-la-receta-de-causa', 'git push']}
+    explicacion="La rama creada desde el issue es una rama remota más: se trae con fetch y <code>git switch</code> crea la local que la sigue."
+  />
+  <Mision
+    id="reto-issues-mision-dos"
+    titulo="Dos issues, un commit"
+    enunciado="<p>Los issues <b>#1</b> («Llegan issues en blanco») y <b>#2</b> («Las preguntas llegan como issues») se resuelven con el mismo archivo: <code>.github/ISSUE_TEMPLATE/config.yml</code> con la línea <code>blank_issues_enabled: false</code>. Créalo en <code>main</code> con un solo commit que cierre los dos issues, y súbelo.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'github: issue https://github.com/ana/recetario.git "Llegan issues en blanco"',
+      'github: issue https://github.com/ana/recetario.git "Las preguntas llegan como issues"',
+    ]}
+    objetivos={[
+      { que: 'El issue #1 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 1, estado: 'cerrado', porCommit: true } },
+      { que: 'El issue #2 está cerrado por un commit', comprobar: { tipo: 'issue', numero: 2, estado: 'cerrado', porCommit: true } },
+      { que: 'En GitHub, <code>main</code> tiene el <code>config.yml</code> con <code>blank_issues_enabled: false</code>', comprobar: { tipo: 'archivo', nombre: '.github/ISSUE_TEMPLATE/config.yml', donde: 'commit', rama: 'origin/main', contiene: 'blank_issues_enabled: false' } },
+    ]}
+    pista="Para cerrar dos, repite la palabra: <code>-m &quot;Desactiva los issues en blanco (closes #1, closes #2)&quot;</code>."
+    solucion={['mkdir -p .github/ISSUE_TEMPLATE', 'echo "blank_issues_enabled: false" > .github/ISSUE_TEMPLATE/config.yml', 'git add .', 'git commit -m "Desactiva los issues en blanco (closes #1, closes #2)"', 'git push']}
+    explicacion="Cada «closes #n» cierra su issue. Con «closes #1, #2» solo se cerraría el primero: la palabra va delante de cada número."
+  />
+</Ejercicios>

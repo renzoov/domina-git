@@ -48,7 +48,9 @@ export type Comprobacion =
   /** La rama local sigue a esa rama remota (origin/main) */
   | { tipo: 'upstream'; rama: string; de: string }
   /** La rama de seguimiento (origin/x) existe en tu repositorio, o ya no (tras podar) */
-  | { tipo: 'seguimiento'; nombre: string; existe?: boolean };
+  | { tipo: 'seguimiento'; nombre: string; existe?: boolean }
+  /** El issue #n de GitHub está abierto o cerrado (con ese motivo, si se da; con `porCommit`, cerrado por un commit) */
+  | { tipo: 'issue'; numero: number; estado: 'abierto' | 'cerrado'; motivo?: 'completado' | 'no planificado' | 'duplicado'; porCommit?: boolean };
 
 export interface Objetivo {
   /** Lo que ve el alumno (HTML simple) */
@@ -165,6 +167,12 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
     }
     case 'upstream': return repo.upstream?.[c.rama] === c.de;
     case 'seguimiento': return (c.nombre in (repo.seguimiento ?? {})) === (c.existe ?? true);
+    case 'issue': {
+      const i = github(repo)?.issues?.find((x) => x.n === c.numero);
+      if (!i || i.estado !== c.estado) return false;
+      if (c.motivo && i.motivo !== c.motivo) return false;
+      return !c.porCommit || Boolean(i.cerradoPor);
+    }
   }
 }
 
