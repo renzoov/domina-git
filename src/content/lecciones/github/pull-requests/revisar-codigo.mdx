@@ -1,0 +1,149 @@
+---
+titulo: 'Revisar código'
+bloque: github
+seccion: pull-requests
+tema: revisar-codigo
+minutos: 12
+resumen: 'Cómo revisar un pull request: Files changed, comentarios en líneas, sugerencias, los tres tipos de revisión (Comment, Approve, Request changes), probar el PR en tu computadora con gh pr checkout, y cómo escribir comentarios útiles y amables.'
+intro: 'Revisar no es buscar culpables: es la segunda mirada que encuentra lo que quien escribió el código ya no ve. Una buena revisión pregunta, sugiere y explica; deja el código mejor y a la otra persona con ganas de volver a abrir un PR.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El estado del PR cambia con cada revisión. Si Luis pide cambios, el PR no avanza hasta que Ana sube commits nuevos y Luis aprueba.'
+comandos:
+  - comando: gh pr checkout <n>
+    que: 'Trae la rama del PR #n a tu computadora y te cambia a ella, para probarlo.'
+  - comando: gh pr diff <n>
+    que: 'Muestra en la terminal los cambios del PR.'
+  - comando: gh pr review <n> --approve
+    que: 'Aprueba el PR. Con <code>--request-changes -b "…"</code>, pide cambios; con <code>--comment -b "…"</code>, solo comenta.'
+sintomas:
+  - sintoma: 'No puedo aprobar mi propio PR'
+    solucion: 'Es a propósito: GitHub no deja aprobar los PR propios. Pídele la revisión a otra persona (Reviewers).'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Las pestañas de un PR
+
+<PantallaWeb
+  url="github.com/ana/recetario/pull/1"
+  titulo="Añade la receta de causa #1"
+  pestanas={['Conversation', 'Commits', 'Checks', 'Files changed']}
+  activa="Files changed"
+  campos={[
+    { etiqueta: 'Conversation', tipo: 'fila', nota: 'La descripción, los comentarios, las revisiones y, abajo, el botón para fusionar.' },
+    { etiqueta: 'Commits', tipo: 'fila', nota: 'Los commits de la rama, en orden.' },
+    { etiqueta: 'Checks', tipo: 'fila', nota: 'Las pruebas automáticas (línea Actions).' },
+    { etiqueta: 'Files changed', tipo: 'fila', nota: 'El diff completo. Aquí se revisa: con <b>+</b> sobre una línea comentas esa línea, y cada archivo tiene una casilla <b>Viewed</b> para llevar la cuenta.', clave: true },
+  ]}
+/>
+
+## Comentar una línea
+
+En **Files changed**, al pasar sobre una línea aparece un **+**. Un clic abre un comentario sobre esa línea; arrastrando, sobre varias. Dos botones:
+
+- **Add single comment**: lo publica en el momento.
+- **Start a review**: lo guarda, y sigues comentando. Al final los publicas todos juntos, con tu veredicto. Es lo habitual: una sola notificación en vez de veinte.
+
+## Sugerencias
+
+En un comentario, el botón **±** (*Add a suggestion*) escribe un bloque así:
+
+````markdown
+```suggestion
+Causa limeña con ají amarillo
+```
+````
+
+Quien abrió el PR ve el cambio propuesto y lo acepta con **Commit suggestion**: GitHub hace el commit en la rama. Ideal para erratas y cambios pequeños.
+
+## Terminar la revisión
+
+El botón **Review changes** (o **Finish your review**) ofrece tres veredictos:
+
+| Veredicto | Significa |
+| --- | --- |
+| **Comment** | Comentarios, sin aprobar ni bloquear. |
+| **Approve** | «Por mí, se puede fusionar.» |
+| **Request changes** | «Hay que cambiar algo antes de fusionar.» Si el repositorio exige aprobaciones, el PR queda bloqueado hasta que lo aprueben. |
+
+<Visualizador
+  id="viz-revision"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'git switch -c causa', 'echo "Causa con ají" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"', 'git push -u origin causa',
+    'github: pr https://github.com/ana/recetario.git causa "Añade la receta de causa"',
+  ]}
+  inicio="Ana abrió el PR #1 y le pidió la revisión a Luis."
+  pasos={[
+    { cmd: 'github: review https://github.com/ana/recetario.git 1 --cambios', texto: 'Luis comenta la línea: «¿Qué ají? En la familia siempre fue ají amarillo». Termina con <b>Request changes</b>.' },
+    { cmd: 'echo "Causa con ají amarillo" > causa.html', texto: 'Ana corrige en la misma rama…' },
+    { cmd: 'git commit -am "Especifica el ají amarillo"', texto: '…confirma…' },
+    { cmd: 'git push', texto: '…y sube. El PR muestra el commit nuevo; Ana responde el comentario y lo marca como <b>Resolved</b>.' },
+    { cmd: 'github: review https://github.com/ana/recetario.git 1 --aprobar', texto: 'Luis revisa de nuevo y aprueba: <b>Approve</b>. Listo para fusionar.' },
+  ]}
+/>
+
+## Probarlo en tu computadora
+
+Leer el diff no siempre alcanza: a veces hay que abrir la página o correr el programa.
+
+<Terminal codigo={`
+$ gh pr checkout 1
+Rama 'causa' configurada para hacer seguimiento a la rama remota 'causa' de 'origin'.
+Cambiado a nueva rama 'causa'
+`} />
+
+Sin `gh`, es lo que ya sabes: `git fetch` y `git switch causa`. Al terminar, `git switch main`.
+
+## Comentarios que ayudan
+
+- **Pregunta en vez de ordenar**: «¿Qué pasa si la receta no tiene foto?» abre la conversación; «Esto está mal» la cierra.
+- **Explica el porqué**: «Mejor `ceviche.html` sin b, así coincide con los enlaces».
+- **Distingue lo importante de los gustos**: muchos equipos marcan lo opcional con **nit:** (*nitpick*, detalle menor): «nit: falta un punto final».
+- **Comenta también lo bueno**: «Muy clara esta receta».
+- **Comenta el código, no a la persona.**
+
+<Nota titulo="Quien abre el PR también revisa" tipo="consejo">
+
+Antes de pedir revisión, mira tu propio PR en **Files changed** como si fuera de otra persona. Vas a encontrar el `console.log` olvidado y el archivo que no iba, y le ahorras esa vuelta a quien revise.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pr-review-veredicto"
+    pregunta="Encontraste un error que rompe la portada. ¿Con qué veredicto terminas la revisión?"
+    opciones={['Request changes, explicando qué se rompe', 'Approve, y lo arreglan después', 'Comment, sin decir nada del error', 'Cierras el PR']}
+    correcta={0}
+    explicacion="Request changes deja claro que hay que corregir antes de fusionar."
+  />
+  <Opciones
+    id="pr-review-start"
+    pregunta="Vas a dejar ocho comentarios. ¿Por qué usar <b>Start a review</b> en vez de <b>Add single comment</b>?"
+    opciones={['Para publicarlos todos juntos, con un veredicto y una sola notificación', 'Porque los comentarios sueltos se borran', 'Porque solo así se pueden hacer sugerencias', 'No hay diferencia']}
+    correcta={0}
+    explicacion="Los comentarios pendientes se publican juntos al terminar la revisión."
+  />
+  <Opciones
+    id="pr-review-nit"
+    pregunta="¿Qué significa un comentario que empieza con <b>nit:</b>?"
+    opciones={['Que es un detalle menor y opcional', 'Que es urgente', 'Que el PR se tiene que cerrar', 'Que es una pregunta para la persona dueña del repositorio']}
+    correcta={0}
+    explicacion="Así quien recibe la revisión sabe qué es imprescindible y qué no."
+  />
+  <EscribeComando
+    id="pr-escribe-checkout"
+    enunciado="Con <code>gh</code>, trae a tu computadora la rama del PR 7 para probarlo."
+    respuestas={['gh pr checkout 7', 'gh co 7']}
+    pista="<code>gh pr</code> y la acción que cambia de rama."
+    explicacion="Crea la rama local, la conecta con la de GitHub y te cambia a ella."
+  />
+</Ejercicios>

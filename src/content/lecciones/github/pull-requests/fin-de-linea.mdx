@@ -1,0 +1,96 @@
+---
+titulo: 'Fin de línea: Pull requests'
+bloque: github
+seccion: pull-requests
+tema: fin-de-linea
+reto: true
+minutos: 14
+resumen: 'Reto de la sección 11: GitHub Flow, abrir y revisar PR, elegir cómo fusionar, ramas protegidas, y mantener al día una rama con main.'
+intro: 'Llegaste al final de la sección 11. Unas preguntas sobre el ciclo de un pull request y dos misiones con lo que pasa en tu computadora antes y después de fusionar.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Seguir GitHub Flow de punta a punta.
+- Elegir el método de fusión y saber qué deja en tu computadora.
+- Mantener una rama al día con `main` sin romper el PR.
+
+Para repasar: [GitHub Flow](/github/pull-requests/github-flow), [Merge, squash o rebase](/github/pull-requests/fusionar-en-github), [Proteger ramas](/github/pull-requests/proteger-ramas) y [Conflictos dentro de un PR](/github/pull-requests/conflictos-en-un-pr).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-pr-orden"
+    pregunta="¿Cuál es el orden de GitHub Flow?"
+    opciones={['Rama → commits → push → PR → revisión → fusionar → borrar la rama', 'Commit en main → push → PR', 'PR → rama → commits → fusionar', 'Fork → push a main → revisión']}
+    correcta={0}
+    explicacion="El PR se abre sobre una rama ya subida, y la rama se borra cuando su trabajo llega a <code>main</code>."
+  />
+  <Opciones
+    id="reto-pr-squash-historia"
+    pregunta="Un PR con 4 commits se fusiona con <b>Squash and merge</b>. ¿Cuántos commits nuevos aparecen en <code>main</code>?"
+    opciones={['Uno', 'Cuatro', 'Cinco: los cuatro y uno de fusión', 'Ninguno']}
+    correcta={0}
+    explicacion="Squash los junta en uno solo, con el título y el número del PR."
+  />
+  <Opciones
+    id="reto-pr-bloqueado"
+    pregunta="El PR dice <b>Merging is blocked</b> y no tiene conflictos. ¿Qué es lo más probable?"
+    opciones={['Una regla del repositorio exige algo que falta, como una aprobación', 'La rama se borró', 'GitHub está caído', 'Hay que hacer <code>git pull</code>']}
+    correcta={0}
+    explicacion="El PR muestra qué regla falta cumplir."
+  />
+  <EscribeComando
+    id="reto-pr-merge-squash"
+    enunciado="Con <code>gh</code>, fusiona el PR 5 con squash y borra su rama."
+    respuestas={['gh pr merge 5 --squash --delete-branch', 'gh pr merge 5 --delete-branch --squash', 'gh pr merge 5 -s -d', 'gh pr merge 5 -d -s']}
+    pista="<code>gh pr merge</code>, el número, el método y la opción para borrar la rama."
+    explicacion="Con <code>--delete-branch</code>, <code>gh</code> borra la rama en GitHub y también la local."
+  />
+  <Mision
+    id="reto-pr-mision-siguiente"
+    titulo="Al siguiente cambio"
+    enunciado="<p>Luis fusionó tu PR de <code>causa</code> con <b>Create a merge commit</b> y borró la rama en GitHub. Pon tu <code>main</code> al día, borra la rama <code>causa</code> (aquí <code>-d</code> sí funciona) y empieza el siguiente cambio: una rama <code>flan</code> creada desde el <code>main</code> actualizado.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'git switch -c causa', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"', 'git push -u origin causa',
+      'github: pr https://github.com/ana/recetario.git causa "Añade la receta de causa"',
+      'github: merge https://github.com/ana/recetario.git 1 --borrar-rama',
+    ]}
+    objetivos={[
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'Ya no tienes la rama <code>causa</code>', comprobar: { tipo: 'rama', nombre: 'causa', existe: false } },
+      { que: 'Tienes la rama <code>flan</code>, con la fusión del PR', comprobar: { tipo: 'contiene', rama: 'flan', sobre: 'origin/main' } },
+      { que: 'Estás en <code>flan</code>', comprobar: { tipo: 'en-rama', rama: 'flan' } },
+    ]}
+    pista="<code>git switch main</code>, <code>git pull</code>, <code>git branch -d causa</code> y <code>git switch -c flan</code>."
+    solucion={['git switch main', 'git pull', 'git branch -d causa', 'git switch -c flan']}
+    explicacion="Cada cambio nuevo nace de <code>main</code> recién actualizado: así el próximo PR no arrastra nada viejo."
+  />
+  <Mision
+    id="reto-pr-mision-al-dia"
+    titulo="Al día y en línea recta"
+    enunciado="<p>Tu PR de <code>postres</code> quedó atrás: Luis agregó un commit a <code>main</code>. No hay conflictos, pero el equipo quiere historia lineal. Pon <code>postres</code> encima del <code>main</code> de GitHub <b>sin commit de fusión</b> y súbela sin pisar nada que no hayas visto.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'git switch -c postres', 'echo "Suspiro limeño" > suspiro.html', 'git add .', 'git commit -m "Añade el suspiro limeño"', 'git push -u origin postres',
+      'github: pr https://github.com/ana/recetario.git postres "Sección de postres"',
+      'github: edit https://github.com/ana/recetario.git index.html "Recetario de la familia Rojas" -m "Agrega el apellido a la portada" --autor luis',
+    ]}
+    objetivos={[
+      { que: '<code>postres</code> contiene el commit nuevo de Luis', comprobar: { tipo: 'mensaje', texto: 'apellido', rama: 'postres' } },
+      { que: 'La historia de <code>postres</code> no tiene commits de fusión', comprobar: { tipo: 'lineal', rama: 'postres' } },
+      { que: 'La rama <code>postres</code> de GitHub está igual que la tuya', comprobar: { tipo: 'sincronizada', rama: 'postres' } },
+    ]}
+    pista="<code>git fetch</code>, <code>git rebase origin/main</code> y <code>git push --force-with-lease</code>."
+    solucion={['git fetch', 'git rebase origin/main', 'git push --force-with-lease']}
+    explicacion="Rebase reescribió tus commits, así que hacía falta forzar. <code>--force-with-lease</code> se niega si alguien más subió algo a <code>postres</code> que no viste."
+  />
+</Ejercicios>

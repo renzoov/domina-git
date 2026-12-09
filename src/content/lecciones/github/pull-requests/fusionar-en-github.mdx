@@ -1,0 +1,155 @@
+---
+titulo: 'Merge, squash o rebase en GitHub'
+bloque: github
+seccion: pull-requests
+tema: fusionar-en-github
+minutos: 13
+resumen: 'Las tres formas de fusionar un PR en GitHub: Create a merge commit, Squash and merge y Rebase and merge. Cómo queda main con cada una, cuándo conviene cada una y cómo ponerte al día en tu computadora después.'
+intro: 'El botón verde del PR tiene una flecha con tres opciones, y cada una deja <code>main</code> distinta. Las tres integran los mismos cambios; lo que cambia es la <b>historia</b>: cuántos commits quedan y si se ve que hubo una rama. Ya conoces lo que hay detrás de cada una desde la línea Git: fusión, squash y rebase.'
+guia:
+  titulo: Qué mirar en los andenes
+  texto: 'Es el mismo PR, con dos commits, fusionado de tres formas. Compara cómo queda <code>main</code> en GitHub en cada andén.'
+comandos:
+  - comando: gh pr merge <n> --merge
+    que: 'Fusiona con un commit de fusión. <code>--squash</code> y <code>--rebase</code> usan los otros métodos; <code>--delete-branch</code> borra la rama.'
+  - comando: git branch -D <rama>
+    que: 'Borra una rama local aunque Git crea que no está fusionada. Hace falta después de un squash o un rebase en GitHub.'
+sintomas:
+  - sintoma: '<code>git branch -d</code> dice que la rama no está fusionada, pero el PR sí se fusionó'
+    solucion: 'El PR se fusionó con <b>Squash</b> o <b>Rebase</b>: los commits de <code>main</code> son copias, no los tuyos, y Git no lo sabe. Si el PR dice <i>Merged</i>, bórrala con <code>git branch -D</code>.'
+  - sintoma: 'Solo me aparece una de las tres opciones'
+    solucion: 'La persona que administra el repositorio puede desactivar métodos en <b>Settings → General → Pull Requests</b>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const prep = [
+  'github: new https://github.com/ana/recetario.git',
+  'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+  'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  'git switch -c causa', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+  'echo "Causa limeña con ají amarillo" > causa.html', 'git commit -am "Corrige el ají"', 'git push -u origin causa',
+  'github: edit https://github.com/ana/recetario.git index.html "Recetario de la familia Rojas" -m "Agrega el apellido a la portada" --autor luis',
+  'github: pr https://github.com/ana/recetario.git causa "Añade la receta de causa"',
+];
+
+## Create a merge commit
+
+<Visualizador
+  id="viz-fusion-merge"
+  titulo="Andén: Create a merge commit"
+  preparacion={prep}
+  inicio="El PR #1 tiene dos commits, y main avanzó con un cambio de Luis."
+  pasos={[
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1', texto: '<b>Create a merge commit</b>: un commit de fusión con dos padres, como <code>git merge --no-ff</code>. Los dos commits de la rama quedan tal cual en la historia de <code>main</code>.' },
+  ]}
+/>
+
+- **Queda**: todos los commits, más el de fusión («Merge pull request #1 from ana/causa»).
+- **A favor**: la historia muestra exactamente lo que pasó, y deshacer el PR entero es un solo `git revert -m 1` del commit de fusión.
+- **En contra**: la historia se llena de ramas y de commits como «Corrige el ají».
+
+## Squash and merge
+
+<Visualizador
+  id="viz-fusion-squash"
+  titulo="Andén: Squash and merge"
+  preparacion={prep}
+  inicio="El mismo PR, el mismo punto de partida."
+  pasos={[
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1 --squash', texto: '<b>Squash and merge</b>: los dos commits se juntan en <b>uno solo</b>, con el título del PR y su número: «Añade la receta de causa (#1)». La rama queda fuera de la historia de <code>main</code>.' },
+  ]}
+/>
+
+- **Queda**: un commit por PR, con un padre.
+- **A favor**: `main` queda lineal y limpia, un commit por cambio. Los «arreglo typo» desaparecen.
+- **En contra**: se pierde el detalle de los commits de la rama, y tu rama local ya no figura como fusionada.
+
+## Rebase and merge
+
+<Visualizador
+  id="viz-fusion-rebase"
+  titulo="Andén: Rebase and merge"
+  preparacion={prep}
+  inicio="Una vez más, el mismo PR."
+  pasos={[
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1 --rebase', texto: '<b>Rebase and merge</b>: los dos commits se copian, uno por uno, encima de <code>main</code>. Sin commit de fusión: una línea recta. Fíjate en los hashes: son <b>copias nuevas</b>, no los commits de tu rama.' },
+  ]}
+/>
+
+- **Queda**: todos los commits, en línea recta, sin commit de fusión.
+- **A favor**: historia lineal sin perder los commits.
+- **En contra**: los commits son copias con otro hash, y si la rama tiene muchos commits pequeños, todos llegan a `main`.
+
+## ¿Cuál elegir?
+
+| Si el equipo quiere… | Usa |
+| --- | --- |
+| Un commit por PR, historia simple | **Squash and merge** (el más común) |
+| Conservar los commits y ver las ramas | **Create a merge commit** |
+| Conservar los commits en línea recta | **Rebase and merge** |
+
+Lo importante es que el equipo use **uno** de forma consistente. En **Settings → General → Pull Requests** se puede dejar activado solo el elegido, y marcar **Automatically delete head branches** para que GitHub borre las ramas al fusionar.
+
+## Después de fusionar: tu computadora
+
+GitHub cambió `main`, pero tu computadora no se enteró. Siempre:
+
+1. `git switch main` y `git pull`, para traer la fusión.
+2. Borrar la rama local: con un **merge commit**, `git branch -d causa` funciona. Con **squash** o **rebase**, Git dice que no está fusionada, porque los commits de `main` son copias. Si el PR dice *Merged*, usa `git branch -D causa`.
+3. `git fetch --prune`, para borrar `origin/causa` si la rama se borró en GitHub.
+
+<Nota titulo="No sigas trabajando en una rama ya fusionada con squash" tipo="cuidado">
+
+Si después de un squash agregas commits a la misma rama y abres otro PR, ese PR trae otra vez los commits viejos, que `main` ya tiene como copia. Para un cambio nuevo, crea una rama nueva desde `main` actualizado.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pr-fusion-squash"
+    pregunta="Un PR tiene 9 commits («wip», «arreglo», «otro arreglo»…). El equipo quiere que <code>main</code> tenga un commit por cambio. ¿Qué método usa?"
+    opciones={['Squash and merge', 'Create a merge commit', 'Rebase and merge', 'Cualquiera: dejan lo mismo']}
+    correcta={0}
+    explicacion="Squash junta los 9 en uno, con el título del PR."
+  />
+  <Opciones
+    id="pr-fusion-padres"
+    pregunta="¿Con qué método queda en <code>main</code> un commit con dos padres?"
+    opciones={['Create a merge commit', 'Squash and merge', 'Rebase and merge', 'Con ninguno']}
+    correcta={0}
+    explicacion="Es el único que crea un commit de fusión."
+  />
+  <Opciones
+    id="pr-fusion-d"
+    pregunta="Fusionaron tu PR con Squash and merge. Haces <code>git branch -d causa</code> y Git se niega. ¿Por qué?"
+    opciones={['Porque <code>main</code> tiene una copia de tus cambios, no tus commits: Git no ve la rama como fusionada', 'Porque el PR no se fusionó', 'Porque estás en la rama <code>causa</code>', 'Porque hay que hacer push antes']}
+    correcta={0}
+    explicacion="Comprobado que el PR dice Merged, <code>git branch -D causa</code> la borra."
+  />
+  <Mision
+    id="pr-mision-despues-squash"
+    titulo="Ponte al día después del squash"
+    enunciado="<p>Luis fusionó tu PR de la rama <code>causa</code> con <b>Squash and merge</b> y borró la rama en GitHub. Trae el <code>main</code> nuevo, borra tu rama local <code>causa</code> y la rama de seguimiento <code>origin/causa</code>.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'git switch -c causa', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+      'echo "Causa limeña con ají amarillo" > causa.html', 'git commit -am "Corrige el ají"', 'git push -u origin causa',
+      'github: pr https://github.com/ana/recetario.git causa "Añade la receta de causa"',
+      'github: merge https://github.com/ana/recetario.git 1 --squash --borrar-rama',
+    ]}
+    objetivos={[
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'Ya no tienes la rama <code>causa</code>', comprobar: { tipo: 'rama', nombre: 'causa', existe: false } },
+      { que: 'Ya no tienes <code>origin/causa</code>', comprobar: { tipo: 'seguimiento', nombre: 'origin/causa', existe: false } },
+    ]}
+    pista="<code>git switch main</code>, <code>git pull</code>, <code>git branch -D causa</code> (con <code>-d</code> no te dejará) y <code>git fetch --prune</code>."
+    solucion={['git switch main', 'git pull', 'git branch -d causa # falla', 'git branch -D causa', 'git fetch --prune']}
+    explicacion="Después de un squash, <code>-d</code> se niega aunque el trabajo esté a salvo en <code>main</code>. Por eso conviene comprobar que el PR dice Merged antes de usar <code>-D</code>."
+  />
+</Ejercicios>

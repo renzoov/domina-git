@@ -85,6 +85,15 @@
 .gh-i-estado { margin-left: auto; font-size: 12px; color: var(--tenue); text-align: right; }
 .gh-issue.es-abierto .gh-i-estado { color: #7EE2A8; }
 .gh-issue.es-completado .gh-i-estado { color: #C9A8FA; }
+/* Pull requests: la marca es cuadrada para distinguirlos de los issues */
+.gh-pr .gh-i-marca { border-radius: 3px; }
+.gh-issue.es-borrador .gh-i-marca { border-color: var(--tenue); }
+.gh-issue.es-cerrado .gh-i-marca { border-color: #F47067; background: #F47067; }
+.gh-issue.es-cerrado .gh-i-estado { color: #F9A19B; }
+.gh-issue.con-conflicto .gh-i-estado { color: #F9A19B; }
+.gh-pr-ramas { font-family: var(--mono); font-size: 12px; color: var(--tenue); margin-left: 4px; }
+.gh-regla { margin: 6px 0 0; font-size: 12px; color: var(--cuerpo); }
+.gh-regla::before { content: '🛡 '; }
 .es-doble .v-cuerpo .v-grafo { padding-top: 4px; }
 /* En el andén doble, los dos grafos van a tamaño real y pegados a la izquierda:
    así un mismo commit cae en la misma columna arriba y abajo */

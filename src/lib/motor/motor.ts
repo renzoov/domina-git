@@ -33,6 +33,30 @@ export interface Issue {
   cerradoPor?: string;
 }
 
+/** Un pull request de GitHub (solo en el servidor). Comparte la numeración con los issues */
+export interface PullRequest {
+  n: number;
+  titulo: string;
+  /** La descripción: puede llevar «Closes #n» */
+  cuerpo?: string;
+  /** La rama con los cambios (head) y la rama donde se quieren integrar (base) */
+  rama: string;
+  base: string;
+  estado: 'abierto' | 'fusionado' | 'cerrado';
+  borrador?: boolean;
+  /** Revisiones: aprobado o con cambios pedidos (la última manda) */
+  revision?: 'aprobado' | 'cambios';
+  /** Cómo se fusionó y el commit que quedó en la base */
+  metodo?: 'merge' | 'squash' | 'rebase';
+  fusion?: string;
+}
+
+/** Una regla de protección de rama (ruleset) */
+export interface Regla {
+  /** Cuántas aprobaciones hacen falta para fusionar un PR (0: ninguna, pero igual se exige el PR) */
+  aprobaciones: number;
+}
+
 export interface EntradaReflog { id: string; accion: string }
 
 /** Fusión a medias: hay conflictos sin resolver o falta el commit de fusión */
@@ -77,6 +101,10 @@ export interface Repo {
   movidoA?: string;
   /** Solo en el servidor: los issues del repositorio */
   issues?: Issue[];
+  /** Solo en el servidor: los pull requests */
+  prs?: PullRequest[];
+  /** Solo en el servidor: ramas protegidas por un ruleset */
+  reglas?: Record<string, Regla>;
   /** Remotos configurados: nombre → URL */
   remotos?: Record<string, string>;
   /** Ramas de seguimiento: 'origin/main' → commit. Es tu última foto del remoto, no el remoto */
@@ -440,6 +468,126 @@ function cerrarPorPalabras(srv: Repo, rama: string, viejo: string | undefined, n
   }
 }
 
+/** Issues y pull requests comparten numeración */
+const siguienteNumero = (srv: Repo) => Math.max(0, ...(srv.issues ?? []).map((x) => x.n), ...(srv.prs ?? []).map((x) => x.n)) + 1;
+
+/** Fusión de tres vías entre dos commits del mismo repositorio: el árbol resultante, o los archivos en conflicto */
+export function fusionarArboles(repo: Repo, a: string, b: string): { arbol: Archivos; conflictos: string[] } {
+  const base = baseDeFusion(repo, a, b);
+  const o = base ? repo.commits[base].arbol : {};
+  const [x, y] = [repo.commits[a].arbol, repo.commits[b].arbol];
+  const arbol: Archivos = {};
+  const conflictos: string[] = [];
+  for (const n of new Set([...Object.keys(o), ...Object.keys(x), ...Object.keys(y)])) {
+    const [vo, va, vb] = [o[n], x[n], y[n]];
+    if (va === vb || vb === vo) { if (va !== undefined) arbol[n] = va; }
+    else if (va === vo) { if (vb !== undefined) arbol[n] = vb; }
+    else conflictos.push(n);
+  }
+  return { arbol, conflictos: conflictos.sort() };
+}
+
+/** Los archivos en conflicto de un PR abierto (vacío si se puede fusionar) */
+export function conflictosDePr(srv: Repo, pr: PullRequest): string[] {
+  const [b, h] = [srv.ramas[pr.base], srv.ramas[pr.rama]];
+  if (!b || !h || ancestros(srv, h).has(b) || ancestros(srv, b).has(h)) return [];
+  return fusionarArboles(srv, b, h).conflictos;
+}
+
+/**
+ * Pull requests en el GitHub simulado:
+ *   github: pr <url> <rama> "título" [--base main] [--cuerpo "Closes #1"] [--borrador] [--autor luis]
+ *   github: review <url> <n> --aprobar | --cambios     github: ready <url> <n>
+ *   github: merge <url> <n> [--squash | --rebase] [--borrar-rama]
+ *   github: protect <url> <rama> [--aprobaciones 1]     (ruleset: exige PR y prohíbe force push y borrar)
+ */
+function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: string[]): Resultado {
+  const b = url ? buscarServidor(repo, url) : null;
+  if (!b) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
+  const srv = b.srv;
+  srv.prs ??= [];
+  const opcion = (o: string) => { const i = args.indexOf(o); return i >= 0 ? args[i + 1] : undefined; };
+  const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+  if (accion === 'protect') {
+    const rama = args[0];
+    if (!rama) return falla(repo, 'github: uso: github: protect <url> <rama> [--aprobaciones n]');
+    srv.reglas = { ...srv.reglas, [rama]: { aprobaciones: Number(opcion('--aprobaciones') ?? 0) } };
+    return ok(repo, `Ruleset activo en ${rama}: cambios solo por pull request${srv.reglas[rama].aprobaciones ? `, con ${srv.reglas[rama].aprobaciones} aprobación` : ''}; sin force push ni borrado`);
+  }
+  if (accion === 'pr') {
+    const [rama, titulo] = args.filter((a, i) => !a.startsWith('-') && !['--base', '--cuerpo', '--autor'].includes(args[i - 1]));
+    const base = opcion('--base') ?? defecto;
+    if (!rama || !titulo) return falla(repo, 'github: uso: github: pr <url> <rama> "título"');
+    if (!(rama in srv.ramas)) return falla(repo, `github: la rama ${rama} no está en GitHub: súbela primero con git push`);
+    if (!(base in srv.ramas)) return falla(repo, `github: la rama base ${base} no existe`);
+    if (srv.ramas[rama] === srv.ramas[base] || ancestros(srv, srv.ramas[base]).has(srv.ramas[rama])) return falla(repo, `github: ${base} y ${rama} son idénticas: no hay nada que comparar`);
+    if (srv.prs.some((x) => x.rama === rama && x.base === base && x.estado === 'abierto')) return falla(repo, `github: ya hay un PR abierto de ${rama} a ${base}`);
+    const n = siguienteNumero(srv);
+    const cuerpo = opcion('--cuerpo');
+    srv.prs.push({ n, titulo, rama, base, estado: 'abierto', ...(cuerpo ? { cuerpo } : {}), ...(args.includes('--borrador') ? { borrador: true } : {}) });
+    return ok(repo, `PR #${n} abierto: ${titulo} (${rama} → ${base})`);
+  }
+  const n = Number(args[0]);
+  const pr = srv.prs.find((x) => x.n === n);
+  if (!pr) return falla(repo, `github: no existe el PR #${args[0] ?? ''}`);
+  if (pr.estado !== 'abierto') return falla(repo, `github: el PR #${n} no está abierto`);
+  if (accion === 'review') {
+    pr.revision = args.includes('--cambios') ? 'cambios' : 'aprobado';
+    return ok(repo, `Revisión del PR #${n}: ${pr.revision === 'aprobado' ? 'aprobado' : 'cambios pedidos'}`);
+  }
+  if (accion === 'ready') {
+    delete pr.borrador;
+    return ok(repo, `PR #${n} listo para revisión`);
+  }
+  // merge
+  if (pr.borrador) return falla(repo, `github: el PR #${n} es un borrador: márcalo como listo (Ready for review) antes de fusionar`);
+  const regla = srv.reglas?.[pr.base];
+  if (regla?.aprobaciones && pr.revision !== 'aprobado') return falla(repo, `github: Merging is blocked. El ruleset de ${pr.base} exige ${regla.aprobaciones} aprobación${pr.revision === 'cambios' ? ', y hay cambios pedidos' : ''}`);
+  const [base, cabeza] = [srv.ramas[pr.base], srv.ramas[pr.rama]];
+  if (!cabeza) return falla(repo, `github: la rama ${pr.rama} ya no existe`);
+  const metodo = args.includes('--squash') ? 'squash' : args.includes('--rebase') ? 'rebase' : 'merge';
+  if (conflictosDePr(srv, pr).length) return falla(repo, `github: This branch has conflicts that must be resolved.\nConflictos en: ${conflictosDePr(srv, pr).join(', ')}`);
+  srv.contador = Math.max(srv.contador, repo.contador, repo.luis?.contador ?? 0);
+  srv.config['user.name'] = repo.config['user.name'] ?? AUTOR.nombre;
+  const arbol = ancestros(srv, cabeza).has(base) ? srv.commits[cabeza].arbol : fusionarArboles(srv, base, cabeza).arbol;
+  let nuevo: string;
+  if (metodo === 'merge') {
+    nuevo = nuevoCommit(srv, [base, cabeza], `Merge pull request #${n} from ana/${pr.rama}`, arbol);
+  } else if (metodo === 'squash') {
+    nuevo = nuevoCommit(srv, [base], `${pr.titulo} (#${n})`, arbol);
+  } else {
+    const antes = ancestros(srv, base);
+    const propios = [...ancestros(srv, cabeza)].filter((id) => !antes.has(id)).sort((x, y) => srv.commits[x].orden - srv.commits[y].orden);
+    if (propios.some((id) => srv.commits[id].padres.length > 1)) return falla(repo, `github: This branch cannot be rebased: tiene commits de fusión`);
+    nuevo = base;
+    for (const id of propios) {
+      const r = aplicarCambios(srv, id, srv.commits[nuevo].arbol);
+      if (!r) return falla(repo, 'github: This branch cannot be rebased due to conflicts');
+      srv.config['user.name'] = srv.commits[id].autor ?? srv.config['user.name'];
+      nuevo = nuevoCommit(srv, [nuevo], srv.commits[id].mensaje, r);
+    }
+  }
+  srv.ramas[pr.base] = nuevo;
+  Object.assign(pr, { estado: 'fusionado', metodo, fusion: nuevo });
+  cerrarPorPalabras(srv, pr.base, base, nuevo);
+  if (pr.base === defecto) {
+    for (const m of (pr.cuerpo ?? '').matchAll(PALABRAS_CIERRE)) {
+      const issue = srv.issues?.find((x) => x.n === Number(m[1]));
+      if (issue && issue.estado === 'abierto') Object.assign(issue, { estado: 'cerrado', motivo: 'completado', cerradoPor: nuevo });
+    }
+  }
+  let extra = '';
+  if (args.includes('--borrar-rama') && pr.rama !== defecto) {
+    delete srv.ramas[pr.rama];
+    srv.ordenRamas = srv.ordenRamas.filter((x) => x !== pr.rama);
+    // Como GitHub: los PR que apuntaban a la rama borrada pasan a apuntar a la base de este
+    for (const otro of srv.prs) if (otro.estado === 'abierto' && otro.base === pr.rama) { otro.base = pr.base; extra += `\nPR #${otro.n}: la base cambió a ${pr.base}`; }
+    extra = `\nRama ${pr.rama} borrada en GitHub` + extra;
+  }
+  const como = { merge: 'Create a merge commit', squash: 'Squash and merge', rebase: 'Rebase and merge' }[metodo];
+  return ok(repo, `PR #${n} fusionado en ${pr.base} (${como})${extra}`);
+}
+
 /** Como GitHub: si el repositorio se renombró, la dirección vieja funciona pero avisa */
 function avisoMovido(repo: Repo, args: string[]): string {
   const nombre = args.find((a) => !a.startsWith('-') && repo.remotos?.[a]) ?? 'origin';
@@ -534,12 +682,18 @@ function enGithub(repo: Repo, linea: string): Resultado {
     if (accion === 'issue') {
       const titulo = args.find((a, i) => !a.startsWith('-') && !['--etiqueta', '--autor'].includes(args[i - 1]));
       if (!titulo) return falla(repo, 'github: uso: github: issue <url> "título"');
-      const n = Math.max(0, ...srv.issues.map((x) => x.n)) + 1;
+      const n = siguienteNumero(srv);
       const etiquetas = opcion('--etiqueta')?.split(',').filter(Boolean);
       srv.issues.push({ n, titulo, estado: 'abierto', ...(etiquetas?.length ? { etiquetas } : {}) });
       return ok(repo, `Issue #${n} abierto: ${titulo}`);
     }
     const n = Number(args[0]);
+    const pr = srv.prs?.find((x) => x.n === n);
+    if (pr && (accion === 'close' || accion === 'reopen')) {
+      if (pr.estado === 'fusionado') return falla(repo, `github: el PR #${n} ya está fusionado`);
+      pr.estado = accion === 'close' ? 'cerrado' : 'abierto';
+      return ok(repo, `PR #${n} ${accion === 'close' ? 'cerrado sin fusionar' : 'reabierto'}`);
+    }
     const issue = srv.issues.find((x) => x.n === n);
     if (!issue) return falla(repo, `github: no existe el issue #${args[0] ?? ''}`);
     if (accion === 'close') {
@@ -562,6 +716,7 @@ function enGithub(repo: Repo, linea: string): Resultado {
     registrarRama(srv, rama);
     return ok(repo, `Rama creada en GitHub desde el issue #${n}: ${rama}`);
   }
+  if (['pr', 'review', 'ready', 'merge', 'protect'].includes(accion)) return prEnGithub(repo, accion, url, args);
   if (accion === 'rename') {
     // github: rename <url> <nombre-nuevo>: Settings → Repository name → Rename. La URL vieja redirige
     const b = url ? buscarServidor(repo, url) : null;
@@ -710,11 +865,21 @@ function push(repo: Repo, args: string[]): Resultado {
   const lineas: string[] = [];
   const despues: string[] = [];
   const rechazos: string[] = [];
+  /** Lo que GitHub escribe con «remote:» antes del resumen */
+  const remotoAvisa: string[] = [];
 
   if (etiquetas) refspecs.push(...Object.keys(repo.tags).filter((t) => !(t in srv.tags)));
   for (const spec of refspecs) {
     const [origen, destinoSpec] = spec.split(':');
     const destino = destinoSpec ?? (origen === 'HEAD' ? actual ?? origen : origen);
+    const regla = srv.reglas?.[borrar ? origen : destino];
+    if (regla && (borrar || srv.ramas[destino] !== resolverCommit(repo, origen))) {
+      const motivo = borrar ? 'Cannot delete this branch' : (srv.ramas[destino] && !(srv.ramas[destino] in repo.commits && ancestros(repo, resolverCommit(repo, origen) ?? '').has(srv.ramas[destino]))) ? 'Cannot force-push to this branch' : 'Changes must be made through a pull request.';
+      lineas.push(` ! [remote rejected] ${origen} -> ${borrar ? origen : destino} (push declined due to repository rule violations)`);
+      rechazos.push('regla');
+      remotoAvisa.push(`remote: error: GH013: Repository rule violations found for refs/heads/${borrar ? origen : destino}.`, `remote: - ${motivo}`);
+      continue;
+    }
     if (borrar) {
       if (!(origen in srv.ramas)) return falla(repo, `error: no se puede borrar '${origen}': la referencia remota no existe\nerror: falló el push de algunas referencias a '${url}'`);
       delete srv.ramas[origen];
@@ -758,7 +923,11 @@ function push(repo: Repo, args: string[]): Resultado {
     cerrarPorPalabras(srv, destino, viejo, local);
     if (srv.head.tipo === 'rama' && !(srv.head.rama in srv.ramas)) srv.head = { tipo: 'rama', rama: destino };
     repo.seguimiento[k] = local;
-    if (!viejo) lineas.push(` * [nueva rama]      ${origen} -> ${destino}`);
+    if (!viejo) {
+      lineas.push(` * [nueva rama]      ${origen} -> ${destino}`);
+      const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+      if (destino !== defecto && url.startsWith('https://github.com/')) remotoAvisa.push('remote:', `remote: Create a pull request for '${destino}' on GitHub by visiting:`, `remote:      ${claveUrl(url)}/pull/new/${destino}`, 'remote:');
+    }
     else if (forzado) lineas.push(` + ${viejo}...${local} ${origen} -> ${destino} (actualización forzada)`);
     else lineas.push(`   ${viejo}..${local}  ${origen} -> ${destino}`);
     if (fijar && origen in repo.ramas) {
@@ -767,10 +936,11 @@ function push(repo: Repo, args: string[]): Resultado {
     }
   }
   if (!lineas.length) return ok(repo, 'Todo actualizado');
-  const salida = [`To ${url}`, ...lineas];
+  const salida = [...remotoAvisa, `To ${url}`, ...lineas];
   if (rechazos.length) {
     salida.push(`error: falló el push de algunas referencias a '${url}'`);
-    if (rechazos.includes('fetch')) salida.push("ayuda: Las actualizaciones fueron rechazadas porque el remoto contiene trabajo que\nayuda: no tienes localmente. Esto suele pasar cuando otro repositorio empujó\nayuda: a la misma referencia. Si quieres integrar los cambios remotos, usa\nayuda: 'git pull' antes de volver a hacer push.");
+    if (rechazos.every((x) => x === 'regla')) { /* GitHub ya explicó la regla */ }
+    else if (rechazos.includes('fetch')) salida.push("ayuda: Las actualizaciones fueron rechazadas porque el remoto contiene trabajo que\nayuda: no tienes localmente. Esto suele pasar cuando otro repositorio empujó\nayuda: a la misma referencia. Si quieres integrar los cambios remotos, usa\nayuda: 'git pull' antes de volver a hacer push.");
     else if (rechazos.includes('ff')) salida.push("ayuda: Las actualizaciones fueron rechazadas porque la punta de tu rama actual está\nayuda: detrás de su contraparte remota. Si quieres integrar los cambios remotos,\nayuda: usa 'git pull' antes de volver a hacer push.");
     else salida.push('ayuda: La rama remota cambió desde tu último fetch: alguien empujó algo que no viste.\nayuda: Trae los cambios con git fetch, revísalos y vuelve a intentarlo.');
     return falla(repo, salida.concat(despues).join('\n'));
@@ -1621,8 +1791,12 @@ function rebase(repo: Repo, args: string[], plan: string | null): Resultado {
   if (args.includes('--abort') || args.includes('--continue')) return falla(repo, 'fatal: no hay un rebase en progreso');
   if (repo.fusion) return falla(repo, 'error: hay una fusión a medias. Termínala o cancélala antes.');
   const interactivo = args.includes('-i') || args.includes('--interactive');
-  const refs = args.filter((a) => !a.startsWith('-'));
-  if (!refs.length) return falla(repo, 'uso: git rebase [-i] <rama-base> [<rama>]');
+  // --onto <nueva-base> <desde> [<rama>]: los commits de <rama> que no están en <desde>, sobre <nueva-base>
+  const io = args.indexOf('--onto');
+  const onto = io >= 0 ? args[io + 1] : undefined;
+  if (io >= 0 && !onto) return falla(repo, "error: la opción '--onto' requiere un valor");
+  const refs = args.filter((a, i) => !a.startsWith('-') && !(io >= 0 && i === io + 1));
+  if (!refs.length) return falla(repo, 'uso: git rebase [-i] [--onto <nueva-base>] <rama-base> [<rama>]');
   if (refs[1]) {
     const r = cambiar(repo, [refs[1]]);
     if (r.error) return r;
@@ -1631,19 +1805,21 @@ function rebase(repo: Repo, args: string[], plan: string | null): Resultado {
   if (repo.head.tipo !== 'rama') return falla(repo, 'fatal: este visualizador solo simula rebase estando en una rama');
   const rama = repo.head.rama;
   const actual = commitDeHead(repo);
-  const destino = resolverCommit(repo, refs[0]);
+  const desde = resolverCommit(repo, refs[0]);
+  const destino = onto ? resolverCommit(repo, onto) : desde;
   if (!actual) return falla(repo, 'fatal: tu rama actual no tiene commits todavía');
-  if (!destino) return falla(repo, `fatal: upstream inválido '${refs[0]}'`);
+  if (!desde) return falla(repo, `fatal: upstream inválido '${refs[0]}'`);
+  if (!destino) return falla(repo, `fatal: No existe tal referencia: '${onto}'`);
   const tocados = Object.keys({ ...repo.indice, ...arbolDeHead(repo) }).some((n) => repo.indice[n] !== arbolDeHead(repo)[n] || repo.trabajo[n] !== repo.indice[n]);
   if (tocados) return falla(repo, 'error: no se puede hacer rebase: tienes cambios sin confirmar.\nerror: por favor, confírmalos o guárdalos en un stash.');
   const respaldo = clonar(repo);
 
   // Commits propios de la rama: alcanzables desde ella pero no desde el destino, del más viejo al más nuevo
-  const delDestino = ancestros(repo, destino);
+  const delDestino = new Set([...ancestros(repo, destino), ...ancestros(repo, desde)]);
   const propios = [...ancestros(repo, actual)].filter((id) => !delDestino.has(id) && repo.commits[id].padres.length < 2)
     .sort((a, b) => repo.commits[a].orden - repo.commits[b].orden);
 
-  if (!interactivo && ancestros(repo, actual).has(destino)) return ok(repo, `La rama actual ${rama} está actualizada.`);
+  if (!interactivo && ancestros(repo, actual).has(destino) && (!onto || ancestros(repo, desde).has(destino))) return ok(repo, `La rama actual ${rama} está actualizada.`);
 
   let pasos: PasoPlan[];
   let mostrarPlan = '';
@@ -1661,7 +1837,7 @@ function rebase(repo: Repo, args: string[], plan: string | null): Resultado {
   let base = destino;
   let arbol = repo.commits[destino].arbol;
   const salidas: string[] = [];
-  const reflog: EntradaReflog[] = [{ id: destino, accion: `rebase (start): checkout ${refs[0]}` }];
+  const reflog: EntradaReflog[] = [{ id: destino, accion: `rebase (start): checkout ${onto ?? refs[0]}` }];
   let reescrito = false;
   for (const paso of pasos) {
     const c = repo.commits[paso.id];
@@ -1682,7 +1858,7 @@ function rebase(repo: Repo, args: string[], plan: string | null): Resultado {
     if (!reescrito && c.padres[0] === base && mensaje === c.mensaje) {
       base = paso.id; // no cambia nada: git lo deja tal cual
     } else {
-      if (iguales(nuevoArbol, arbol)) { salidas.push(`omitiendo ${paso.id}: su contenido ya está en ${refs[0]}`); continue; }
+      if (iguales(nuevoArbol, arbol)) { salidas.push(`omitiendo ${paso.id}: su contenido ya está en ${onto ?? refs[0]}`); continue; }
       base = nuevoCommit(repo, [base], mensaje, nuevoArbol);
       reescrito = true;
       reflog.unshift({ id: base, accion: `rebase (${paso.accion}): ${mensaje}` });

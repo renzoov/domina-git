@@ -1,7 +1,7 @@
 // Objetivos de una misión: condiciones sobre el estado del repositorio simulado.
 // Son datos (no funciones) para poder escribirlos en el MDX y mandarlos al navegador.
 
-import { ancestros, buscarServidor, diferencias, arbolDeHead, cambiosPreparados, commitDeHead, estadoTrabajo, resolverCommit, type Repo } from './motor.ts';
+import { ancestros, buscarServidor, conflictosDePr, diferencias, arbolDeHead, cambiosPreparados, commitDeHead, estadoTrabajo, resolverCommit, type Repo } from './motor.ts';
 
 export type Comprobacion =
   /** Commits alcanzables desde la rama (o HEAD) */
@@ -50,7 +50,9 @@ export type Comprobacion =
   /** La rama de seguimiento (origin/x) existe en tu repositorio, o ya no (tras podar) */
   | { tipo: 'seguimiento'; nombre: string; existe?: boolean }
   /** El issue #n de GitHub está abierto o cerrado (con ese motivo, si se da; con `porCommit`, cerrado por un commit) */
-  | { tipo: 'issue'; numero: number; estado: 'abierto' | 'cerrado'; motivo?: 'completado' | 'no planificado' | 'duplicado'; porCommit?: boolean };
+  | { tipo: 'issue'; numero: number; estado: 'abierto' | 'cerrado'; motivo?: 'completado' | 'no planificado' | 'duplicado'; porCommit?: boolean }
+  /** El PR #n de GitHub está en ese estado (con ese método de fusión, o con o sin conflictos, si se da) */
+  | { tipo: 'pr'; numero: number; estado: 'abierto' | 'fusionado' | 'cerrado'; metodo?: 'merge' | 'squash' | 'rebase'; conflictos?: boolean; base?: string };
 
 export interface Objetivo {
   /** Lo que ve el alumno (HTML simple) */
@@ -167,6 +169,14 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
     }
     case 'upstream': return repo.upstream?.[c.rama] === c.de;
     case 'seguimiento': return (c.nombre in (repo.seguimiento ?? {})) === (c.existe ?? true);
+    case 'pr': {
+      const srv = github(repo);
+      const pr = srv?.prs?.find((x) => x.n === c.numero);
+      if (!srv || !pr || pr.estado !== c.estado) return false;
+      if (c.metodo && pr.metodo !== c.metodo) return false;
+      if (c.base && pr.base !== c.base) return false;
+      return c.conflictos === undefined || (conflictosDePr(srv, pr).length > 0) === c.conflictos;
+    }
     case 'issue': {
       const i = github(repo)?.issues?.find((x) => x.n === c.numero);
       if (!i || i.estado !== c.estado) return false;

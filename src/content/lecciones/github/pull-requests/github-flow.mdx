@@ -1,0 +1,110 @@
+---
+titulo: 'GitHub Flow'
+bloque: github
+seccion: pull-requests
+tema: github-flow
+minutos: 11
+resumen: 'La forma de trabajar más común en GitHub: main siempre funciona, cada cambio va en su rama, se propone con un pull request, se revisa, se fusiona y se borra la rama.'
+intro: 'Hasta ahora subías tus commits directo a <code>main</code>. Funciona cuando trabajas sola o solo, pero en equipo nadie ve tu cambio antes de que llegue. <b>GitHub Flow</b> agrega un paso en el medio: el <b>pull request</b> (PR), una propuesta del tipo «quiero integrar mi rama en <code>main</code>, ¿la revisan?». Es la forma de trabajar de la mayoría de los proyectos en GitHub.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Arriba, debajo del grafo de GitHub, aparece el PR con su estado. Fíjate en que <code>main</code> en GitHub solo avanza cuando se fusiona el PR, nunca por un push directo.'
+comandos:
+  - comando: git switch -c <rama>
+    que: 'Crea la rama del cambio y te cambia a ella.'
+  - comando: git push -u origin <rama>
+    que: 'Sube la rama a GitHub. La respuesta trae el enlace para abrir el PR.'
+  - comando: gh pr create
+    que: 'Abre el PR de la rama actual desde la terminal.'
+  - comando: git branch -d <rama>
+    que: 'Borra la rama local cuando ya se fusionó.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-github-flow"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  ]}
+  inicio="El recetario está en GitHub. Vas a agregar la receta de causa con GitHub Flow."
+  pasos={[
+    { cmd: 'git switch -c causa', texto: '<b>1. Una rama</b> para el cambio, con un nombre que diga qué es.' },
+    { cmd: 'echo "Causa limeña" > causa.html', texto: '<b>2. Commits</b> en la rama: escribes la receta…' },
+    { cmd: 'git add causa.html', texto: '…la preparas…' },
+    { cmd: 'git commit -m "Añade la receta de causa"', texto: '…y la confirmas. Pueden ser uno o varios commits.' },
+    { cmd: 'git push -u origin causa', texto: 'Subes la rama. GitHub responde con el enlace para <b>abrir un pull request</b>.' },
+    { cmd: 'github: pr https://github.com/ana/recetario.git causa "Añade la receta de causa"', texto: '<b>3. El pull request</b>: «quiero integrar <code>causa</code> en <code>main</code>». Es el #1.' },
+    { cmd: 'github: review https://github.com/ana/recetario.git 1 --aprobar', texto: '<b>4. Revisión</b>: Luis lee los cambios y lo aprueba.' },
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1 --borrar-rama', texto: '<b>5. Fusionar</b>: el botón <b>Merge pull request</b> crea un commit de fusión en <code>main</code>. Después, <b>Delete branch</b> borra la rama en GitHub.' },
+    { cmd: 'git switch main', texto: 'En tu computadora, vuelves a <code>main</code>…' },
+    { cmd: 'git pull', texto: '…y traes la fusión.' },
+    { cmd: 'git branch -d causa', texto: '<b>6. Limpiar</b>: la rama ya está integrada, así que <code>-d</code> la borra sin quejarse.' },
+    { cmd: 'git fetch --prune', texto: 'Y <code>--prune</code> borra <code>origin/causa</code>, que quedó apuntando a una rama que ya no existe.' },
+  ]}
+/>
+
+## Las reglas
+
+GitHub Flow cabe en pocas reglas:
+
+1. **`main` siempre funciona.** Lo que está en `main` se puede publicar en cualquier momento.
+2. **Cada cambio, en su rama**, creada desde `main`, con un nombre que diga qué es: `causa`, `corrige-enlace-ceviche`, `12-fotos`.
+3. **Commits pequeños y subidos seguido**, para que el equipo vea en qué andas.
+4. **Un pull request** cuando quieras opinión o cuando esté listo. Se puede abrir temprano, como borrador.
+5. **Revisión**: alguien más lee el cambio. Si hay comentarios, sigues haciendo commits en la misma rama y el PR se actualiza solo.
+6. **Fusionar y borrar la rama.** Lo que llega a `main` ya fue revisado.
+
+## Por qué un PR y no un push a main
+
+- **Otra persona ve el cambio antes** de que llegue a `main`. Los errores se encuentran más baratos.
+- **Queda la conversación**: por qué se hizo así, qué se discutió. Dentro de un año, ese PR explica el commit.
+- **Las pruebas automáticas corren** sobre el PR antes de fusionar (lo verás en la línea Actions).
+- **Se puede exigir**: con una regla, GitHub rechaza los push directos a `main`. Lo vemos en [Proteger ramas](/github/pull-requests/proteger-ramas).
+
+<Nota titulo="¿Y si trabajo sola o solo?">
+
+GitHub Flow también sirve: el PR es un lugar para mirar tus cambios completos antes de integrarlos, y deja la historia ordenada por temas. Pero nadie te obliga: en un proyecto personal pequeño, subir directo a `main` está bien.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pr-flow-main"
+    pregunta="En GitHub Flow, ¿qué se promete sobre <code>main</code>?"
+    opciones={['Que siempre funciona: se puede publicar en cualquier momento', 'Que nadie hace commits nunca', 'Que tiene un commit por día', 'Que solo la persona dueña puede verla']}
+    correcta={0}
+    explicacion="Por eso los cambios llegan por PR, revisados."
+  />
+  <Opciones
+    id="pr-flow-comentarios"
+    pregunta="Te piden un cambio en el PR. ¿Qué haces?"
+    opciones={['Haces commits nuevos en la misma rama y los subes: el PR se actualiza solo', 'Cierras el PR y abres otro', 'Haces push directo a <code>main</code>', 'Borras la rama']}
+    correcta={0}
+    explicacion="El PR muestra siempre la rama tal como está en GitHub."
+  />
+  <Mision
+    id="pr-mision-rama"
+    titulo="Prepara tu primer PR"
+    enunciado="<p>Quieres agregar la receta de ají de gallina con GitHub Flow. Crea la rama <code>aji-de-gallina</code>, confirma en ella <code>aji.html</code> y súbela a GitHub para poder abrir el PR. <code>main</code> en GitHub no tiene que cambiar.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    ]}
+    objetivos={[
+      { que: 'La rama <code>aji-de-gallina</code> está en GitHub, con <code>aji.html</code>', comprobar: { tipo: 'github', rama: 'aji-de-gallina', contieneLocal: 'aji-de-gallina' } },
+      { que: '<code>aji.html</code> está confirmado en la rama', comprobar: { tipo: 'archivo', nombre: 'aji.html', donde: 'commit', rama: 'aji-de-gallina' } },
+      { que: '<code>main</code> en GitHub sigue sin <code>aji.html</code>', comprobar: { tipo: 'archivo', nombre: 'aji.html', donde: 'commit', rama: 'origin/main', existe: false } },
+      { que: 'Tu rama sigue a la de GitHub', comprobar: { tipo: 'upstream', rama: 'aji-de-gallina', de: 'origin/aji-de-gallina' } },
+    ]}
+    pista="<code>git switch -c aji-de-gallina</code>, crea y confirma el archivo, y <code>git push -u origin aji-de-gallina</code>."
+    solucion={['git switch -c aji-de-gallina', 'echo "Ají de gallina" > aji.html', 'git add .', 'git commit -m "Añade la receta de ají de gallina"', 'git push -u origin aji-de-gallina']}
+    explicacion="Con la rama en GitHub, el siguiente paso es abrir el PR: desde el enlace que te dio el push, desde la web o con <code>gh pr create</code>."
+  />
+</Ejercicios>

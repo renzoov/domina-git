@@ -1,0 +1,114 @@
+---
+titulo: 'Conflictos dentro de un PR'
+bloque: github
+seccion: pull-requests
+tema: conflictos-en-un-pr
+minutos: 12
+resumen: 'Qué hacer cuando un PR dice «This branch has conflicts that must be resolved»: resolverlo en tu computadora integrando main en tu rama (merge o rebase), o con el editor de conflictos de la web, y el botón Update branch.'
+intro: 'Abriste el PR el lunes. El martes, Luis fusionó otro PR que cambió las mismas líneas. El miércoles tu PR muestra un aviso gris: <b>This branch has conflicts that must be resolved</b>, y el botón de fusionar está apagado. No es un error tuyo: es lo que pasa cuando dos personas trabajan a la vez. Se resuelve como en la sección 4, pero en tu rama.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El PR marca el conflicto en rojo. Desaparece cuando tu rama, en GitHub, ya incluye lo último de <code>main</code> y tu resolución.'
+comandos:
+  - comando: git merge origin/main
+    que: 'Estando en tu rama: integra lo último de main. Si hay conflicto, lo resuelves y confirmas.'
+  - comando: git rebase origin/main
+    que: 'La alternativa: reescribe tu rama encima de main. Después hace falta <code>git push --force-with-lease</code>.'
+sintomas:
+  - sintoma: 'Resolví el conflicto pero el PR sigue diciendo que hay conflictos'
+    solucion: 'Falta subirlo: <code>git push</code> (o <code>git push --force-with-lease</code> si usaste rebase). El PR mira la rama en GitHub, no la tuya.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-conflicto-pr"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade el ceviche"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'git switch -c limon', 'echo "Ceviche con mucho limón" > ceviche.html', 'git commit -am "Más limón al ceviche"', 'git push -u origin limon',
+    'github: pr https://github.com/ana/recetario.git limon "Más limón al ceviche"',
+  ]}
+  inicio="Tu PR #1 cambia la línea del ceviche. Todavía se puede fusionar."
+  pasos={[
+    { cmd: 'github: edit https://github.com/ana/recetario.git ceviche.html "Ceviche con limón y ají" -m "Agrega ají al ceviche" --autor luis', texto: 'Luis cambia la misma línea en <code>main</code>. Tu PR ahora tiene un <b>conflicto</b> en <code>ceviche.html</code>.' },
+    { cmd: 'git fetch', texto: 'En tu computadora, en la rama <code>limon</code>: traes lo nuevo.' },
+    { cmd: 'git merge origin/main # falla', texto: 'Integras <code>main</code> en tu rama. El mismo conflicto que ve GitHub aparece aquí, con sus marcas.' },
+    { cmd: 'echo "Ceviche con mucho limón y ají" > ceviche.html', texto: 'Lo resuelves: te quedas con las dos ideas.' },
+    { cmd: 'git add ceviche.html', texto: 'Lo marcas como resuelto…' },
+    { cmd: 'git commit --no-edit', texto: '…y confirmas la fusión.' },
+    { cmd: 'git push', texto: 'Al subirlo, la rama del PR ya contiene <code>main</code> y la resolución: el conflicto desaparece.' },
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1 --squash', texto: 'Ahora se puede fusionar. Con squash, el commit de fusión intermedio ni siquiera llega a <code>main</code>.' },
+  ]}
+/>
+
+## Merge o rebase para ponerte al día
+
+Para traer `main` a tu rama hay dos caminos, los mismos de la línea Git:
+
+| Qué cambia | `git merge origin/main` | `git rebase origin/main` |
+| --- | --- | --- |
+| Tu historia | Se conserva, más un commit de fusión | Se reescribe encima de `main` |
+| Para subir | `git push` | `git push --force-with-lease` |
+| Si otra persona trabaja en tu rama | Sin problema | Hay que avisarle: su copia queda vieja |
+
+Si el PR se va a fusionar con **squash**, da igual: el commit de fusión intermedio no llega a `main`. Si el equipo prefiere historia lineal, rebase. Ante la duda, **merge**: no reescribe nada.
+
+## Resolver en la web
+
+Si el conflicto es simple, el PR ofrece **Resolve conflicts**: un editor en el navegador con las marcas `<<<<<<<`, `=======` y `>>>>>>>`. Editas, **Mark as resolved** y **Commit merge**. GitHub hace lo mismo que tú con `git merge origin/main`: un commit de fusión en tu rama. Después, `git pull` en tu computadora para traerlo.
+
+Para conflictos en varios archivos, o cuando hace falta probar el resultado, mejor en tu computadora.
+
+## Update branch
+
+Aunque no haya conflicto, un PR puede quedar **atrasado** respecto de `main`. Si el repositorio lo pide (*Require branches to be up to date*), aparece el botón **Update branch**, que integra `main` en tu rama desde la web. Su flecha ofrece **Update with rebase**. Como siempre que GitHub cambia tu rama: `git pull` antes de seguir trabajando.
+
+<Nota titulo="Menos conflictos" tipo="consejo">
+
+Los PR pequeños y que duran poco chocan menos. Un PR abierto tres semanas acumula conflictos; uno que se fusiona en un día, casi nunca.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pr-conflicto-donde"
+    pregunta="Tu PR tiene conflictos con <code>main</code>. ¿Dónde se resuelven, si lo haces en tu computadora?"
+    opciones={['En tu rama: integras <code>origin/main</code> en ella y subes la resolución', 'En <code>main</code>, con push directo', 'Cerrando el PR y abriendo otro', 'Borrando el archivo en conflicto']}
+    correcta={0}
+    explicacion="El PR se arregla cuando su rama, en GitHub, ya incluye <code>main</code> y tu resolución."
+  />
+  <Opciones
+    id="pr-conflicto-push"
+    pregunta="Resolviste el conflicto con <code>git rebase origin/main</code>. ¿Cómo subes la rama?"
+    opciones={['<code>git push --force-with-lease</code>', '<code>git push</code>: alcanza', '<code>git push --delete</code>', 'No hace falta subirla']}
+    correcta={0}
+    explicacion="El rebase reescribió tus commits: GitHub tiene los viejos y un push normal será rechazado."
+  />
+  <Mision
+    id="pr-mision-conflicto"
+    titulo="Destraba el PR"
+    enunciado="<p>Tu PR <b>#1</b> (rama <code>limon</code>) tiene un conflicto: Luis cambió en <code>main</code> la misma línea de <code>ceviche.html</code>. Integra <code>main</code> en tu rama, deja el archivo con el texto <code>Ceviche con mucho limón y ají</code> y sube la resolución, sin reescribir la historia.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade el ceviche"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'git switch -c limon', 'echo "Ceviche con mucho limón" > ceviche.html', 'git commit -am "Más limón al ceviche"', 'git push -u origin limon',
+      'github: pr https://github.com/ana/recetario.git limon "Más limón al ceviche"',
+      'github: edit https://github.com/ana/recetario.git ceviche.html "Ceviche con limón y ají" -m "Agrega ají al ceviche" --autor luis',
+    ]}
+    objetivos={[
+      { que: 'El PR #1 ya no tiene conflictos', comprobar: { tipo: 'pr', numero: 1, estado: 'abierto', conflictos: false } },
+      { que: 'En GitHub, <code>limon</code> tiene <code>ceviche.html</code> con el limón y el ají', comprobar: { tipo: 'archivo', nombre: 'ceviche.html', donde: 'commit', rama: 'origin/limon', contiene: 'Ceviche con mucho limón y ají' } },
+      { que: 'La rama tiene un commit de fusión (no se reescribió)', comprobar: { tipo: 'hay-fusion', rama: 'limon' } },
+      { que: 'Tu <code>limon</code> está igual que la de GitHub', comprobar: { tipo: 'sincronizada', rama: 'limon' } },
+    ]}
+    pista="<code>git fetch</code>, <code>git merge origin/main</code>, edita el archivo con <code>echo</code>, <code>git add</code>, <code>git commit</code> y <code>git push</code>."
+    solucion={['git fetch', 'git merge origin/main # falla', 'echo "Ceviche con mucho limón y ají" > ceviche.html', 'git add ceviche.html', 'git commit --no-edit', 'git push']}
+    explicacion="El conflicto del PR es un conflicto de Git como cualquier otro: se resuelve en la rama y se sube."
+  />
+</Ejercicios>

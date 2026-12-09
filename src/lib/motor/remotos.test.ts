@@ -206,3 +206,62 @@ test('issues: abrir, rama desde el issue, Closes #n solo al llegar a main, cerra
   r = t(r, [`github: reopen ${URL} 2`]);
   assert.ok(cumple(r, { tipo: 'issue', numero: 2, estado: 'abierto' }));
 });
+
+test('pull requests: abrir, fusionar de tres formas, Closes en la descripción y rama protegida', async () => {
+  const { cumple } = await import('./objetivos.ts');
+  const srv = (r: Repo) => r.servidor!['https://github.com/ana/recetario'];
+  const conRama = (r: Repo, rama: string, archivo: string) => t(r, ['git switch main', `git switch -c ${rama}`, `echo ${archivo} > ${archivo}.html`, 'git add .', `git commit -m "Añade ${archivo}"`, `echo más >> ${archivo}.html`, 'git add .', `git commit -m "Completa ${archivo}"`, `git push -u origin ${rama}`]);
+  let r = t(subido(), [`github: issue ${URL} "Falta la causa"`]);
+  r = conRama(r, 'causa', 'causa');
+  assert.match(ejecutar(r, 'git push').salida, /Todo actualizado/);
+  r = t(r, [`github: pr ${URL} causa "Añade la causa" --cuerpo "Closes #1"`]);
+  assert.equal(srv(r).prs![0].n, 2); // comparte numeración con el issue #1
+  const merge = t(r, [`github: merge ${URL} 2`]);
+  assert.equal(srv(merge).commits[srv(merge).ramas.main].padres.length, 2);
+  assert.equal(srv(merge).issues![0].estado, 'cerrado');
+  assert.ok(cumple(merge, { tipo: 'pr', numero: 2, estado: 'fusionado', metodo: 'merge' }));
+  const squash = t(r, [`github: merge ${URL} 2 --squash --borrar-rama`]);
+  const punta = srv(squash).commits[srv(squash).ramas.main];
+  assert.equal(punta.mensaje, 'Añade la causa (#2)');
+  assert.equal(punta.padres.length, 1);
+  assert.ok(!('causa' in srv(squash).ramas));
+  const rebase = t(r, [`github: merge ${URL} 2 --rebase`]);
+  assert.equal(srv(rebase).commits[srv(rebase).ramas.main].mensaje, 'Completa causa');
+  assert.notEqual(srv(rebase).ramas.main, srv(rebase).ramas.causa); // commits nuevos
+  // Rama protegida: push directo rechazado, por PR sí
+  let p = t(subido(), [`github: protect ${URL} main --aprobaciones 1`, 'echo x > x.html', 'git add .', 'git commit -m "Directo a main"']);
+  const res = ejecutar(p, 'git push');
+  assert.ok(res.error);
+  assert.match(res.salida, /GH013[\s\S]*Changes must be made through a pull request/);
+  p = t(p, ['git switch -c directo', 'git push -u origin directo', `github: pr ${URL} directo "Directo"`]);
+  assert.ok(ejecutar(p, `github: merge ${URL} 1`).error); // falta la aprobación
+  p = t(p, [`github: review ${URL} 1 --aprobar`, `github: merge ${URL} 1`]);
+  assert.ok(cumple(p, { tipo: 'pr', numero: 1, estado: 'fusionado' }));
+});
+
+test('PR con conflictos: no se fusiona hasta integrar main en la rama', async () => {
+  const { cumple } = await import('./objetivos.ts');
+  let r = t(subido(), ['git switch -c limon', 'echo "Ceviche con mucho limón" > index.html', 'git commit -am "Más limón"', 'git push -u origin limon', `github: pr ${URL} limon "Más limón"`,
+    `github: edit ${URL} index.html "Ceviche con ají" -m "Agrega ají" --autor luis`]);
+  assert.ok(cumple(r, { tipo: 'pr', numero: 1, estado: 'abierto', conflictos: true }));
+  assert.ok(ejecutar(r, `github: merge ${URL} 1`).error);
+  r = t(r, ['git fetch']);
+  r = ejecutar(r, 'git merge origin/main').repo; // conflicto, como en GitHub
+  r = t(r, ['echo "Ceviche con limón y ají" > index.html', 'git add .', 'git commit --no-edit', 'git push']);
+  assert.ok(cumple(r, { tipo: 'pr', numero: 1, estado: 'abierto', conflictos: false }));
+  r = t(r, [`github: merge ${URL} 1`]);
+  assert.ok(cumple(r, { tipo: 'pr', numero: 1, estado: 'fusionado' }));
+});
+
+test('PR apilados: squash del de abajo y rebase --onto del de arriba', async () => {
+  const { cumple } = await import('./objetivos.ts');
+  let r = t(subido(), ['git switch -c pagina', 'echo P > postres.html', 'git add .', 'git commit -m "Crea la página"', 'git push -u origin pagina', `github: pr ${URL} pagina "Página"`,
+    'git switch -c recetas', 'echo S > suspiro.html', 'git add .', 'git commit -m "Suspiro"', 'git push -u origin recetas', `github: pr ${URL} recetas "Recetas" --base pagina`,
+    `github: merge ${URL} 1 --squash --borrar-rama`]);
+  assert.equal(r.servidor!['https://github.com/ana/recetario'].prs![1].base, 'main');
+  r = t(r, ['git fetch', 'git rebase --onto origin/main pagina recetas', 'git push --force-with-lease']);
+  assert.equal(r.head.tipo === 'rama' && r.head.rama, 'recetas');
+  assert.ok(cumple(r, { tipo: 'contiene', rama: 'recetas', sobre: 'origin/main' }));
+  assert.ok(cumple(r, { tipo: 'commits', rama: 'recetas', exacto: 3 }));
+  assert.ok(cumple(r, { tipo: 'sincronizada', rama: 'recetas' }));
+});

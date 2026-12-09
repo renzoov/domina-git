@@ -2,7 +2,7 @@
 // Son funciones puras que devuelven texto, así el primer paso se dibuja en el servidor y los
 // demás en el navegador con el mismo código.
 
-import { alcanzables, buscarServidor, cambiosPreparados, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
+import { alcanzables, buscarServidor, cambiosPreparados, conflictosDePr, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
 
 /** Colores de línea por orden de creación de la rama (main, la segunda, la tercera…) */
 export const COLORES_LINEA = ['#F5A524', '#5B9DFF', '#45C08A', '#B48CF0', '#F25F5C', '#4FC3C8'];
@@ -287,13 +287,33 @@ export function dibujarGithub(repo: Repo, op: OpcionesDibujo = {}): string {
   return dibujarGrafo(g.srv, {
     ...op, sinHead: true, colores: repo.colores, vacio: 'Repositorio vacío',
     etiqueta: `GitHub, ${g.url}: ${ramas ? describir(g.srv).replace(/ HEAD [^.]*\.$/, '') : 'repositorio vacío, sin commits'}`,
-  }) + dibujarIssues(g.srv);
+  }) + dibujarIssues(g.srv) + dibujarPrs(g.srv);
+}
+
+/** Los pull requests: abiertos en verde (o gris si son borrador), fusionados en violeta, cerrados en rojo */
+function dibujarPrs(srv: Repo): string {
+  const prs = srv.prs ?? [];
+  if (!prs.length) return '';
+  const fila = (p: NonNullable<Repo['prs']>[number]) => {
+    const conflictos = p.estado === 'abierto' ? conflictosDePr(srv, p) : [];
+    const clase = p.estado === 'abierto' ? (p.borrador ? 'borrador' : 'abierto') : p.estado === 'fusionado' ? 'completado' : 'cerrado';
+    const metodo = { merge: 'merge', squash: 'squash', rebase: 'rebase' }[p.metodo ?? 'merge'];
+    const estado = p.estado === 'fusionado' ? `fusionado (${metodo})`
+      : p.estado === 'cerrado' ? 'cerrado'
+      : [p.borrador ? 'borrador' : 'abierto', p.revision === 'aprobado' ? 'aprobado' : p.revision === 'cambios' ? 'cambios pedidos' : '', conflictos.length ? `conflicto en ${conflictos.join(', ')}` : ''].filter(Boolean).join(' · ');
+    return `<li class="gh-issue gh-pr es-${clase}${conflictos.length ? ' con-conflicto' : ''}"><span class="gh-i-marca" aria-hidden="true"></span><span class="gh-i-texto"><span class="gh-i-n">#${p.n}</span> <span class="gh-i-titulo">${esc(p.titulo)}</span> <span class="gh-pr-ramas">${esc(p.rama)} → ${esc(p.base)}</span></span><span class="gh-i-estado">${esc(estado)}</span></li>`;
+  };
+  const reglas = Object.entries(srv.reglas ?? {}).map(([r, x]) => `<p class="gh-regla">Ruleset en <b>${esc(r)}</b>: solo por pull request${x.aprobaciones ? `, con ${x.aprobaciones} aprobación` : ''}</p>`).join('');
+  return `<div class="gh-issues"><p class="gh-issues-titulo">Pull requests</p><ul>${prs.map(fila).join('')}</ul>${reglas}</div>`;
 }
 
 /** Los issues del repositorio de GitHub, debajo de su grafo: abiertos en verde, cerrados en violeta o gris */
 function dibujarIssues(srv: Repo): string {
   const issues = srv.issues ?? [];
-  if (!issues.length) return '';
+  if (!issues.length) {
+    const reglas = srv.prs?.length ? '' : Object.entries(srv.reglas ?? {}).map(([r, x]) => `<p class="gh-regla">Ruleset en <b>${esc(r)}</b>: solo por pull request${x.aprobaciones ? `, con ${x.aprobaciones} aprobación` : ''}</p>`).join('');
+    return reglas ? `<div class="gh-issues">${reglas}</div>` : '';
+  }
   const fila = (i: NonNullable<Repo['issues']>[number]) => {
     const clase = i.estado === 'abierto' ? 'abierto' : i.motivo === 'completado' ? 'completado' : 'descartado';
     const estado = i.estado === 'abierto' ? 'abierto' : `cerrado, ${i.motivo}${i.cerradoPor ? ` por ${i.cerradoPor}` : ''}`;

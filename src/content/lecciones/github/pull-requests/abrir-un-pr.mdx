@@ -1,0 +1,154 @@
+---
+titulo: 'Abrir un buen PR'
+bloque: github
+seccion: pull-requests
+tema: abrir-un-pr
+minutos: 12
+resumen: 'Cómo abrir un pull request desde la web y con gh: base y compare, título, descripción, borradores, revisores, «Closes #n», y por qué un PR pequeño se revisa mejor.'
+intro: 'Un pull request es una petición de tiempo: le pides a otra persona que lea tu cambio. Un buen PR se lo hace fácil: es pequeño, dice qué cambia y por qué, y cuenta cómo probarlo. Un PR de 2.000 líneas sin descripción se queda semanas esperando, o se aprueba sin que nadie lo lea de verdad.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El PR nace como <b>borrador</b> y se marca como listo después. Cada push a la rama lo actualiza, sin abrir otro.'
+comandos:
+  - comando: gh pr create
+    que: 'Abre un PR de la rama actual. Con <code>--fill</code> toma título y descripción de los commits; con <code>--draft</code>, como borrador.'
+  - comando: gh pr ready
+    que: 'Marca como listo un PR en borrador.'
+  - comando: gh pr view --web
+    que: 'Abre en el navegador el PR de la rama actual.'
+sintomas:
+  - sintoma: 'GitHub dice «There isn’t anything to compare»'
+    solucion: 'La rama no tiene commits que no estén en la base. ¿Confirmaste y subiste con <code>git push</code>? ¿Elegiste bien la base y la rama a comparar?'
+  - sintoma: 'Mi PR muestra commits de otra persona que no son míos'
+    solucion: 'Tu rama nació de otra rama, no de <code>main</code>, o la base del PR no es la correcta. Revisa la base arriba del PR (<b>Edit</b> junto al título permite cambiarla).'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Abrirlo desde la web
+
+Después de subir una rama, GitHub muestra un aviso amarillo con el botón **Compare & pull request**. También está en **Pull requests → New pull request**, eligiendo las ramas.
+
+<PantallaWeb
+  url="github.com/ana/recetario/compare/main...causa"
+  titulo="Open a pull request"
+  campos={[
+    { etiqueta: 'base: main ← compare: causa', tipo: 'fila', nota: '<b>base</b> es la rama donde quieres integrar; <b>compare</b>, la que trae los cambios. Al lado, GitHub avisa si se puede fusionar sin conflictos (<i>Able to merge</i>).', clave: true },
+    { etiqueta: 'Add a title', valor: 'Añade la receta de causa', nota: 'Qué hace el PR, como un buen mensaje de commit.' },
+    { etiqueta: 'Add a description', valor: 'Closes #4 …', nota: 'Qué cambia, por qué y cómo probarlo. <code>Closes #4</code> cierra el issue al fusionar.', clave: true },
+    { etiqueta: 'Reviewers', tipo: 'fila', nota: 'A quién le pides la revisión: le llega una notificación.' },
+  ]}
+  boton="Create pull request ▾"
+  pie="La flecha del botón ofrece Create draft pull request: un borrador, que no se puede fusionar hasta marcarlo como listo."
+/>
+
+Debajo del formulario, GitHub muestra los commits y los archivos cambiados: revísalos antes de crear el PR. Es el momento de descubrir que se coló un archivo que no iba.
+
+## Con gh
+
+<Terminal codigo={`
+$ gh pr create --title "Añade la receta de causa" --body "Closes #4" --reviewer luis
+Creating pull request for causa into main in ana/recetario
+
+https://github.com/ana/recetario/pull/5
+`} />
+
+## Una buena descripción
+
+```markdown
+## Qué cambia
+Agrega la receta de causa limeña y la enlaza desde la portada.
+
+## Por qué
+La pidió la tía Rosa en el issue de recetas faltantes.
+Closes #4
+
+## Cómo probarlo
+Abre la portada y entra a «Causa».
+```
+
+Si cambia algo visible, una captura de pantalla vale más que un párrafo. Los repositorios pueden traer una plantilla para esto: el archivo `.github/pull_request_template.md`, que aparece escrito en cada PR nuevo, como las plantillas de issue que viste en la sección 10.
+
+## Pequeño se revisa mejor
+
+Un PR debería hacer **una cosa**. Si arreglas el enlace del ceviche y además reordenas todas las recetas, son dos PR. Uno pequeño se revisa con atención y se fusiona rápido; uno enorme se revisa por encima o no se revisa.
+
+## Borradores: abrir antes de terminar
+
+Un **borrador** (*draft*) dice «todavía no está listo, pero miren por dónde voy». Sirve para pedir opinión temprano o para que las pruebas automáticas corran mientras trabajas. Cuando termines, **Ready for review** (o `gh pr ready`).
+
+<Visualizador
+  id="viz-pr-borrador"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'git switch -c postres', 'echo "Suspiro limeño" > suspiro.html', 'git add .', 'git commit -m "Añade el suspiro limeño"', 'git push -u origin postres',
+  ]}
+  inicio="Hiciste la primera receta de postres y la subiste."
+  pasos={[
+    { cmd: 'github: pr https://github.com/ana/recetario.git postres "Sección de postres" --borrador', texto: 'Abres el PR como <b>borrador</b>: todavía faltan recetas, pero Luis ya puede opinar.' },
+    { cmd: 'echo "Mazamorra morada" > mazamorra.html', texto: 'Sigues trabajando en la misma rama…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade la mazamorra morada"', texto: '…con un commit más…' },
+    { cmd: 'git push', texto: '…y lo subes. No hace falta abrir otro PR: el #1 muestra la rama tal como está en GitHub, ahora con dos commits.' },
+    { cmd: 'github: ready https://github.com/ana/recetario.git 1', texto: 'Terminaste: <b>Ready for review</b>. Ahora sí se puede revisar y fusionar.' },
+  ]}
+/>
+
+<ConIA titulo="Descripciones escritas por IA">
+
+Un asistente puede escribir la descripción a partir del diff, y suele hacerlo bien con el «qué». El «por qué» casi nunca está en el código: agrégalo tú. Y si el PR lo escribió un asistente, revísalo como si fuera de otra persona antes de pedirle tiempo a alguien más.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="pr-base-compare"
+    pregunta="En un PR, ¿qué es la <b>base</b>?"
+    opciones={['La rama donde quieres integrar los cambios, normalmente <code>main</code>', 'La rama con tus cambios', 'El primer commit del repositorio', 'La persona que revisa']}
+    correcta={0}
+    explicacion="La rama con tus cambios es <i>compare</i> (o <i>head</i>)."
+  />
+  <Opciones
+    id="pr-pequeno"
+    pregunta="Arreglaste el enlace del ceviche y, de paso, renombraste todas las recetas. ¿Qué conviene?"
+    opciones={['Dos PR: uno para el enlace y otro para los nombres', 'Un PR con todo, así se revisa una sola vez', 'Push directo a <code>main</code>', 'Un PR por archivo']}
+    correcta={0}
+    explicacion="Un PR, una cosa: se revisa mejor y, si hay que deshacer algo, se deshace solo eso."
+  />
+  <EscribeComando
+    id="pr-escribe-draft"
+    enunciado="Con <code>gh</code>, abre un PR de la rama actual como borrador, tomando título y descripción de los commits."
+    respuestas={['gh pr create --draft --fill', 'gh pr create --fill --draft', 'gh pr create -d -f', 'gh pr create -f -d']}
+    pista="<code>gh pr create</code> con dos opciones: una para borrador y otra para completar desde los commits."
+    explicacion="Cuando termines, <code>gh pr ready</code> lo marca como listo."
+  />
+  <Mision
+    id="pr-mision-olvido"
+    titulo="Te faltó un archivo"
+    enunciado="<p>Abriste el PR <b>#1</b> con la rama <code>postres</code>, pero te olvidaste de la mazamorra. Confirma <code>mazamorra.html</code> en la misma rama y súbelo, para que el PR la incluya. No abras otra rama.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'git switch -c postres', 'echo "Suspiro limeño" > suspiro.html', 'git add .', 'git commit -m "Añade el suspiro limeño"', 'git push -u origin postres',
+      'github: pr https://github.com/ana/recetario.git postres "Sección de postres"',
+    ]}
+    objetivos={[
+      { que: 'La rama <code>postres</code> de GitHub tiene <code>mazamorra.html</code>', comprobar: { tipo: 'github', rama: 'postres', contieneLocal: 'postres' } },
+      { que: '<code>mazamorra.html</code> está confirmado en <code>postres</code>', comprobar: { tipo: 'archivo', nombre: 'mazamorra.html', donde: 'commit', rama: 'postres' } },
+      { que: 'El PR #1 sigue abierto', comprobar: { tipo: 'pr', numero: 1, estado: 'abierto' } },
+    ]}
+    pista="Estás en <code>postres</code>: crea el archivo, <code>git add</code>, <code>git commit</code> y <code>git push</code>."
+    solucion={['echo "Mazamorra morada" > mazamorra.html', 'git add .', 'git commit -m "Añade la mazamorra morada"', 'git push']}
+    explicacion="El PR apunta a la rama, no a commits sueltos: todo lo que subas a <code>postres</code> aparece en él."
+  />
+</Ejercicios>

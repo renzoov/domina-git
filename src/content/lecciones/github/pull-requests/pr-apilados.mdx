@@ -1,0 +1,136 @@
+---
+titulo: 'PR apilados'
+bloque: github
+seccion: pull-requests
+tema: pr-apilados
+minutos: 13
+resumen: 'Cómo partir un cambio grande en varios PR que dependen uno del otro: una rama encima de otra, PR con base en la rama anterior, qué pasa al fusionar el primero con squash y cómo arreglarlo con git rebase --onto.'
+intro: 'Quieres agregar la sección de postres: primero la página base, después las recetas. Un solo PR sería enorme. Esperar a que fusionen el primero para empezar el segundo te frena. La salida son los <b>PR apilados</b> (<i>stacked PRs</i>): el segundo nace de la rama del primero, y cada uno se revisa por separado.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Mira la base de cada PR: el #2 apunta a <code>pagina</code>, no a <code>main</code>. Y fíjate qué pasa cuando el #1 se fusiona con squash y su rama desaparece.'
+comandos:
+  - comando: git rebase --onto origin/main <rama-de-abajo> <rama-de-arriba>
+    que: 'Después de un squash: mueve solo los commits propios de la rama de arriba sobre main, dejando atrás los de la rama de abajo.'
+  - comando: gh pr create --base <rama-de-abajo>
+    que: 'Abre un PR que se compara con otra rama, no con main.'
+sintomas:
+  - sintoma: 'Mi segundo PR muestra también los commits del primero'
+    solucion: 'Su base es <code>main</code> en vez de la rama del primero. Cámbiala con <b>Edit</b> junto al título del PR, o abre el PR con <code>--base</code>.'
+  - sintoma: 'Después de fusionar el primero, el segundo trae commits repetidos o conflictos'
+    solucion: 'El primero se fusionó con squash: <code>main</code> tiene una copia y tu rama los originales. Usa <code>git rebase --onto origin/main &lt;rama-de-abajo&gt; &lt;tu-rama&gt;</code> y <code>git push --force-with-lease</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-apilados"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  ]}
+  inicio="Vas a agregar los postres en dos PR."
+  pasos={[
+    { cmd: 'git switch -c pagina', texto: 'Primera rama, desde <code>main</code>: la página de postres.' },
+    { cmd: 'echo "Postres de la familia" > postres.html', texto: 'Escribes la página…' },
+    { cmd: 'git add .', texto: '…la preparas…' },
+    { cmd: 'git commit -m "Crea la página de postres"', texto: '…y la confirmas.' },
+    { cmd: 'git push -u origin pagina', texto: '…y la subes.' },
+    { cmd: 'github: pr https://github.com/ana/recetario.git pagina "Página de postres"', texto: 'PR #1: <code>pagina</code> → <code>main</code>.' },
+    { cmd: 'git switch -c recetas', texto: 'Sin esperar la revisión: la segunda rama <b>nace de <code>pagina</code></b>, no de <code>main</code>.' },
+    { cmd: 'echo "Suspiro limeño" > suspiro.html', texto: 'La primera receta…' },
+    { cmd: 'git add .', texto: '…preparada…' },
+    { cmd: 'git commit -m "Añade el suspiro limeño"', texto: '…y confirmada: es el commit propio de <code>recetas</code>.' },
+    { cmd: 'git push -u origin recetas', texto: '…y la subes.' },
+    { cmd: 'github: pr https://github.com/ana/recetario.git recetas "Recetas de postres" --base pagina', texto: 'PR #2: <code>recetas</code> → <b><code>pagina</code></b>. Así muestra solo el commit del suspiro, no el de la página.' },
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1 --squash --borrar-rama', texto: 'Luis fusiona el #1 con <b>squash</b> y borra <code>pagina</code>. GitHub cambia la base del #2 a <code>main</code>. Pero tu rama <code>recetas</code> todavía tiene el commit <b>original</b> de la página, y <code>main</code> tiene una <b>copia</b>.' },
+    { cmd: 'git fetch', texto: 'Traes el <code>main</code> nuevo.' },
+    { cmd: 'git rebase --onto origin/main pagina recetas', texto: '<code>--onto</code>: «toma los commits de <code>recetas</code> que no están en <code>pagina</code> y ponlos sobre <code>origin/main</code>». Solo viaja el suspiro; el commit viejo de la página se queda atrás.' },
+    { cmd: 'git push --force-with-lease', texto: 'Subes la rama reescrita. El PR #2 queda limpio: un commit, sobre el <code>main</code> actual.' },
+  ]}
+/>
+
+## Cómo se arma una pila
+
+1. Una rama desde `main` con la primera parte, y su PR contra `main`.
+2. Una rama desde la **primera rama**, con la segunda parte, y su PR con **base en la primera rama**.
+3. Y así: cada PR muestra solo sus propios commits, y quien revisa lee partes pequeñas.
+
+Si en la revisión del #1 te piden cambios, los haces en `pagina` y luego llevas esos cambios a `recetas` (con `git rebase pagina` estando en `recetas`, o con un merge).
+
+## Al fusionar, de abajo hacia arriba
+
+Primero se fusiona el #1, después el #2. Qué pasa con el #2 depende del método:
+
+- **Merge commit**: `main` recibe los commits originales de `pagina`. `recetas` ya los contiene, así que no hay nada que arreglar.
+- **Squash o rebase**: `main` recibe **copias**. `recetas` sigue llevando los originales, y el PR #2 los mostraría otra vez o tendría conflictos. Hace falta el `rebase --onto` del andén.
+
+Cuando se borra la rama de un PR fusionado, GitHub cambia solo la base de los PR que apuntaban a ella. Por eso el #2 pasa a apuntar a `main`.
+
+## Leer rebase --onto
+
+```
+git rebase --onto origin/main pagina recetas
+              └── nueva base ──┘ └ desde ┘ └ rama ┘
+```
+
+«Los commits de `recetas` que **no** están en `pagina`, ponlos encima de `origin/main`.» Necesitas que `pagina` siga existiendo **en tu computadora** como referencia de dónde cortar: no la borres hasta terminar.
+
+<Nota titulo="Herramientas para pilas">
+
+Si trabajas con pilas seguido, hay herramientas que automatizan el rebase de cada nivel, como Graphite o `git-town`. Por dentro hacen lo que viste: un `rebase --onto` por rama. Y Git, desde la versión 2.38, tiene `git rebase --update-refs`, que mueve las ramas intermedias al rebasar la de arriba.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pr-pila-base"
+    pregunta="La rama <code>recetas</code> nació de <code>pagina</code>. ¿Qué base le pones a su PR?"
+    opciones={['<code>pagina</code>, para que muestre solo sus propios commits', '<code>main</code>', '<code>recetas</code>', 'Da igual']}
+    correcta={0}
+    explicacion="Con base <code>main</code>, el PR mostraría también los commits de <code>pagina</code>."
+  />
+  <Opciones
+    id="pr-pila-squash"
+    pregunta="El PR de abajo se fusionó con squash. ¿Por qué el de arriba necesita arreglo?"
+    opciones={['Porque <code>main</code> tiene una copia de los commits de abajo y la rama de arriba todavía tiene los originales', 'Porque squash borra todas las ramas', 'Porque los PR apilados no se pueden fusionar', 'No necesita arreglo']}
+    correcta={0}
+    explicacion="Git no sabe que la copia y el original son el mismo cambio: hay que dejar atrás los originales con <code>rebase --onto</code>."
+  />
+  <EscribeComando
+    id="pr-escribe-onto"
+    enunciado="Pasa los commits propios de la rama <code>fotos</code> (que nació de <code>galeria</code>) encima de <code>origin/main</code>."
+    respuestas={['git rebase --onto origin/main galeria fotos']}
+    pista="<code>git rebase --onto</code>, la nueva base, desde dónde cortar y la rama."
+    explicacion="Solo viajan los commits de <code>fotos</code> que no están en <code>galeria</code>."
+  />
+  <Mision
+    id="pr-mision-pila"
+    titulo="Rearma la pila"
+    enunciado="<p>Tu PR de <code>pagina</code> se fusionó con <b>squash</b> y la rama se borró en GitHub. Tu rama <code>recetas</code>, que nació de <code>pagina</code>, todavía tiene el commit original de la página. Pásala encima del <code>main</code> nuevo, solo con su propio commit, y súbela.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'git switch -c pagina', 'echo "Postres de la familia" > postres.html', 'git add .', 'git commit -m "Crea la página de postres"', 'git push -u origin pagina',
+      'github: pr https://github.com/ana/recetario.git pagina "Página de postres"',
+      'git switch -c recetas', 'echo "Suspiro limeño" > suspiro.html', 'git add .', 'git commit -m "Añade el suspiro limeño"', 'git push -u origin recetas',
+      'github: pr https://github.com/ana/recetario.git recetas "Recetas de postres" --base pagina',
+      'github: merge https://github.com/ana/recetario.git 1 --squash --borrar-rama',
+    ]}
+    objetivos={[
+      { que: '<code>recetas</code> está encima del <code>main</code> nuevo, con el commit del squash «Página de postres (#1)»', comprobar: { tipo: 'mensaje', texto: 'Página de postres (#1)', rama: 'recetas' } },
+      { que: '<code>recetas</code> tiene solo tres commits: los dos de <code>main</code> y el suyo', comprobar: { tipo: 'commits', rama: 'recetas', exacto: 3 } },
+      { que: 'La rama <code>recetas</code> de GitHub está igual que la tuya', comprobar: { tipo: 'sincronizada', rama: 'recetas' } },
+      { que: 'El PR #2 ahora apunta a <code>main</code>', comprobar: { tipo: 'pr', numero: 2, estado: 'abierto', base: 'main' } },
+    ]}
+    pista="<code>git fetch</code>, <code>git rebase --onto origin/main pagina recetas</code> y <code>git push --force-with-lease</code>."
+    solucion={['git fetch', 'git rebase --onto origin/main pagina recetas', 'git push --force-with-lease']}
+    explicacion="Tu <code>pagina</code> local sirvió de marca para saber dónde cortar. Ahora sí puedes borrarla con <code>git branch -D pagina</code>."
+  />
+</Ejercicios>

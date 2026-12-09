@@ -1,0 +1,135 @@
+---
+titulo: 'Proteger ramas con rulesets'
+bloque: github
+seccion: pull-requests
+tema: proteger-ramas
+minutos: 12
+resumen: 'Cómo hacer que GitHub exija pull requests en main: rulesets, aprobaciones obligatorias, prohibir force push y borrado, y qué hacer cuando tu push directo es rechazado.'
+intro: 'GitHub Flow es un acuerdo: «a <code>main</code> solo se llega por PR». Un acuerdo se olvida un viernes a las seis de la tarde. Un <b>ruleset</b> lo convierte en regla: GitHub rechaza el push directo, exige revisión y no deja reescribir ni borrar la rama.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Debajo de GitHub aparece la regla activa. Mira cómo el push directo a <code>main</code> es rechazado, y cómo el mismo commit llega por otro camino: una rama y un PR.'
+comandos:
+  - comando: git switch -c <rama>
+    que: 'Si tu push a main fue rechazado: crea una rama donde estás, con tu commit adentro.'
+  - comando: git reset --hard origin/main
+    que: 'Ya en <code>main</code>, la deja igual que la de GitHub (tu commit sigue a salvo en la rama nueva).'
+    antidoto: '<code>git reset --hard ORIG_HEAD</code>, justo después'
+sintomas:
+  - sintoma: '<code>remote: error: GH013: Repository rule violations found for refs/heads/main</code>'
+    solucion: 'La rama está protegida: tu commit tiene que llegar por PR. Pásalo a una rama nueva (<code>git switch -c</code>), súbela y abre el PR; luego deja tu <code>main</code> como el de GitHub con <code>git reset --hard origin/main</code>.'
+  - sintoma: 'El PR dice «Merging is blocked»'
+    solucion: 'Falta lo que pide la regla: una aprobación, que pasen las pruebas o resolver las conversaciones. GitHub muestra en el PR qué falta.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Crear un ruleset
+
+En **Settings → Rules → Rulesets → New ruleset → New branch ruleset**:
+
+<PantallaWeb
+  url="github.com/ana/recetario/settings/rules/new"
+  titulo="New branch ruleset"
+  campos={[
+    { etiqueta: 'Ruleset Name', valor: 'Proteger main' },
+    { etiqueta: 'Enforcement status', tipo: 'fila', nota: '<b>Active</b> para que se aplique. <i>Disabled</i> la guarda sin aplicarla.', clave: true },
+    { etiqueta: 'Target branches', tipo: 'fila', nota: '<b>Add target → Include default branch</b>: se aplica a <code>main</code>.', clave: true },
+    { etiqueta: 'Restrict deletions', tipo: 'casilla', marcado: true, nota: 'Nadie puede borrar la rama.' },
+    { etiqueta: 'Require a pull request before merging', tipo: 'casilla', marcado: true, nota: 'Se acabaron los push directos. Adentro: <b>Required approvals</b>, cuántas aprobaciones hacen falta.', clave: true },
+    { etiqueta: 'Require status checks to pass', tipo: 'casilla', nota: 'Que las pruebas automáticas pasen antes de fusionar (línea Actions).' },
+    { etiqueta: 'Block force pushes', tipo: 'casilla', marcado: true, nota: 'Nadie puede reescribir la historia de la rama.' },
+  ]}
+  boton="Create"
+  pie="Hay más reglas: historia lineal, commits firmados, resolver todas las conversaciones… Se pueden sumar después."
+/>
+
+**Bypass list**: personas o equipos que pueden saltarse la regla. Déjala vacía salvo que sepas para qué la quieres: la persona administradora también se equivoca un viernes a las seis.
+
+Los rulesets son la versión nueva de las **branch protection rules** (en Settings → Branches). Hacen lo mismo y más: se pueden tener varios a la vez y ver si se están cumpliendo. Si un repositorio viejo usa las clásicas, siguen funcionando.
+
+## Cuando tu push es rechazado
+
+<Visualizador
+  id="viz-ruleset"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'github: protect https://github.com/ana/recetario.git main --aprobaciones 1',
+  ]}
+  inicio="main tiene un ruleset: solo por PR, con una aprobación. Pero la costumbre…"
+  pasos={[
+    { cmd: 'echo "Ceviche" > ceviche.html', texto: 'Escribes el ceviche directo en <code>main</code>…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade la receta de ceviche"', texto: '…y confirmas en <code>main</code>, como antes.' },
+    { cmd: 'git push # falla', texto: 'GitHub lo rechaza: <b>GH013</b>, <i>Changes must be made through a pull request</i>. Tu commit sigue a salvo en tu computadora.' },
+    { cmd: 'git switch -c ceviche', texto: 'Arreglo: una rama nueva <b>donde estás</b>. Ya contiene tu commit.' },
+    { cmd: 'git push -u origin ceviche', texto: 'La subes: las ramas nuevas no tienen regla.' },
+    { cmd: 'git switch main', texto: 'Vuelves a <code>main</code>, que todavía tiene el commit de más…' },
+    { cmd: 'git reset --hard origin/main', texto: '…y la dejas como la de GitHub. El commit no se pierde: está en <code>ceviche</code>.' },
+    { cmd: 'github: pr https://github.com/ana/recetario.git ceviche "Añade la receta de ceviche"', texto: 'Abres el PR.' },
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1 # falla', texto: 'Si intentas fusionarlo ya: <b>Merging is blocked</b>. Falta la aprobación.' },
+    { cmd: 'github: review https://github.com/ana/recetario.git 1 --aprobar', texto: 'Luis lo revisa y aprueba…' },
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1', texto: '…y ahora sí se fusiona. El ceviche llegó a <code>main</code> por el camino que pide la regla.' },
+  ]}
+/>
+
+El mensaje completo se ve así:
+
+<Terminal codigo={`
+$ git push
+remote: error: GH013: Repository rule violations found for refs/heads/main.
+remote: - Changes must be made through a pull request.
+To https://github.com/ana/recetario.git
+ ! [remote rejected] main -> main (push declined due to repository rule violations)
+error: falló el push de algunas referencias a 'https://github.com/ana/recetario.git'
+`} />
+
+<Nota titulo="Las reglas en planes gratuitos">
+
+En repositorios **públicos**, los rulesets funcionan con cualquier plan. En repositorios **privados** de cuentas gratuitas, GitHub no los aplica: hace falta un plan de pago. Revisa los planes vigentes en la documentación de GitHub.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="pr-reglas-gh013"
+    pregunta="Tu <code>git push</code> a <code>main</code> responde <code>GH013 … Changes must be made through a pull request</code>. ¿Qué pasó con tu commit?"
+    opciones={['Sigue en tu computadora: GitHub no lo aceptó', 'Se borró', 'Llegó a GitHub igual', 'Se convirtió en un PR automáticamente']}
+    correcta={0}
+    explicacion="Un push rechazado no cambia nada en tu repositorio. Pasa el commit a una rama y abre un PR."
+  />
+  <Opciones
+    id="pr-reglas-force"
+    pregunta="¿Qué regla evita que alguien reescriba la historia de <code>main</code> con <code>git push --force</code>?"
+    opciones={['Block force pushes', 'Restrict deletions', 'Required approvals', 'Require status checks to pass']}
+    correcta={0}
+    explicacion="Bloquea cualquier push que no sea un avance de la historia."
+  />
+  <Mision
+    id="pr-mision-ruleset"
+    titulo="Rechazado por la regla"
+    enunciado="<p><code>main</code> está protegida y tu push fue rechazado: el commit del ají de gallina está solo en tu <code>main</code>. Llévalo a una rama <code>aji</code>, súbela a GitHub y deja tu <code>main</code> igual que el de GitHub.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'github: protect https://github.com/ana/recetario.git main',
+      'echo "Ají de gallina" > aji.html', 'git add .', 'git commit -m "Añade la receta de ají de gallina"',
+    ]}
+    objetivos={[
+      { que: 'La rama <code>aji</code> está en GitHub con tu commit', comprobar: { tipo: 'github', rama: 'aji', mensaje: 'ají de gallina' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'Tu <code>main</code> ya no tiene el commit del ají', comprobar: { tipo: 'archivo', nombre: 'aji.html', donde: 'commit', rama: 'main', existe: false } },
+    ]}
+    pista="<code>git switch -c aji</code>, <code>git push -u origin aji</code>, <code>git switch main</code> y <code>git reset --hard origin/main</code>."
+    solucion={['git switch -c aji', 'git push -u origin aji', 'git switch main', 'git reset --hard origin/main']}
+    explicacion="El commit ya estaba hecho: solo había que ponerle una rama y devolver <code>main</code> a su lugar. Ahora falta abrir el PR."
+  />
+</Ejercicios>
