@@ -38,7 +38,7 @@ const proxima = recorrido[pos + 1] ?? null;
 const siguiente = proxima && publicadas.has(proxima.ruta) ? proxima : null;
 const urlReporte = reportarLeccion(aqui, d.titulo);
 // Al final de un reto: el escenario de la sección, para practicar en la terminal de verdad
-const escenario = d.reto && d.bloque === 'git' ? escenarioDeSeccion(s.n) : undefined;
+const escenario = d.reto ? escenarioDeSeccion(s.n) : undefined;
 ---
 <Base titulo={`${d.titulo} · domina.git`} descripcion={d.resumen} bloque={d.bloque}>
   <MenuLinea slot="lado" b={b} seccion={s.slug} aqui={aqui} />

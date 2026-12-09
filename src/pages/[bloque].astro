@@ -24,8 +24,8 @@ const primera = b.secciones.flatMap((s) => s.lecciones.map((l) => ruta(b.slug, s
   <main id="contenido" class="linea" style={`--color:${b.color}`} tabindex="-1">
     <p class="kicker"><span class="bala" aria-hidden="true">{BLOQUES.indexOf(b) + 1}</span>Línea {b.titulo}</p>
     <h1>Temario</h1>
-    <p class="lead">{b.secciones.length} secciones y {total} lecciones, de tu primera terminal a cómo funciona Git por dentro. Cada sección es una estación de la línea: hazlas en orden o salta a la que necesites. <span class="cuenta">{listas} de {total} lecciones publicadas.</span></p>
-    {primera && <a class="empezar" href={primera}>Empieza desde cero <span aria-hidden="true">→</span></a>}
+    <p class="lead">{b.secciones.length} secciones y {total} lecciones, {b.recorrido}. Cada sección es una estación de la línea: hazlas en orden o salta a la que necesites. <span class="cuenta">{listas} de {total} lecciones publicadas.</span></p>
+    {primera && <a class="empezar" href={primera}>{BLOQUES.indexOf(b) === 0 ? 'Empieza desde cero' : 'Empieza por la primera'} <span aria-hidden="true">→</span></a>}
 
     <ol class="secciones">
       {b.secciones.map((s) => {
@@ -39,7 +39,7 @@ const primera = b.secciones.flatMap((s) => s.lecciones.map((l) => ruta(b.slug, s
               <h2><span class="solo-lector">Sección {s.n}: </span>{s.titulo}</h2>
               <span class="s-datos">
                 {s.opcional && <span class="s-opc">opcional</span>}
-                {hechas > 0 ? `${hechas}/${s.lecciones.length}${min ? ` · ${min} min` : ''}` : 'en obras'}
+                {hechas > 0 ? `${hechas}/${s.lecciones.length}${min ? ` · ${min} min` : ''}` : 'próximamente'}
               </span>
             </header>
             <ol class="s-lecciones">

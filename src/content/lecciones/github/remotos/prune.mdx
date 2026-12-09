@@ -1,0 +1,140 @@
+---
+titulo: 'Limpiar ramas remotas: prune'
+bloque: github
+seccion: remotos
+tema: prune
+minutos: 9
+resumen: 'Cuando una rama se borra en GitHub, tu repositorio sigue guardando su foto (origin/rama). Cómo limpiarlas con git fetch --prune, cómo hacerlo automático y cómo borrar una rama en GitHub desde la terminal.'
+intro: 'Luis terminó los postres, los fusionó en <code>main</code> y borró la rama <code>postres</code> de GitHub. Pero en tu repositorio, <code>origin/postres</code> sigue ahí, como el cartel de una estación que ya cerró. Git no borra fotos por su cuenta: hay que pedírselo.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Después de que Luis borra <code>postres</code>, arriba ya no está, pero abajo el cartel <code>origin/postres</code> sigue. Un <code>git fetch</code> normal no lo quita; <code>git fetch --prune</code>, sí.'
+comandos:
+  - comando: git fetch --prune
+    que: 'Trae lo nuevo y además borra las ramas de seguimiento cuya rama ya no existe en GitHub.'
+  - comando: git config --global fetch.prune true
+    que: 'Que todos tus <code>git fetch</code> (y <code>git pull</code>) poden solos. Recomendado.'
+  - comando: git remote prune origin
+    que: 'Solo poda: borra las fotos de ramas que ya no existen en <code>origin</code>, sin traer nada.'
+  - comando: git push origin --delete <rama>
+    que: 'Borra una rama en GitHub desde la terminal.'
+    antidoto: 'Si todavía la tienes en tu repositorio: <code>git push -u origin &lt;rama&gt;</code> la vuelve a crear.'
+sintomas:
+  - sintoma: '<code>git branch -r</code> muestra ramas que ya no existen en GitHub'
+    solucion: 'Son fotos viejas. <code>git fetch --prune</code> las borra; para que no vuelva a pasar, <code>git config --global fetch.prune true</code>.'
+  - sintoma: '<code>git branch -vv</code> dice <code>[origin/postres: desaparecido]</code> (<i>gone</i>)'
+    solucion: 'Tu rama seguía a una rama remota que ya se borró. Si su trabajo ya está en <code>main</code>, bórrala con <code>git branch -d postres</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-prune"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'luis: git clone https://github.com/ana/recetario.git',
+    'luis: git switch -c postres', 'luis: echo "Suspiro limeño" > postres.html', 'luis: git add .', 'luis: git commit -m "Añade los postres"', 'luis: git push -u origin postres',
+    'git fetch', 'git switch postres', 'git switch main',
+  ]}
+  inicio="Luis subió la rama <code>postres</code> y tú la trajiste para revisarla: tienes tu rama <code>postres</code> y la foto <code>origin/postres</code>."
+  pasos={[
+    { cmd: 'luis: git switch main', texto: 'Luis da los postres por terminados y los lleva a <code>main</code>…' },
+    { cmd: 'luis: git merge postres', texto: '…' },
+    { cmd: 'luis: git push', texto: '…sube <code>main</code>…' },
+    { cmd: 'luis: git push origin --delete postres', texto: '…y borra la rama <code>postres</code> de GitHub. Arriba ya no está. Abajo, <code>origin/postres</code> sigue: tu repositorio no se enteró.' },
+    { cmd: 'git fetch', texto: 'Un fetch normal trae el avance de <code>main</code>, pero <b>no borra</b> fotos: <code>origin/postres</code> sigue ahí.' },
+    { cmd: 'git fetch --prune', texto: 'Con <code>--prune</code>, Git compara las fotos con las ramas que hay de verdad en GitHub y borra las que sobran: <code>[eliminada]</code>.' },
+    { cmd: 'git branch -vv', texto: 'Tu rama <code>postres</code> sigue existiendo (es tuya), pero su pareja <b>desapareció</b>.' },
+    { cmd: 'git pull', texto: 'Traes a tu <code>main</code> los postres que Luis fusionó…' },
+    { cmd: 'git branch -d postres', texto: '…y como ya están en <code>main</code>, puedes borrar tu rama <code>postres</code> sin perder nada.' },
+  ]}
+/>
+
+## Por qué quedan fotos viejas
+
+`git fetch` está pensado para **no borrar nunca nada** de tu repositorio por su cuenta. Si una rama desaparece de GitHub, tu foto `origin/postres` se queda, por si la necesitabas. Con el tiempo, en un equipo que trabaja con muchas ramas, `git branch -r` se llena de ramas que ya no existen.
+
+## Podar
+
+<Terminal codigo={`
+$ git fetch --prune
+Desde https://github.com/ana/recetario
+ - [eliminada]        (nada)     -> origin/postres
+`} />
+
+`--prune` (o `-p`) borra las fotos de las ramas que ya no están en GitHub. **Solo toca fotos** (`origin/…`), nunca tus ramas.
+
+Si solo quieres podar sin traer nada, `git remote prune origin` hace lo mismo.
+
+Lo más cómodo es que sea automático:
+
+<Terminal codigo={`
+$ git config --global fetch.prune true
+`} />
+
+Desde ahí, cada `git fetch` y cada `git pull` poda solos. Junto con `pull.rebase` y `rebase.autoStash`, es la tercera configuración que recomendamos para trabajar con GitHub.
+
+## Tus ramas locales, aparte
+
+Después de podar, `git branch -vv` te muestra qué ramas tuyas se quedaron sin pareja:
+
+<Terminal codigo={`
+$ git branch -vv
+* main    4b5c6d7 [origin/main] Merge branch 'postres'
+  postres 2a3b4c5 [origin/postres: desaparecido] Añade los postres
+`} />
+
+Es la señal de que esa rama ya cumplió su función. Asegúrate de que su trabajo está en `main` (haz `git pull` primero) y bórrala con `git branch -d postres`. Si `-d` se niega, es que tiene commits que `main` no tiene: revísalos antes de usar `-D`.
+
+## Borrar una rama en GitHub desde la terminal
+
+Normalmente las ramas se borran en la web, con el botón **Delete branch** que aparece al fusionar un *pull request* (sección 11). Desde la terminal:
+
+<Terminal codigo={`
+$ git push origin --delete postres
+To https://github.com/ana/recetario.git
+ - [eliminada]         postres
+`} />
+
+<Nota titulo="Borrar en GitHub no borra en las computadoras" tipo="consejo">
+
+Al borrar una rama en GitHub, cada persona del equipo sigue teniendo su foto `origin/postres` (hasta que pode) y su propia rama `postres` (hasta que la borre). Por eso conviene `fetch.prune true` en todas las computadoras.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="remotos-prune-que"
+    pregunta="Luis borró la rama <code>postres</code> de GitHub. Haces <code>git fetch</code> (sin más). ¿Qué pasa con <code>origin/postres</code> en tu repositorio?"
+    opciones={['Sigue ahí: fetch no borra fotos si no se lo pides', 'Desaparece', 'Pasa a apuntar a <code>main</code>', 'Git muestra un error']}
+    correcta={0}
+    explicacion="Hace falta <code>--prune</code>, o tener configurado <code>fetch.prune true</code>."
+  />
+  <Opciones
+    id="remotos-prune-local"
+    pregunta="¿Qué borra <code>git fetch --prune</code>?"
+    opciones={['Solo ramas de seguimiento (<code>origin/…</code>) cuya rama ya no existe en GitHub', 'Tus ramas locales ya fusionadas', 'Las ramas de GitHub sin commits nuevos', 'Los commits que nadie alcanza']}
+    correcta={0}
+    explicacion="Tus ramas son tuyas: <code>--prune</code> nunca las toca. Esas las borras tú con <code>git branch -d</code>."
+  />
+  <EscribeComando
+    id="remotos-escribe-prune-config"
+    enunciado="Configura Git, para todos tus repositorios, para que cada fetch pode solo las ramas remotas borradas."
+    respuestas={['git config --global fetch.prune true']}
+    pista="<code>git config --global</code>, la clave <code>fetch.prune</code> y el valor."
+    explicacion="Desde ahora, <code>git fetch</code> y <code>git pull</code> limpian solos las fotos viejas."
+  />
+  <EscribeComando
+    id="remotos-escribe-delete"
+    enunciado="Borra la rama <code>bebidas</code> en GitHub (el remoto <code>origin</code>) desde la terminal."
+    respuestas={['git push origin --delete bebidas', 'git push --delete origin bebidas', 'git push origin :bebidas']}
+    pista="Es un <code>git push</code> al remoto, con la opción de borrar."
+    explicacion="<code>git push origin --delete bebidas</code> borra la rama en GitHub; tu rama local, si la tienes, sigue ahí."
+  />
+</Ejercicios>

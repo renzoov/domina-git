@@ -4,13 +4,13 @@
 import Base from '../layouts/Base.astro';
 import MenuLinea from '../components/MenuLinea.astro';
 import Filtro from '../components/Filtro.astro';
-import { bloque, ruta } from '../data/temario';
-import { indiceDe } from '../data/indice';
+import { BLOQUES, bloque, ruta } from '../data/temario';
+import { indiceAbierto } from '../data/indice';
 import { glosario, idDe } from '../data/glosario.mjs';
 import '../styles/apoyo.css';
 
 const b = bloque('git')!;
-const lecciones = new Map((await indiceDe('git')).map((e) => [e.ruta, e]));
+const lecciones = new Map((await indiceAbierto()).map((e) => [e.ruta, e]));
 const ids = new Set(glosario.map((t) => idDe(t.termino)));
 const porId = new Map(glosario.map((t) => [idDe(t.termino), t]));
 
@@ -19,8 +19,10 @@ const terminos = [...glosario]
   .map((t) => {
     const id = idDe(t.termino);
     const ver = t.ver.map((v) => {
+      // 'seccion/tema': las secciones no se repiten entre líneas, así que la sección dice de qué línea es
       const [seccion, tema] = v.split('/');
-      const r = ruta('git', seccion, tema);
+      const linea = BLOQUES.find((x) => x.secciones.some((sec) => sec.slug === seccion));
+      const r = ruta(linea?.slug ?? 'git', seccion, tema);
       const l = lecciones.get(r);
       if (!l) throw new Error(`Glosario, «${t.termino}»: no existe la lección ${v}`);
       return { ruta: r, titulo: l.titulo };
@@ -38,7 +40,7 @@ const grupos = letras.map((letra) => ({ letra, items: terminos.filter((t) => t.l
 <Base titulo="Glosario de Git · domina.git" descripcion="Las palabras de Git explicadas en una o dos frases: commit, rama, HEAD, rebase, staging y todas las demás, con la lección donde se ven a fondo." bloque="git">
   <MenuLinea slot="lado" b={b} aqui="/glosario" />
   <main id="contenido" class="apoyo" tabindex="-1" data-pagefind-body data-pagefind-meta="seccion:Apoyo">
-    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <p class="apoyo-kicker">Apoyo</p>
     <h1 data-pagefind-meta="title">Glosario</h1>
     <p class="apoyo-lead">Las palabras de Git en una o dos frases, con su nombre en inglés (el que verás en la documentación y en los mensajes de error) y la lección donde se explican con calma.</p>
     <Filtro etiqueta="Filtrar el glosario" placeholder="Filtra: HEAD, staging, fusión…" total={terminos.length} unidad={['término', 'términos']} />

@@ -1,0 +1,128 @@
+---
+titulo: 'Cuenta y primer repositorio en GitHub'
+bloque: github
+seccion: remotos
+tema: cuenta-y-primer-repositorio
+minutos: 10
+resumen: 'Qué es GitHub y en qué se diferencia de Git, cómo crear tu cuenta y cómo crear un repositorio vacío para subir el recetario.'
+intro: 'Hasta ahora tu recetario vivía solo en tu computadora. Si se rompe el disco, se pierde, y nadie más puede trabajar en él. <b>GitHub</b> guarda una copia de tu repositorio en internet: un lugar donde subir tu historia y desde donde otros pueden bajarla.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Desde ahora el andén tiene dos pisos: <b>arriba, GitHub</b>; <b>abajo, tu computadora</b>. Al crear el repositorio en la web, arriba aparece un repositorio <b>vacío</b>. Tu recetario, abajo, ni se entera.'
+comandos:
+  - comando: git remote -v
+    que: 'Lista los remotos de tu repositorio y sus direcciones. Si no muestra nada, tu repositorio todavía no está conectado a ningún GitHub.'
+sintomas:
+  - sintoma: 'Creé el repositorio en GitHub y ahora no sé cómo subir lo que tengo'
+    solucion: 'Un repositorio recién creado está vacío: GitHub te muestra los comandos para conectarlo. Lo vemos paso a paso en <a href="/github/remotos/clone-remote-y-push">clone, remote y push -u</a>.'
+  - sintoma: 'Marqué «Add README» al crear el repositorio y ahora mi push es rechazado'
+    solucion: 'GitHub hizo un primer commit con el README y tu repositorio no lo tiene. Tráelo con <code>git pull --rebase origin main</code> (o <code>--allow-unrelated-histories</code> si Git se niega) y vuelve a subir. La próxima vez, deja el repositorio vacío.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-primer-repositorio"
+  preparacion={[
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+  ]}
+  inicio="Tu recetario tiene dos commits, solo en tu computadora. Arriba todavía no hay nada: no existe ningún repositorio en GitHub."
+  pasos={[
+    { cmd: 'github: new https://github.com/ana/recetario.git', texto: 'En la web de GitHub creas el repositorio <code>recetario</code>, sin marcar nada más. Arriba aparece un repositorio <b>vacío</b>: ni commits ni ramas.' },
+    { cmd: 'git remote -v', texto: 'Tu repositorio no muestra nada: todavía no sabe que existe ese GitHub. Son dos repositorios separados, y conectarlos es el tema de la lección 3.' },
+  ]}
+/>
+
+## Git no es GitHub
+
+Se confunden todo el tiempo, pero son cosas distintas:
+
+- **Git** es el programa que instalaste: guarda la historia de tu proyecto en la carpeta `.git`, en tu computadora. Funciona sin internet y sin cuenta.
+- **GitHub** es un sitio web que guarda repositorios de Git en internet. Le suma lo que Git no tiene: una página para cada proyecto, permisos, *issues*, *pull requests* y automatizaciones.
+
+Hay otros sitios que hacen lo mismo (GitLab, Bitbucket, Codeberg). Lo que aprendas de remotos en esta sección sirve igual en todos: los comandos son de Git, no de GitHub.
+
+Como Git es [distribuido](/glosario#sistema-distribuido), el repositorio de GitHub no es «el original»: es **otra copia completa**, con la que tú y tu equipo se ponen de acuerdo. A esa copia se le llama **remoto**.
+
+## Crear tu cuenta
+
+1. Entra a **github.com** y elige **Sign up**.
+2. Escribe tu correo, una contraseña y tu **username**: será parte de la dirección de todos tus repositorios (`github.com/tu-usuario/…`). Elige uno que puedas mostrar en tu CV.
+3. GitHub te envía un código al correo para confirmar la cuenta.
+
+<Nota titulo="Activa la verificación en dos pasos">
+
+GitHub pide la **verificación en dos pasos** (2FA) a quienes suben código. Cuando te lo pida, actívala con una app de autenticación del celular y **guarda los códigos de recuperación** en un lugar seguro: si pierdes el celular, son la única forma de volver a entrar.
+
+</Nota>
+
+## Crear el repositorio
+
+Arriba a la derecha, el botón **+** → **New repository**. Para subir un repositorio que ya tienes en tu computadora, como el recetario, llénalo así:
+
+<PantallaWeb
+  url="github.com/new"
+  titulo="Create a new repository"
+  campos={[
+    { etiqueta: 'Owner / Repository name', valor: 'ana / recetario', nota: 'El dueño es tu usuario; el nombre, el de tu proyecto. Juntos forman la dirección: <code>github.com/ana/recetario</code>.', clave: true },
+    { etiqueta: 'Description', valor: 'Las recetas de la familia', nota: 'Opcional.' },
+    { etiqueta: 'Public', tipo: 'opcion', marcado: true, nota: 'Cualquiera puede verlo (solo tú y quien invites pueden cambiarlo).' },
+    { etiqueta: 'Private', tipo: 'opcion', nota: 'Solo tú y quien invites pueden verlo.' },
+    { etiqueta: 'Add README', tipo: 'casilla', nota: '<b>Sin marcar.</b> Tu recetario ya tiene historia: si GitHub crea un primer commit propio, tu push chocará con él.', clave: true },
+    { etiqueta: 'Add .gitignore / Add license', tipo: 'casilla', nota: 'Tampoco: déjalos en <i>No .gitignore</i> y <i>No license</i>.' },
+  ]}
+  boton="Create repository"
+  pie="Un esquema, no una captura: los nombres de los campos y del botón son los que verás, pero el diseño de GitHub cambia a menudo."
+/>
+
+Al crearlo, GitHub te muestra una página casi vacía con una sección **Quick setup** y la dirección del repositorio, en dos formatos:
+
+<Terminal titulo="Las dos direcciones de tu repositorio" codigo={`
+# HTTPS: la que usaremos en el curso
+https://github.com/ana/recetario.git
+# SSH: si eliges claves SSH en la próxima lección
+git@github.com:ana/recetario.git
+`} />
+
+Más abajo verás los comandos para **«…or push an existing repository from the command line»**: son justo los que explicamos en la lección 3. No hace falta copiarlos todavía.
+
+<Nota titulo="¿Cuándo sí marcar «Add README»?" tipo="consejo">
+
+Cuando empiezas un proyecto **desde cero en GitHub**: lo creas con README y luego lo traes a tu computadora con `git clone`. Si el proyecto ya existe en tu computadora, crea el repositorio vacío.
+
+</Nota>
+
+## Público o privado
+
+Un repositorio **público** es tu vitrina: cualquiera puede leer el código y la historia completa, con cada commit. Por eso, antes de subir nada, revisa que no haya contraseñas ni claves en ningún commit (no solo en el último). Si las hay, la sección 5 te enseña a [reescribir la historia](/git/reescribir-la-historia/rebase-interactivo) antes de publicarla.
+
+Puedes cambiar la visibilidad más adelante, en **Settings → Danger Zone → Change visibility**.
+
+<Ejercicios>
+  <Opciones
+    id="remotos-git-o-github"
+    pregunta="¿Cuál de estas cosas puedes hacer con Git <b>sin</b> GitHub ni internet?"
+    opciones={['Hacer commits, crear ramas y fusionarlas', 'Nada: Git necesita una cuenta de GitHub', 'Solo ver la historia', 'Solo hacer commits, sin ramas']}
+    correcta={0}
+    explicacion="Git funciona entero en tu computadora. GitHub es un lugar para guardar una copia y colaborar."
+  />
+  <Opciones
+    id="remotos-readme"
+    pregunta="Vas a subir a GitHub un repositorio que ya tiene 10 commits en tu computadora. Al crear el repositorio en la web, ¿qué conviene?"
+    opciones={['Crearlo vacío: sin README, sin .gitignore y sin licencia', 'Marcar «Add README» para que no quede vacío', 'Marcar todo, así GitHub lo prepara', 'Da igual']}
+    correcta={0}
+    explicacion="Si GitHub crea su propio primer commit, las dos historias no tienen nada en común y tu primer push será rechazado."
+  />
+  <Opciones
+    id="remotos-publico"
+    pregunta="Tu repositorio es público. ¿Qué puede hacer cualquier persona?"
+    opciones={['Ver el código y toda su historia, y copiarlo', 'Hacer push a tu rama main', 'Borrar tus commits', 'Nada sin tu permiso']}
+    correcta={0}
+    explicacion="Público es «se puede leer». Para escribir en él hace falta que invites a esa persona como colaboradora."
+  />
+</Ejercicios>

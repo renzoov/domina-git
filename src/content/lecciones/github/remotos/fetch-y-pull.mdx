@@ -1,0 +1,206 @@
+---
+titulo: 'fetch y pull'
+bloque: github
+seccion: remotos
+tema: fetch-y-pull
+minutos: 15
+resumen: 'Traer lo que otros subieron: git fetch descarga sin tocar tu trabajo, git pull además lo integra. Las tres formas de integrar (merge, rebase o solo fast-forward) y la configuración que recomendamos.'
+intro: 'Luis subió una receta a GitHub. Tu repositorio no se entera solo: Git nunca habla con GitHub por su cuenta. Para traer lo nuevo hay dos comandos: <code>git fetch</code>, que solo <b>mira y descarga</b>, y <code>git pull</code>, que además lo <b>integra</b> en tu rama.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Después de <code>git fetch</code>, el commit de Luis aparece abajo, pero solo lo alcanza <code>origin/main</code>: tu <code>main</code> no se movió. Es <code>git pull</code> el que lleva tu <code>main</code> hasta ahí.'
+comandos:
+  - comando: git fetch
+    que: 'Descarga de <code>origin</code> los commits y ramas nuevos y actualiza <code>origin/main</code> y compañía. No toca tus ramas ni tus archivos.'
+  - comando: git pull
+    que: 'Hace <code>git fetch</code> y luego integra la rama remota en la tuya: avanzando (fast-forward), con un merge o con un rebase, según tu configuración.'
+    antidoto: 'Justo después: <code>git reset --hard ORIG_HEAD</code> devuelve tu rama a como estaba antes del pull (descarta lo que no hayas confirmado).'
+  - comando: git config --global pull.rebase true
+    que: 'Que <code>git pull</code> integre con rebase: tus commits locales se ponen encima de lo que trajiste, en línea recta. La configuración que recomendamos.'
+  - comando: git config --global rebase.autoStash true
+    que: 'Si tienes cambios sin confirmar, el rebase los guarda antes y los vuelve a poner al terminar, en vez de negarse.'
+  - comando: git pull --rebase
+    que: 'Un pull con rebase solo esta vez (<code>--no-rebase</code> para merge, <code>--ff-only</code> para solo avanzar).'
+sintomas:
+  - sintoma: '<code>fatal: Necesitas especificar cómo reconciliar las ramas divergentes</code> (<i>Need to specify how to reconcile divergent branches</i>)'
+    solucion: 'Tú y GitHub tienen commits distintos, y Git no sabe si fusionar o hacer rebase. Configúralo una vez: <code>git config --global pull.rebase true</code>, y repite <code>git pull</code>.'
+  - sintoma: 'Hice <code>git pull</code> y se abrió el editor con «Merge branch main of…»'
+    solucion: 'Tu pull está configurado (o elegido) como merge y creó un commit de fusión. Guarda y cierra el editor para aceptarlo. Si prefieres una historia en línea recta, configura <code>pull.rebase true</code>.'
+  - sintoma: '<code>git pull</code> se niega porque tengo cambios sin confirmar'
+    solucion: 'Confírmalos, guárdalos con <code>git stash</code>, o configura <code>git config --global rebase.autoStash true</code> para que el pull con rebase los guarde y los devuelva solo.'
+  - sintoma: 'Conflicto en medio de un <code>git pull</code> con rebase'
+    solucion: 'Resuelve el archivo como cualquier conflicto, <code>git add</code> y <code>git rebase --continue</code>. Para volver atrás: <code>git rebase --abort</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-fetch-pull"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'luis: git clone https://github.com/ana/recetario.git',
+  ]}
+  inicio="Tu recetario y GitHub están iguales. Luis ya clonó el repositorio en su computadora."
+  pasos={[
+    { cmd: 'luis: echo "Ají de gallina" > aji.html', texto: 'Luis añade una receta en su computadora…' },
+    { cmd: 'luis: git add .', texto: '…' },
+    { cmd: 'luis: git commit -m "Añade la receta de ají de gallina"', texto: '…la confirma…' },
+    { cmd: 'luis: git push', texto: '…y la sube. Arriba, GitHub tiene un commit nuevo. Abajo, tu repositorio no cambió.' },
+    { cmd: 'git status', texto: '«Tu rama está actualizada»… ¡pero no lo está! <code>git status</code> compara con <code>origin/main</code>, que es lo que tu repositorio <b>recuerda</b> de GitHub, y ese recuerdo es viejo.' },
+    { cmd: 'git fetch', texto: '<code>git fetch</code> pregunta a GitHub qué hay de nuevo y lo descarga. El commit de Luis aparece abajo, alcanzado solo por <code>origin/main</code>. Tu <code>main</code> y tus archivos siguen igual.' },
+    { cmd: 'git status', texto: 'Ahora sí: vas 1 commit <b>detrás</b> y «puede ser avanzada rápido»: tú no tienes nada propio, así que basta con adelantar <code>main</code>.' },
+    { cmd: 'git pull', texto: '<code>git pull</code> trae (ya no había nada más) e integra: un fast-forward. Tu <code>main</code> llega al commit de Luis y <code>aji.html</code> aparece en tu carpeta.' },
+  ]}
+/>
+
+## fetch: mirar sin tocar
+
+<Terminal codigo={`
+$ git fetch
+Desde https://github.com/ana/recetario
+   3f1c2d4..8a9b0c1  main       -> origin/main
+`} />
+
+`git fetch` descarga los commits nuevos de GitHub y **mueve tus ramas de seguimiento** (`origin/main`). Nada más: tu rama `main`, tu staging y tus archivos quedan igual. Por eso siempre es seguro.
+
+Después de un fetch puedes **mirar** antes de decidir:
+
+<Terminal codigo={`
+$ git log --oneline main..origin/main
+8a9b0c1 (origin/main) Añade la receta de ají de gallina
+$ git diff main origin/main
+`} />
+
+`main..origin/main` se lee «lo que tiene `origin/main` y `main` no»: lo que te falta.
+
+## pull: traer e integrar
+
+**`git pull` = `git fetch` + integrar** `origin/main` en tu `main`. Cómo integra depende de la situación:
+
+- **Si tú no tienes commits propios**, basta con adelantar tu rama: un [fast-forward](/git/ramas/fast-forward). No hay nada que decidir.
+- **Si los dos tienen commits** (tú confirmaste algo y Luis subió otra cosa), las historias **divergieron** y hay que combinarlas. Aquí Git necesita que elijas cómo.
+
+## Ramas divergentes: las tres formas de integrar
+
+La primera vez que pase, Git se detiene y te pide elegir:
+
+<Terminal codigo={`
+$ git pull
+ayuda: Tienes ramas divergentes y necesitas especificar cómo reconciliarlas.
+ayuda: Puedes hacerlo ejecutando uno de los siguientes comandos antes de
+ayuda: tu próximo pull:
+ayuda:
+ayuda:   git config pull.rebase false  # fusionar (merge)
+ayuda:   git config pull.rebase true   # rebase
+ayuda:   git config pull.ff only       # solo avance rápido (fast-forward)
+fatal: Necesitas especificar cómo reconciliar las ramas divergentes.
+`} />
+
+| Configuración | Qué hace | Cómo queda la historia |
+| --- | --- | --- |
+| `pull.rebase false` | Un [commit de fusión](/git/ramas/commit-de-fusion) une tu trabajo con el de GitHub. | Con un «Merge branch 'main' of…» cada vez que pasa. |
+| `pull.rebase true` | Un [rebase](/git/reescribir-la-historia/rebase): tus commits locales se rehacen encima de lo que trajiste. | En línea recta, como si hubieras empezado después. |
+| `pull.ff only` | Solo acepta avanzar. Si hay divergencia, se niega y decides tú a mano. | La que tú elijas en cada caso. |
+
+<Visualizador
+  id="viz-pull-divergen"
+  titulo="Pull con ramas divergentes"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'luis: git clone https://github.com/ana/recetario.git',
+    'luis: echo "Ají de gallina" > aji.html', 'luis: git add .', 'luis: git commit -m "Añade la receta de ají de gallina"', 'luis: git push',
+    'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+  ]}
+  inicio="Luis subió el ají de gallina. Tú, sin saberlo, confirmaste la causa. Las dos historias se separaron después del primer commit."
+  pasos={[
+    { cmd: 'git pull # falla', texto: 'Git trae el commit de Luis (mira <code>origin/main</code> abajo, en su propia fila) y se detiene: las ramas divergieron y no le dijiste cómo integrarlas.' },
+    { cmd: 'git config --global pull.rebase true', texto: 'Eliges rebase, una sola vez para todos tus repositorios.' },
+    { cmd: 'git pull', texto: 'Tu commit de la causa se rehace <b>encima</b> del de Luis: otro hash, la misma receta. El commit viejo queda apagado, sin rama. La historia sigue en línea recta.' },
+    { cmd: 'git push', texto: 'Como ahora tu <code>main</code> contiene todo lo de GitHub, el push pasa sin problemas.' },
+  ]}
+/>
+
+## Lo que recomendamos
+
+<Terminal codigo={`
+$ git config --global pull.rebase true
+$ git config --global rebase.autoStash true
+`} />
+
+- **`pull.rebase true`**: la historia queda en línea recta y fácil de leer, sin un commit de fusión cada vez que alguien sube algo antes que tú. Y no rompe la [regla de oro](/git/reescribir-la-historia/regla-de-oro): solo se reescriben **tus commits que aún no subiste**, que nadie más tiene.
+- **`rebase.autoStash true`**: si tienes cambios a medias sin confirmar, el pull los guarda en el [stash](/git/herramientas/stash) antes y los devuelve al terminar, en vez de negarse.
+
+Es una preferencia, no una ley: muchos equipos usan merge y les va bien. Lo importante es **elegir una**, para que Git no tenga que preguntarte.
+
+<Nota titulo="Si hay conflicto durante el pull" tipo="cuidado">
+
+Con rebase, un conflicto se resuelve igual que en la [sección 5](/git/reescribir-la-historia/rebase): editas el archivo, `git add archivo` y **`git rebase --continue`**. Si te enredas, `git rebase --abort` deja todo como antes del pull. Con merge, es un [conflicto de fusión](/git/ramas/conflictos) de siempre: editas, `git add` y `git commit`.
+
+</Nota>
+
+<ConIA titulo="Pide el fetch antes que el pull">
+
+Cuando le pidas a un asistente de código que «actualice el repo», pídele primero `git fetch` y que te muestre `git log --oneline main..origin/main`. Así ves qué va a entrar antes de integrarlo, y no te enteras después de que un pull fusionó o rebasó algo inesperado.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="remotos-fetch-que"
+    pregunta="Ejecutas <code>git fetch</code> y llega un commit nuevo. ¿Qué cambió en tu repositorio?"
+    opciones={['Se movió <code>origin/main</code>; tu <code>main</code> y tus archivos siguen igual', 'Tus archivos ya tienen los cambios', 'Se creó un commit de fusión', 'Nada: fetch solo muestra información']}
+    correcta={0}
+    explicacion="fetch descarga y actualiza las ramas de seguimiento. Integrar es trabajo de <code>pull</code> (o de un merge o rebase que hagas tú)."
+  />
+  <Opciones
+    id="remotos-status-viejo"
+    pregunta="Luis subió un commit hace una hora. Tú no hiciste fetch. ¿Qué dice <code>git status</code>?"
+    opciones={['«Tu rama está actualizada»: compara con un <code>origin/main</code> viejo', '«Tu rama está detrás por 1 commit»', 'Un error de conexión', '«Han divergido»']}
+    correcta={0}
+    explicacion="<code>git status</code> no se conecta a GitHub: compara con lo que tu repositorio recuerda. Para que sepa la verdad, primero <code>git fetch</code>."
+  />
+  <Opciones
+    id="remotos-pull-modos"
+    pregunta="Con <code>pull.rebase true</code> y ramas divergentes, ¿qué hace <code>git pull</code>?"
+    opciones={['Rehace tus commits locales encima de los que trajo', 'Crea un commit de fusión', 'Se niega', 'Borra tus commits locales']}
+    correcta={0}
+    explicacion="Tus commits cambian de hash (son nuevos) pero mantienen sus cambios. Como nadie más los tenía, no rompe nada."
+  />
+  <EscribeComando
+    id="remotos-escribe-pull-rebase"
+    enunciado="Configura Git, para todos tus repositorios, para que <code>git pull</code> integre con rebase."
+    respuestas={['git config --global pull.rebase true']}
+    pista="<code>git config --global</code>, la clave <code>pull.rebase</code> y el valor."
+    explicacion="Desde ahora, <code>git pull</code> con ramas divergentes hará rebase sin preguntar."
+  />
+  <Mision
+    id="remotos-mision-ponte-al-dia"
+    titulo="Ponte al día"
+    enunciado="<p>Luis subió dos recetas a GitHub mientras tú no mirabas. Trae su trabajo a tu <code>main</code> para tener todo lo que hay en GitHub.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'luis: git clone https://github.com/ana/recetario.git',
+      'luis: echo "Ají de gallina" > aji.html', 'luis: git add .', 'luis: git commit -m "Añade la receta de ají de gallina"',
+      'luis: echo "Suspiro limeño" > postres.html', 'luis: git add .', 'luis: git commit -m "Añade los postres"', 'luis: git push',
+    ]}
+    objetivos={[
+      { que: 'Tu <code>main</code>, <code>origin/main</code> y el <code>main</code> de GitHub están en el mismo commit', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: '<code>postres.html</code> está en tu carpeta', comprobar: { tipo: 'archivo', nombre: 'postres.html', donde: 'trabajo' } },
+    ]}
+    pista="Puedes mirar primero con <code>git fetch</code> y <code>git status</code>, y luego integrar con <code>git pull</code>. O directamente <code>git pull</code>."
+    solucion={['git fetch', 'git status', 'git pull']}
+    explicacion="Como no tenías commits propios, fue un fast-forward: tu <code>main</code> solo avanzó hasta donde está GitHub."
+  />
+</Ejercicios>

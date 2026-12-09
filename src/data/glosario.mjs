@@ -4,7 +4,7 @@
 //   en       → el nombre en inglés, si es distinto (el que verás en la documentación y en los errores)
 //   alias    → otras formas de decirlo: el filtro de la página las encuentra y las lecciones las enlazan
 //   def      → definición corta en HTML simple (<code>, <b>, <i>)
-//   ver      → lecciones donde se explica: 'seccion/tema' (del bloque Git)
+//   ver      → lecciones donde se explica: 'seccion/tema' (las secciones no se repiten entre líneas)
 //   rel      → otros términos relacionados (su id)
 //
 // Es .mjs (no .ts) porque también lo carga astro.config.mjs, para enlazar los términos en las lecciones.
@@ -75,6 +75,19 @@ export const glosario = [
   { termino: 'Tree', alias: ['árbol'], def: 'El objeto que representa una carpeta: lista nombres que apuntan a blobs (archivos) y a otros trees (subcarpetas). Cada commit apunta a un tree.', ver: ['por-dentro/objetos'], rel: ['blob', 'objeto', 'commit'] },
   { termino: 'Versionado semántico', en: 'semantic versioning', alias: ['semver'], def: 'La convención <code>vMAYOR.MENOR.PARCHE</code> para nombrar versiones: el PARCHE sube con arreglos, el MENOR con novedades compatibles y el MAYOR con cambios que rompen lo anterior.', ver: ['herramientas/etiquetas'], rel: ['etiqueta'] },
   { termino: 'Worktree', alias: ['worktrees', 'git worktree'], def: 'Otra carpeta de trabajo del mismo repositorio, con otra rama abierta. Permite tener dos ramas a la vez sin stash ni cambios de rama.', ver: ['por-dentro/submodulos-y-worktrees'], rel: ['rama', 'stash'] },
+  { termino: 'GitHub', def: 'Un sitio web que guarda repositorios de Git en internet y les suma colaboración: permisos, issues, pull requests y automatizaciones. Git funciona sin GitHub; GitHub no existiría sin Git.', ver: ['remotos/cuenta-y-primer-repositorio'], rel: ['remoto', 'repositorio'] },
+  { termino: 'GitHub CLI', alias: ['gh'], def: 'La herramienta oficial de GitHub para la terminal, el comando <code>gh</code>. Con <code>gh auth login</code> inicias sesión y dejas a Git listo para hacer push.', ver: ['remotos/autenticacion'], rel: ['github', 'clave-ssh'] },
+  { termino: 'Clave SSH', en: 'SSH key', alias: ['claves SSH', 'SSH'], def: 'Un par de claves para identificarte ante GitHub sin contraseña: la privada se queda en tu computadora y la pública (<code>.pub</code>) se guarda en GitHub.', ver: ['remotos/autenticacion'], rel: ['github-cli', 'remoto'] },
+  { termino: 'Remoto', en: 'remote', alias: ['remotos', 'repositorio remoto'], def: 'Otro repositorio con el que el tuyo se comunica (por ejemplo, el de GitHub), guardado con un nombre corto. Se agrega con <code>git remote add</code> y se ve con <code>git remote -v</code>.', ver: ['remotos/clone-remote-y-push'], rel: ['origin', 'push', 'fetch', 'github'] },
+  { termino: 'origin', def: 'El nombre que se le da por costumbre al remoto principal. <code>git clone</code> lo configura solo; si conectas un repositorio a mano, lo eliges tú con <code>git remote add origin &lt;url&gt;</code>.', ver: ['remotos/clone-remote-y-push'], rel: ['remoto', 'rama-de-seguimiento'] },
+  { termino: 'Clonar', en: 'clone', alias: ['git clone', 'clonas', 'clona'], def: 'Descargar un repositorio remoto completo, con toda su historia, en una carpeta nueva. El remoto queda configurado como <code>origin</code>.', ver: ['remotos/clone-remote-y-push'], rel: ['remoto', 'origin'] },
+  { termino: 'Push', alias: ['git push'], def: 'Subir los commits de una rama tuya a un remoto. Solo se acepta si es un avance: si el remoto tiene commits que tú no, se rechaza.', ver: ['remotos/clone-remote-y-push', 'remotos/push-rechazado'], rel: ['pull', 'fetch', 'upstream', 'force-with-lease'] },
+  { termino: 'Fetch', alias: ['git fetch'], def: 'Descargar de un remoto los commits y ramas nuevos y actualizar tus ramas de seguimiento (<code>origin/main</code>), sin tocar tus ramas ni tus archivos.', ver: ['remotos/fetch-y-pull'], rel: ['pull', 'rama-de-seguimiento', 'prune'] },
+  { termino: 'Pull', alias: ['git pull'], def: 'Un <code>git fetch</code> seguido de integrar la rama remota en la tuya: avanzando (fast-forward), con un merge o con un rebase, según <code>pull.rebase</code>.', ver: ['remotos/fetch-y-pull'], rel: ['fetch', 'push', 'rebase', 'fast-forward'] },
+  { termino: 'Rama de seguimiento', en: 'remote-tracking branch', alias: ['ramas de seguimiento'], def: 'La foto que tu repositorio guarda de una rama remota, como <code>origin/main</code>. Solo se mueve con <code>fetch</code>, <code>pull</code> y <code>push</code>; no puedes hacer commits en ella.', ver: ['remotos/ramas-de-seguimiento'], rel: ['upstream', 'fetch', 'origin'] },
+  { termino: 'Upstream', alias: ['--set-upstream'], def: 'La rama remota que sigue una rama tuya, su pareja: <code>main</code> sigue a <code>origin/main</code>. Se configura con <code>git push -u</code> y permite usar <code>git push</code> y <code>git pull</code> sin más.', ver: ['remotos/ramas-de-seguimiento', 'remotos/clone-remote-y-push'], rel: ['rama-de-seguimiento', 'push'] },
+  { termino: 'Force-with-lease', alias: ['--force-with-lease', 'push forzado'], def: 'Un push que reemplaza la rama remota aunque no sea un avance, pero solo si sigue donde la viste en tu último fetch. La forma segura de subir una rama tuya que reescribiste.', ver: ['remotos/push-rechazado'], rel: ['push', 'regla-de-oro'] },
+  { termino: 'Prune', alias: ['podar', '--prune'], def: 'Borrar las ramas de seguimiento cuya rama ya no existe en el remoto, con <code>git fetch --prune</code>. Nunca toca tus ramas.', ver: ['remotos/prune'], rel: ['fetch', 'rama-de-seguimiento'] },
 ];
 
 /** Formas que no se enlazan en las lecciones: salen en casi cada párrafo, o significan otra cosa
@@ -84,6 +97,8 @@ export const NO_ENLAZAR = new Set([
   'terminal', 'consola', 'línea de comandos', 'editor', 'padre', 'objeto', 'referencia', 'ref', 'refs',
   'configuración', 'alias', 'antídoto', 'fin de línea', 'lf', 'crlf', 'índice', 'index', 'árbol', 'identificador',
   'merge', 'tag', 'sha', 'sha-1',
+  // «pull» también está en «pull request»
+  'pull',
 ]);
 
 /** id de un término: su nombre en minúsculas, sin tildes y con guiones */

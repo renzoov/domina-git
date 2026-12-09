@@ -1,6 +1,6 @@
 # domina-git
 
-**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene la primera parte, la **línea Git**: de tu primera terminal a cómo funciona Git por dentro. GitHub y GitHub Actions vienen después.
+**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene la **línea Git** completa (de tu primera terminal a cómo funciona Git por dentro) y la primera sección de la **línea GitHub**: remotos, push, pull y qué hacer cuando GitHub rechaza tu push. El resto de GitHub y GitHub Actions vienen después.
 
 **👉 [domina-git.pages.dev](https://domina-git.pages.dev)**
 
@@ -8,13 +8,13 @@
 
 | | |
 |---|---|
-| **8 secciones** | de «Terminal mínima» a «Por dentro de Git» |
-| **46 lecciones** | todas publicadas |
-| **8 retos** | un «Fin de línea» al cerrar cada sección |
-| **174 ejercicios** | 103 de opciones, 56 de escribir el comando y 15 misiones en un repositorio vivo |
-| **38 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
-| **6 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
-| **54 términos** | en un glosario enlazado desde las lecciones |
+| **9 secciones** | las 8 de la línea Git y «Remotos con GitHub» |
+| **53 lecciones** | 46 de Git y 7 de GitHub |
+| **9 retos** | un «Fin de línea» al cerrar cada sección |
+| **210 ejercicios** | 122 de opciones, 66 de escribir el comando y 22 misiones en un repositorio vivo |
+| **45 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
+| **7 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
+| **66 términos** | en un glosario enlazado desde las lecciones |
 
 ## Qué lo hace distinto
 
@@ -24,7 +24,9 @@ Cada comando importante trae un visualizador. A la izquierda, el grafo de commit
 
 ![El andén de la lección «Fusionar: commit de fusión»: main y postres se separan y vuelven a unirse en un commit de fusión, con las tres áreas a la derecha y la explicación debajo](docs/capturas/anden.webp)
 
-Los andenes no son dibujos hechos a mano. Detrás hay un **motor de Git simulado** (`src/lib/motor/`), escrito en TypeScript: entiende `init`, `add`, `commit`, `switch`, `merge` con conflictos, `rebase -i`, `cherry-pick`, `reset`, `revert`, `reflog`, `stash`, `tag`, `blame`, `grep`, `bisect`, `cat-file`, alias y bastante más. Cada paso del andén es el estado real del motor después de ejecutar el comando.
+Con GitHub de por medio, el andén es **doble**: arriba, el repositorio de GitHub; abajo, tu computadora. Un mismo commit cae en la misma columna en los dos pisos, así que lo que GitHub tiene y tú no se ve como un hueco. `origin/main` es un cartel punteado (la foto que tu repositorio guarda de GitHub), y lo que hace Luis, el compañero de equipo de la línea GitHub, aparece en la terminal con su propio prompt, `luis $`.
+
+Los andenes no son dibujos hechos a mano. Detrás hay un **motor de Git simulado** (`src/lib/motor/`), escrito en TypeScript: entiende `init`, `add`, `commit`, `switch`, `merge` con conflictos, `rebase -i`, `cherry-pick`, `reset`, `revert`, `reflog`, `stash`, `tag`, `blame`, `grep`, `bisect`, `cat-file`, alias, y los remotos: `clone`, `remote`, `push` (con sus rechazos y `--force-with-lease`), `fetch --prune` y `pull` en sus tres modos. Cada paso del andén es el estado real del motor después de ejecutar el comando.
 
 ### Misiones en un repositorio vivo
 
@@ -36,7 +38,7 @@ Al compilar, cada misión se resuelve con su solución oficial, y la compilació
 
 ### Escenarios para tu terminal de verdad
 
-El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](https://domina-git.pages.dev/escenarios) hay seis repositorios con un problema ya preparado, uno por sección: un primer commit sin secretos, encontrar quién cambió una receta, rescatar commits con `reflog`, terminar una fusión a medias, limpiar una rama con `rebase -i` y cazar un bug con `git bisect`. Descargas el zip, lo resuelves en tu computadora y `bash ../comprobar.sh` te dice si lo lograste, con pistas si algo falta.
+El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](https://domina-git.pages.dev/escenarios) hay siete repositorios con un problema ya preparado, uno por sección: un primer commit sin secretos, encontrar quién cambió una receta, rescatar commits con `reflog`, terminar una fusión a medias, limpiar una rama con `rebase -i`, cazar un bug con `git bisect` y un push rechazado porque alguien empujó antes. Este último trae un «GitHub de práctica» dentro del zip (un repositorio *bare* como `origin`), así que funciona sin internet y sin cuenta. Descargas el zip, lo resuelves en tu computadora y `bash ../comprobar.sh` te dice si lo lograste, con pistas si algo falta.
 
 ![Página de Escenarios: los cuatro pasos para usarlos y las tarjetas de cada escenario, con su sección, su nivel y el botón para descargar](docs/capturas/escenarios.webp)
 
@@ -62,6 +64,14 @@ El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](http
 | 5 | Reescribir la historia | Rebase · Merge o rebase · Rebase interactivo · cherry-pick · La regla de oro |
 | 6 | Herramientas del día a día | stash · Etiquetas · Alias · git blame · Buscar en el código y la historia · git bisect · Hooks locales · Configuración útil |
 | 7 | Por dentro de Git *(opcional)* | Objetos: blob, tree y commit · Referencias por dentro · Submódulos y worktrees |
+
+## La línea GitHub
+
+| | Sección | Lecciones |
+|---|---|---|
+| 8 | Remotos con GitHub | Cuenta y primer repositorio · Autenticación: gh, Credential Manager o SSH · clone, remote y push -u · fetch y pull · Ramas de seguimiento: origin/main · Push rechazado y cómo resolverlo · Limpiar ramas remotas: prune |
+
+Las secciones 9 a 15 (pestañas del repositorio, issues, pull requests, colaborar en repos ajenos, organizar el trabajo, seguridad y GitHub a fondo) aparecen en el temario como «próximamente». Para la primera subida hay un [recetario inicial](https://domina-git.pages.dev/escenarios/recetario-inicial.zip) para descargar: un repositorio con cinco commits y sin remoto.
 
 El bloque Git es 100 % local: los remotos abren el bloque GitHub. Los comandos son los modernos (`git switch` y `git restore`), y los ejemplos usan bash, con pestañas por sistema operativo solo donde algo cambia, como la instalación y la configuración.
 
@@ -98,7 +108,7 @@ El sitio se publica en Cloudflare Pages. `public/_headers` deja en caché por un
 
 ```text
 src/
-├── content/lecciones/git/   una lección por archivo .mdx, por sección (fin-de-linea.mdx es el reto)
+├── content/lecciones/       una lección por archivo .mdx, por línea y sección (fin-de-linea.mdx es el reto)
 ├── content.config.ts        el esquema de las lecciones: comandos, antídotos, síntomas para Socorro…
 ├── data/
 │   ├── temario.ts           las tres líneas, sus secciones y lecciones, y el recorrido con los retos
@@ -123,7 +133,7 @@ docs/                        decisiones de diseño, temario completo, identidad 
 Para agregar una lección:
 
 1. Regístrala en `src/data/temario.ts`.
-2. Crea el `.mdx` en `src/content/lecciones/git/<sección>/`, con sus comandos y antídotos en el frontmatter.
+2. Crea el `.mdx` en `src/content/lecciones/<línea>/<sección>/`, con sus comandos y antídotos en el frontmatter.
 3. Si lleva un andén o una misión, `npm run build` comprueba que los comandos funcionen en el motor y que la solución cumpla los objetivos.
 
 ## ¿Encontraste un error?

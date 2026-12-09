@@ -5,18 +5,18 @@ import Base from '../layouts/Base.astro';
 import MenuLinea from '../components/MenuLinea.astro';
 import Filtro from '../components/Filtro.astro';
 import { bloque } from '../data/temario';
-import { indiceDe, porSeccion } from '../data/indice';
+import { indiceAbierto, porSeccion } from '../data/indice';
 import '../styles/apoyo.css';
 
 const b = bloque('git')!;
-const entradas = (await indiceDe('git')).filter((e) => !e.reto && e.datos.comandos.length);
+const entradas = (await indiceAbierto()).filter((e) => !e.reto && e.datos.comandos.length);
 const comandos = entradas.flatMap((e) => e.datos.comandos.map((c) => ({ ...c, seccion: e.seccion, leccion: e })));
 const grupos = porSeccion(comandos);
 ---
 <Base titulo="Comandos de Git · domina.git" descripcion="Todos los comandos de Git del curso en una sola página: qué hace cada uno, cómo deshacerlo y en qué lección se explica." bloque="git">
   <MenuLinea slot="lado" b={b} aqui="/comandos" />
   <main id="contenido" class="apoyo" tabindex="-1" data-pagefind-body data-pagefind-meta="seccion:Apoyo">
-    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <p class="apoyo-kicker">Apoyo</p>
     <h1 data-pagefind-meta="title">Comandos</h1>
     <p class="apoyo-lead">Todos los comandos del curso, en el orden en que aparecen. Cada uno dice qué hace, cómo deshacerlo cuando hace falta (<span class="antidoto-txt">antídoto</span>) y en qué lección se explica con calma.</p>
     <Filtro etiqueta="Filtrar comandos" placeholder="Filtra: stash, rama, deshacer…" total={comandos.length} unidad={['comando', 'comandos']} />

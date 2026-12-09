@@ -1,0 +1,113 @@
+---
+titulo: 'Fin de línea: Remotos con GitHub'
+bloque: github
+seccion: remotos
+tema: fin-de-linea
+reto: true
+minutos: 15
+resumen: 'Reto de la sección 8: subir un repositorio a GitHub, trabajar con un compañero que sube antes que tú y limpiar las ramas que ya no existen.'
+intro: 'Llegaste al final de la primera sección de GitHub. Un día de trabajo con Luis: subir el recetario, ponerse de acuerdo cuando los dos suben cosas y dejar todo limpio al final.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## Lo que pone a prueba
+
+- Conectar un repositorio con GitHub y subir una rama con `git push -u`.
+- Distinguir `main`, `origin/main` y la rama de GitHub, y saber cuándo se mueve cada una.
+- Resolver un push rechazado con `git pull` en vez de forzarlo.
+- Podar ramas remotas borradas.
+
+Para repasar: [clone, remote y push -u](/github/remotos/clone-remote-y-push), [fetch y pull](/github/remotos/fetch-y-pull), [Ramas de seguimiento](/github/remotos/ramas-de-seguimiento), [Push rechazado](/github/remotos/push-rechazado) y [prune](/github/remotos/prune).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-remotos-status"
+    pregunta="Llevas dos días sin hacer fetch. <code>git status</code> dice «Tu rama está actualizada con 'origin/main'». ¿Qué puedes afirmar?"
+    opciones={['Que tu <code>main</code> coincide con lo que sabías de GitHub hace dos días', 'Que nadie subió nada a GitHub', 'Que tu <code>main</code> es igual al de GitHub ahora mismo', 'Que no hay internet']}
+    correcta={0}
+    explicacion="<code>git status</code> no se conecta a GitHub. Para saber la verdad de hoy, <code>git fetch</code> primero."
+  />
+  <Opciones
+    id="reto-remotos-pull"
+    pregunta="Con <code>pull.rebase true</code>, tienes 1 commit sin subir y GitHub tiene 2 commits que tú no. ¿Cómo queda tu <code>main</code> después de <code>git pull</code>?"
+    opciones={['Los 2 commits de GitHub y encima tu commit, rehecho con otro hash', 'Tu commit y encima los 2 de GitHub', 'Un commit de fusión con dos padres', 'Solo los 2 de GitHub: tu commit se pierde']}
+    correcta={0}
+    explicacion="El rebase pone tus commits locales encima de lo que trajo. Cambian de hash porque cambia su padre, pero conservan sus cambios."
+  />
+  <EscribeComando
+    id="reto-remotos-remote"
+    enunciado="Muestra los remotos de tu repositorio con sus direcciones."
+    respuestas={['git remote -v', 'git remote --verbose']}
+    pista="<code>git remote</code> con la opción que muestra las direcciones."
+    explicacion="Verás cada remoto dos veces: la dirección para traer (<i>fetch</i>) y para subir (<i>push</i>)."
+  />
+  <Mision
+    id="reto-remotos-mision-subir"
+    titulo="El recetario sube a GitHub"
+    enunciado="<p>Creaste en GitHub el repositorio vacío <code>https://github.com/ana/recetario.git</code>. Tu recetario tiene la rama <code>main</code> y una rama <code>postres</code> a medio hacer. Conéctalo como <code>origin</code> y sube <b>las dos</b> ramas, cada una en pareja con su rama de GitHub.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+      'git switch -c postres', 'echo "Suspiro limeño" > postres.html', 'git add .', 'git commit -m "Añade los postres"', 'git switch main',
+    ]}
+    objetivos={[
+      { que: '<code>origin</code> apunta a <code>https://github.com/ana/recetario.git</code>', comprobar: { tipo: 'remoto', nombre: 'origin', url: 'https://github.com/ana/recetario.git' } },
+      { que: '<code>main</code> está en GitHub y sigue a <code>origin/main</code>', comprobar: { tipo: 'upstream', rama: 'main', de: 'origin/main' } },
+      { que: '<code>postres</code> está en GitHub y sigue a <code>origin/postres</code>', comprobar: { tipo: 'upstream', rama: 'postres', de: 'origin/postres' } },
+      { que: 'Los dos <code>main</code> (el tuyo y el de GitHub) están en el mismo commit', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="<code>git remote add</code>, luego <code>git push -u origin main</code>. Para la otra rama, <code>git push -u origin postres</code> (no hace falta cambiarte a ella)."
+    solucion={['git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main', 'git push -u origin postres']}
+    explicacion="Cada rama se sube con su propio <code>push -u</code> la primera vez. Desde ahí, en cada una basta con <code>git push</code>."
+  />
+  <Mision
+    id="reto-remotos-mision-luis"
+    titulo="Un día con Luis"
+    enunciado="<p>Tienes dos commits sin subir: el lomo y la causa. Luis, mientras tanto, subió el ají de gallina, y además tienes una mejora del README a medias, sin confirmar. Sube tus recetas sin perder nada (ni lo de Luis, ni tu README a medias) y sin forzar.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "# Recetario" > README.md', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'luis: git clone https://github.com/ana/recetario.git',
+      'luis: echo "Ají de gallina" > aji.html', 'luis: git add .', 'luis: git commit -m "Añade la receta de ají de gallina"', 'luis: git push',
+      'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+      'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+      'echo "Las recetas de la familia, con su historia." >> README.md',
+    ]}
+    objetivos={[
+      { que: 'El ají de gallina de Luis sigue en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', mensaje: 'ají de gallina' } },
+      { que: 'Tu lomo y tu causa están en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', contieneLocal: 'main' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'Tu mejora del README sigue en tu carpeta, sin confirmar', comprobar: { tipo: 'archivo', nombre: 'README.md', donde: 'trabajo', contiene: 'historia' } },
+    ]}
+    pista="El push será rechazado. <code>git pull --rebase</code> se niega con cambios sin confirmar: usa <code>git stash</code> antes y <code>git stash pop</code> después, o <code>git pull --rebase --autostash</code>."
+    solucion={['git push # falla', 'git stash', 'git pull --rebase', 'git push', 'git stash pop']}
+    explicacion="Con <code>rebase.autoStash true</code> configurado, el pull habría guardado y devuelto tu README a medias él solo."
+  />
+  <Mision
+    id="reto-remotos-mision-podar"
+    titulo="Cerrar el día"
+    enunciado="<p>Luis fusionó la rama <code>bebidas</code> en <code>main</code> y la borró de GitHub. Deja tu repositorio limpio: sin la foto <code>origin/bebidas</code>, sin tu rama <code>bebidas</code>, y con tu <code>main</code> al día con GitHub.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'luis: git clone https://github.com/ana/recetario.git',
+      'luis: git switch -c bebidas', 'luis: echo "Chicha morada" > chicha.html', 'luis: git add .', 'luis: git commit -m "Añade la chicha morada"', 'luis: git push -u origin bebidas',
+      'git fetch', 'git switch bebidas', 'git switch main',
+      'luis: git switch main', 'luis: git merge bebidas', 'luis: git push', 'luis: git push origin --delete bebidas',
+    ]}
+    objetivos={[
+      { que: 'Ya no existe la foto <code>origin/bebidas</code>', comprobar: { tipo: 'seguimiento', nombre: 'origin/bebidas', existe: false } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'Ya no tienes la rama <code>bebidas</code>', comprobar: { tipo: 'rama', nombre: 'bebidas', existe: false } },
+    ]}
+    pista="<code>git fetch --prune</code> (o <code>git pull --prune</code>), <code>git pull</code> para traer la fusión y <code>git branch -d bebidas</code>."
+    solucion={['git fetch --prune', 'git pull', 'git branch -d bebidas']}
+    explicacion="<code>-d</code> aceptó borrar <code>bebidas</code> porque, después del pull, su trabajo ya estaba en <code>main</code>."
+  />
+</Ejercicios>

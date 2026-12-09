@@ -2,7 +2,7 @@
 // «Escenarios»: repositorios de verdad para resolver en tu propia terminal, cada uno con su comprobador.
 import Base from '../layouts/Base.astro';
 import MenuLinea from '../components/MenuLinea.astro';
-import { bloque, ruta, SLUG_RETO } from '../data/temario';
+import { BLOQUES, bloque, ruta, SLUG_RETO } from '../data/temario';
 import { ESCENARIOS } from '../data/escenarios';
 import '../styles/apoyo.css';
 
@@ -11,7 +11,7 @@ const b = bloque('git')!;
 <Base titulo="Escenarios para tu terminal · domina.git" descripcion="Repositorios con problemas reales para resolver en tu propia terminal, cada uno con un comprobador que te dice si lo lograste." bloque="git">
   <MenuLinea slot="lado" b={b} aqui="/escenarios" />
   <main id="contenido" class="apoyo" tabindex="-1" data-pagefind-body data-pagefind-meta="seccion:Apoyo">
-    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <p class="apoyo-kicker">Apoyo</p>
     <h1 data-pagefind-meta="title">Escenarios</h1>
     <p class="apoyo-lead">El andén es para aprender; tu terminal, para practicar de verdad. Cada escenario es un repositorio con un problema ya preparado: lo descargas, lo resuelves con Git en tu computadora y un comprobador te dice si lo lograste, con pistas si algo falta.</p>
 
@@ -24,7 +24,8 @@ const b = bloque('git')!;
 
     <div class="escenarios">
       {ESCENARIOS.map((e) => {
-        const s = b.secciones.find((x) => x.n === e.seccion)!;
+        const linea = BLOQUES.find((x) => x.secciones.some((y) => y.n === e.seccion))!;
+        const s = linea.secciones.find((x) => x.n === e.seccion)!;
         return (
           <article class="escenario" id={e.slug} aria-labelledby={`t-${e.slug}`}>
             <p class="e-meta"><span>Sección {e.seccion} · {e.seccionTitulo}</span><span class:list={['nivel', e.nivel.toLowerCase()]}>{e.nivel}</span></p>
@@ -36,7 +37,7 @@ const b = bloque('git')!;
             </details>
             <div class="e-acciones">
               <a class="descargar" href={e.zip} download>Descargar zip<span class="solo-lector"> de «{e.titulo}»</span></a>
-              <a class="apoyo-ir" href={ruta(b.slug, s.slug, SLUG_RETO)}>El reto de la sección →</a>
+              <a class="apoyo-ir" href={ruta(linea.slug, s.slug, SLUG_RETO)}>El reto de la sección →</a>
             </div>
           </article>
         );

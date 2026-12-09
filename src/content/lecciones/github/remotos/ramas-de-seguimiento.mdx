@@ -1,0 +1,163 @@
+---
+titulo: 'Ramas de seguimiento: origin/main'
+bloque: github
+seccion: remotos
+tema: ramas-de-seguimiento
+minutos: 12
+resumen: 'Qué es origin/main (la foto que tu repositorio guarda de una rama de GitHub), cuándo se mueve, qué es el upstream de una rama y cómo trabajar en una rama que creó otra persona.'
+intro: 'Llevas tres lecciones viendo un cartel punteado, <code>origin/main</code>. No es tu rama ni la de GitHub: es una <b>foto</b> que tu repositorio guarda de dónde estaba el <code>main</code> de GitHub la última vez que hablaron. Entenderla es entender casi todo lo que dicen <code>git status</code> y <code>git push</code>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Luis sube una rama nueva, <code>postres</code>. Tu repositorio no tiene ninguna foto de ella hasta el <code>git fetch</code>, que trae <code>origin/postres</code>. Con <code>git switch postres</code> nace tu propia rama <code>postres</code>, en pareja con esa foto.'
+comandos:
+  - comando: git branch -r
+    que: 'Lista las ramas de seguimiento (las fotos de las ramas remotas): <code>origin/main</code>, <code>origin/postres</code>…'
+  - comando: git branch -a
+    que: 'Lista tus ramas y las de seguimiento juntas.'
+  - comando: git branch -vv
+    que: 'Lista tus ramas con la rama remota que sigue cada una y si va adelante o detrás.'
+  - comando: git switch <rama>
+    que: 'Si no tienes esa rama pero existe <code>origin/&lt;rama&gt;</code>, la crea en pareja con ella.'
+  - comando: git branch -u origin/<rama>
+    que: 'Hace que la rama actual siga a esa rama remota (cambia su upstream).'
+    antidoto: '<code>git branch --unset-upstream</code> la deja sin rama remota.'
+sintomas:
+  - sintoma: '<code>git switch postres</code> dice que la rama no existe, pero en GitHub sí está'
+    solucion: 'Tu repositorio todavía no tiene la foto de esa rama. Haz <code>git fetch</code> y repite <code>git switch postres</code>.'
+  - sintoma: 'Hice cambios en <code>origin/main</code> y quedé en «HEAD desacoplado»'
+    solucion: '<code>origin/main</code> es una foto: no se puede avanzar con commits. Si ya confirmaste algo, crea una rama ahí (<code>git switch -c mi-arreglo</code>); si no, vuelve con <code>git switch main</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-seguimiento"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'luis: git clone https://github.com/ana/recetario.git',
+  ]}
+  inicio="GitHub y tu recetario están iguales. Tu repositorio tiene una sola foto: <code>origin/main</code>."
+  pasos={[
+    { cmd: 'luis: git switch -c postres', texto: 'Luis empieza la sección de postres en una rama.' },
+    { cmd: 'luis: echo "Suspiro limeño" > postres.html', texto: '…' },
+    { cmd: 'luis: git add .', texto: '…' },
+    { cmd: 'luis: git commit -m "Añade los postres"', texto: '…' },
+    { cmd: 'luis: git push -u origin postres', texto: 'Y la sube. Arriba, GitHub tiene ahora dos ramas.' },
+    { cmd: 'git branch -r', texto: 'Tu repositorio solo conoce <code>origin/main</code>: de <code>postres</code> no tiene ninguna foto.' },
+    { cmd: 'git fetch', texto: 'El fetch trae el commit y una foto nueva: <code>origin/postres</code>, en su propia fila porque ninguna rama tuya lo alcanza.' },
+    { cmd: 'git switch postres', texto: 'No tienes ninguna rama <code>postres</code>, pero existe <code>origin/postres</code>: Git crea tu rama ahí mismo y la deja <b>en pareja</b> con ella. Ya puedes trabajar en la rama de Luis.' },
+    { cmd: 'git branch -vv', texto: 'Cada rama con su pareja entre corchetes: <code>main</code> sigue a <code>origin/main</code> y <code>postres</code>, a <code>origin/postres</code>.' },
+  ]}
+/>
+
+## Tres «main» distintos
+
+Cuando trabajas con GitHub hay tres cosas que se llaman parecido, y conviene no confundirlas:
+
+| Nombre | Dónde vive | Quién la mueve |
+| --- | --- | --- |
+| `main` | En tu repositorio | Tú, con commits, merges, resets… |
+| `main` en GitHub | En GitHub | Los push (tuyos y de los demás) |
+| `origin/main` | En tu repositorio | Solo `git fetch`, `git pull` y `git push`, para copiar dónde está el `main` de GitHub |
+
+`origin/main` es una **rama de seguimiento** (*remote-tracking branch*): una foto. No puedes hacer commits en ella, y no se actualiza sola. Si no hablas con GitHub en una semana, `origin/main` sigue mostrando cómo estaba GitHub hace una semana.
+
+Por eso, todo lo que Git te dice sobre el remoto **sin conectarse** (`git status`, `git log`, `git branch -vv`) es tan fresco como tu último fetch.
+
+## El upstream: la pareja de cada rama
+
+Cada rama tuya puede tener una rama de seguimiento como **pareja**, su *upstream*. Lo ves con `-vv`:
+
+<Terminal codigo={`
+$ git branch -vv
+  main    8a9b0c1 [origin/main] Añade la receta de ají de gallina
+* postres 5d6e7f8 [origin/postres: adelante 2] Añade la mazamorra
+`} />
+
+`[origin/postres: adelante 2]` dice que tienes 2 commits que GitHub no tiene (falta un push). También puede decir `detrás 1` (falta un pull) o `adelante 2, detrás 1` (divergieron).
+
+El upstream se configura:
+
+- con `git push -u origin rama`, la primera vez que subes una rama tuya;
+- solo, con `git clone` (para `main`) y con `git switch rama` cuando existe `origin/rama`;
+- a mano, con `git branch -u origin/rama`.
+
+En los comandos, **`@{u}`** es un atajo para «el upstream de esta rama»: `git log @{u}..` muestra lo que tienes y GitHub no, sin escribir el nombre.
+
+## Trabajar en la rama de otra persona
+
+<Terminal codigo={`
+$ git fetch
+Desde https://github.com/ana/recetario
+ * [nueva rama]      postres    -> origin/postres
+$ git switch postres
+rama 'postres' configurada para hacer seguimiento a 'origin/postres'.
+Cambiado a nueva rama 'postres'
+`} />
+
+`git switch postres` se da cuenta de que no tienes esa rama pero sí la foto `origin/postres`, y crea tu rama a partir de ella, ya con su upstream. Desde ahí, `git pull` y `git push` funcionan sin nada más.
+
+<Nota titulo="No hagas switch a origin/main" tipo="cuidado">
+
+`git switch --detach origin/main` (o `git checkout origin/main`) te deja en [HEAD desacoplado](/git/ramas/head-desacoplado): sirve para mirar, no para trabajar. Para trabajar, usa siempre tu rama.
+
+</Nota>
+
+<BajoElCapo titulo="Dónde se guardan las fotos">
+
+Las ramas de seguimiento son referencias en `.git/refs/remotes/origin/` (o en `.git/packed-refs`). En los mensajes largos de Git las verás como `remotes/origin/main`, que es su nombre completo. `origin/HEAD` es otra foto: cuál es la rama principal de GitHub.
+
+</BajoElCapo>
+
+<Ejercicios>
+  <Opciones
+    id="remotos-seg-mueve"
+    pregunta="¿Qué comando <b>no</b> mueve <code>origin/main</code>?"
+    opciones={['<code>git commit</code>', '<code>git fetch</code>', '<code>git pull</code>', '<code>git push</code>']}
+    correcta={0}
+    explicacion="<code>origin/main</code> solo cambia cuando tu repositorio habla con GitHub. Un commit mueve tu <code>main</code>, no la foto."
+  />
+  <Opciones
+    id="remotos-seg-vv"
+    pregunta="<code>git branch -vv</code> muestra <code>main 1a2b3c4 [origin/main: detrás 3]</code>. ¿Qué significa?"
+    opciones={['GitHub (según tu último fetch) tiene 3 commits que tu <code>main</code> no tiene', 'Tu <code>main</code> tiene 3 commits sin subir', 'Hay 3 conflictos', 'Tu <code>main</code> está 3 commits por delante de GitHub']}
+    correcta={0}
+    explicacion="«Detrás» es que te faltan commits: los traes con <code>git pull</code>. «Adelante» es que te sobran: los subes con <code>git push</code>."
+  />
+  <EscribeComando
+    id="remotos-escribe-branch-r"
+    enunciado="Lista solo las ramas de seguimiento (las fotos de las ramas de GitHub)."
+    respuestas={['git branch -r', 'git branch --remotes']}
+    pista="<code>git branch</code> con la opción de las ramas remotas."
+    explicacion="<code>-r</code> muestra <code>origin/main</code>, <code>origin/postres</code>… <code>-a</code> muestra todas, tuyas y remotas."
+  />
+  <Mision
+    id="remotos-mision-rama-de-luis"
+    titulo="La rama de Luis"
+    enunciado="<p>Luis subió una rama <code>bebidas</code> a GitHub y te pide que le agregues la chicha morada. Ponte a trabajar en <b>tu</b> rama <code>bebidas</code>, en pareja con la de GitHub, confirma un archivo <code>chicha.html</code> y súbelo.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'luis: git clone https://github.com/ana/recetario.git',
+      'luis: git switch -c bebidas', 'luis: echo "Emoliente" > emoliente.html', 'luis: git add .', 'luis: git commit -m "Añade el emoliente"', 'luis: git push -u origin bebidas',
+    ]}
+    objetivos={[
+      { que: 'Tienes una rama <code>bebidas</code> que sigue a <code>origin/bebidas</code>', comprobar: { tipo: 'upstream', rama: 'bebidas', de: 'origin/bebidas' } },
+      { que: 'El emoliente de Luis sigue en la rama <code>bebidas</code> de GitHub', comprobar: { tipo: 'github', rama: 'bebidas', mensaje: 'emoliente' } },
+      { que: 'Tu commit con <code>chicha.html</code> está en la rama <code>bebidas</code> de GitHub', comprobar: { tipo: 'github', rama: 'bebidas', contieneLocal: 'bebidas' } },
+      { que: '<code>chicha.html</code> está confirmado en tu rama <code>bebidas</code>', comprobar: { tipo: 'archivo', nombre: 'chicha.html', donde: 'commit', rama: 'bebidas' } },
+    ]}
+    pista="<code>git fetch</code> para tener la foto <code>origin/bebidas</code>, luego <code>git switch bebidas</code>. Crea, confirma y <code>git push</code>."
+    solucion={['git fetch', 'git switch bebidas', 'echo "Chicha morada" > chicha.html', 'git add .', 'git commit -m "Añade la chicha morada"', 'git push']}
+    explicacion="El <code>git switch</code> creó tu rama en pareja con la de GitHub, por eso el <code>git push</code> final no necesitó nada más."
+  />
+</Ejercicios>

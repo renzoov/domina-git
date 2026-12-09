@@ -10,6 +10,11 @@
 //                 export function resolver(r) (opcional): una solución, para «probar».
 //   comprobar.sh  el comprobador que usa el alumno (bash y git, nada más)
 // El zip trae <slug>/recetario/ (el repositorio), <slug>/comprobar.sh y <slug>/LEEME.txt.
+//
+// Remotos: r.github() crea un «GitHub de práctica» (un repositorio bare en <slug>/github/recetario.git)
+// y lo conecta como origin. r.otro('luis') clona ese GitHub en otra carpeta, para que alguien más
+// empuje commits; esa carpeta no va en el zip.
+// Descargas: con datos.tipo = 'descarga' (sin comprobar.sh) el zip trae solo el repositorio y el LEEME.
 
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync, rmSync, mkdtempSync } from 'node:fs';
 import { join, relative, sep, dirname } from 'node:path';
@@ -22,26 +27,38 @@ const RAIZ = join(import.meta.dirname, '..');
 const ESCENARIOS = join(RAIZ, 'escenarios');
 
 /** Ayudas para el guion, sobre una carpeta: todo determinista */
-function ayudas(dir) {
-  let reloj = Date.UTC(2026, 11, 7, 14, 0, 0) / 1000; // 7 de diciembre de 2026, 9:00 en Lima
+function ayudas(dir, reloj = { t: Date.UTC(2026, 11, 7, 14, 0, 0) / 1000 } /* 7 de diciembre de 2026, 9:00 en Lima */) {
   let autor = { nombre: 'Ana García', correo: 'ana@ejemplo.com' };
+  const base = dirname(dir);
   const git = (...args) => {
-    reloj += 7 * 60;
-    const fecha = `${reloj} -0500`;
+    reloj.t += 7 * 60;
+    const fecha = `${reloj.t} -0500`;
     const r = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args], {
       cwd: dir, encoding: 'utf8',
       env: {
         ...process.env, GIT_AUTHOR_NAME: autor.nombre, GIT_AUTHOR_EMAIL: autor.correo, GIT_AUTHOR_DATE: fecha,
         GIT_COMMITTER_NAME: autor.nombre, GIT_COMMITTER_EMAIL: autor.correo, GIT_COMMITTER_DATE: fecha,
-        GIT_CONFIG_GLOBAL: join(dir, '..', 'sin-config-global'), GIT_CONFIG_NOSYSTEM: '1', GIT_EDITOR: 'true', LANG: 'C', LC_ALL: 'C',
+        GIT_CONFIG_GLOBAL: join(base, 'sin-config-global'), GIT_CONFIG_NOSYSTEM: '1', GIT_EDITOR: 'true', LANG: 'C', LC_ALL: 'C',
       },
     });
     return { ok: r.status === 0, salida: (r.stdout + r.stderr).trim() };
   };
+  const debe = (...args) => { const r = git(...args); if (!r.ok) throw new Error(`git ${args.join(' ')}: ${r.salida}`); return r.salida; };
   return {
     dir,
     /** git que debe funcionar */
-    git: (...args) => { const r = git(...args); if (!r.ok) throw new Error(`git ${args.join(' ')}: ${r.salida}`); return r.salida; },
+    git: debe,
+    /** Crea el «GitHub de práctica» (bare, en ../github/recetario.git), lo conecta como origin y sube main */
+    github: () => {
+      debe('init', '--bare', '-q', '../github/recetario.git');
+      debe('remote', 'add', 'origin', '../github/recetario.git');
+      debe('push', '-q', '-u', 'origin', 'main');
+    },
+    /** Otra persona clona el GitHub de práctica en ../_<nombre> (fuera del zip): sus ayudas, con el mismo reloj */
+    otro: (nombre) => {
+      debe('clone', '-q', '../github/recetario.git', `../_${nombre}`);
+      return ayudas(join(base, `_${nombre}`), reloj);
+    },
     /** git que puede fallar (por ejemplo, un merge con conflicto) */
     gitPuedeFallar: (...args) => git(...args),
     escribir: (ruta, texto) => { mkdirSync(dirname(join(dir, ruta)), { recursive: true }); writeFileSync(join(dir, ruta), texto.endsWith('\n') ? texto : texto + '\n'); },
@@ -58,7 +75,9 @@ function archivos(dir) {
     for (const nombre of readdirSync(d)) {
       const ruta = join(d, nombre);
       const rel = relative(dir, ruta).split(sep).join('/');
-      if (rel === '.git/hooks' || rel === '.git/description') continue;
+      // Sin los ejemplos de hooks ni la descripción, en .git o en un repositorio bare (github/recetario.git)
+      if (/(^|\/)(\.git|[^/]+\.git)\/(hooks|description)$/.test(rel)) continue;
+      if (rel === 'sin-config-global' || rel.startsWith('_')) continue;
       if (statSync(ruta).isDirectory()) recorrer(ruta);
       else salida.push(rel);
     }
@@ -114,6 +133,14 @@ function zip(entradas) {
   return Buffer.concat([...partes, centralB, fin]);
 }
 
+const leemeDescarga = (slug, d) => `${d.titulo}
+${'='.repeat(d.titulo.length)}
+
+Descarga de domina.git · Sección ${d.seccion}: ${d.seccionTitulo}
+
+${d.mision}
+`;
+
 const leeme = (slug, d) => `${d.titulo}
 ${'='.repeat(d.titulo.length)}
 
@@ -131,7 +158,13 @@ CÓMO SE USA
 
 El comprobador solo mira tu repositorio: no cambia nada. Puedes ejecutarlo
 las veces que quieras. Si te equivocas sin remedio, vuelve a descomprimir el zip.
-`;
+${d.conGithub ? `
+EL GITHUB DE PRÁCTICA
+La carpeta github/ hace de GitHub: recetario.git es un repositorio «bare»
+(sin carpeta de trabajo, como los que guarda GitHub) y es el origin de tu
+recetario. Funciona sin internet y sin cuenta. No la abras ni la edites:
+habla con ella solo con git push, git fetch y git pull, como con GitHub.
+` : ''}`;
 
 /** Arma el repositorio de un escenario en una carpeta temporal */
 async function armar(slug) {
@@ -150,9 +183,10 @@ async function zips() {
   const destino = join(RAIZ, 'dist', 'escenarios');
   mkdirSync(destino, { recursive: true });
   for (const slug of readdirSync(ESCENARIOS).filter((s) => existsSync(join(ESCENARIOS, s, 'guion.mjs')))) {
-    const { datos, base, repo } = await armar(slug);
-    const entradas = archivos(repo).map((a) => ({ nombre: `${slug}/recetario/${a}`, datos: readFileSync(join(repo, a)) }));
-    entradas.push(
+    const { datos, base } = await armar(slug);
+    const entradas = archivos(base).map((a) => ({ nombre: `${slug}/${a}`, datos: readFileSync(join(base, a)) }));
+    if (datos.tipo === 'descarga') entradas.push({ nombre: `${slug}/LEEME.txt`, datos: Buffer.from(leemeDescarga(slug, datos)) });
+    else entradas.push(
       { nombre: `${slug}/comprobar.sh`, datos: readFileSync(join(ESCENARIOS, slug, 'comprobar.sh')), ejecutable: true },
       { nombre: `${slug}/LEEME.txt`, datos: Buffer.from(leeme(slug, datos)) },
     );
@@ -166,7 +200,8 @@ async function zips() {
 async function probar() {
   let malos = 0;
   for (const slug of readdirSync(ESCENARIOS).filter((s) => existsSync(join(ESCENARIOS, s, 'guion.mjs')))) {
-    const { base, repo, resolver, r } = await armar(slug);
+    const { datos, base, repo, resolver, r } = await armar(slug);
+    if (datos.tipo === 'descarga') { rmSync(base, { recursive: true, force: true }); continue; }
     const comprobar = () => spawnSync('bash', [join(ESCENARIOS, slug, 'comprobar.sh')], { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: join(base, 'sin-config-global'), LANG: 'C.UTF-8' } });
     const antes = comprobar();
     if (!resolver) { console.log(`✘ ${slug}: falta resolver()`); malos++; continue; }

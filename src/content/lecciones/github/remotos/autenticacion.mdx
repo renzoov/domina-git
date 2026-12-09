@@ -1,0 +1,208 @@
+---
+titulo: 'Autenticación: gh, Credential Manager o SSH'
+bloque: github
+seccion: remotos
+tema: autenticacion
+minutos: 12
+resumen: 'Cómo demostrarle a GitHub quién eres al hacer push: con gh auth login (recomendado), con Git Credential Manager en Windows o con una clave SSH. La contraseña de tu cuenta ya no sirve.'
+intro: 'Para leer un repositorio público no hace falta nada. Para <b>subir</b> commits, GitHub necesita saber que eres tú. Y aquí hay una sorpresa: tu contraseña de GitHub <b>no sirve</b> en la terminal desde 2021. Hay que configurar otra forma de entrar, una sola vez por computadora.'
+comandos:
+  - comando: gh auth login
+    que: 'Inicia sesión en GitHub desde la terminal (con el navegador) y deja a Git listo para hacer push por HTTPS.'
+    antidoto: '<code>gh auth logout</code> cierra la sesión en esta computadora.'
+  - comando: gh auth status
+    que: 'Muestra con qué cuenta estás conectado y por qué protocolo.'
+  - comando: ssh-keygen -t ed25519 -C "tu@correo.com"
+    que: 'Crea un par de claves SSH: la privada se queda en tu computadora; la pública (<code>.pub</code>) se pega en GitHub.'
+  - comando: ssh -T git@github.com
+    que: 'Prueba la conexión SSH con GitHub. Si responde «Hi tu-usuario!», funciona.'
+  - comando: git remote set-url origin <url>
+    que: 'Cambia la dirección de un remoto, por ejemplo de HTTPS a SSH.'
+sintomas:
+  - sintoma: 'Al hacer push me pide usuario y contraseña, y con mi contraseña de GitHub dice «Authentication failed»'
+    solucion: 'GitHub no acepta la contraseña de tu cuenta en la terminal. Ejecuta <code>gh auth login</code> (o usa Git Credential Manager, o SSH) y vuelve a intentar.'
+  - sintoma: '<code>Permission denied (publickey)</code> al hacer push'
+    solucion: 'Tu remoto usa SSH y GitHub no reconoce tu clave. Revisa que la clave pública esté en <b>Settings → SSH and GPG keys</b> y prueba con <code>ssh -T git@github.com</code>. O cambia a HTTPS: <code>git remote set-url origin https://github.com/usuario/repo.git</code>.'
+  - sintoma: 'Me equivoqué de cuenta al iniciar sesión'
+    solucion: '<code>gh auth logout</code> y vuelve a <code>gh auth login</code>. En Windows, con Credential Manager, borra la credencial de <code>git:https://github.com</code> en el <b>Administrador de credenciales</b>.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import SistemaOperativo from '../../../../components/SistemaOperativo.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Tres caminos
+
+| Camino | Cómo es | Para quién |
+| --- | --- | --- |
+| **`gh auth login`** | Inicias sesión con el navegador desde la terminal. Usa HTTPS. | El que recomendamos: sirve igual en Windows, macOS y Linux, y además instala `gh`, que usaremos en todo el bloque. |
+| **Git Credential Manager** | La primera vez que haces push se abre el navegador para iniciar sesión. | Ya viene con Git para Windows: si estás en Windows, puede que no tengas que hacer nada. |
+| **SSH** | Creas un par de claves y le das la pública a GitHub. | Quien prefiere no depender de un navegador, o trabaja en servidores. |
+
+Elige **uno**. Lo que cambia es cómo entras; los comandos de Git (`push`, `pull`, `fetch`) son los mismos.
+
+## Camino recomendado: gh auth login
+
+`gh` es la herramienta oficial de GitHub para la terminal. Primero, instálala:
+
+<SistemaOperativo id="so-gh">
+<div slot="windows">
+
+En la terminal (PowerShell o Git Bash):
+
+```
+$ winget install --id GitHub.cli
+```
+
+Cierra la terminal y abre una nueva para que encuentre el comando `gh`.
+
+</div>
+<div slot="macos">
+
+Con [Homebrew](https://brew.sh):
+
+```
+$ brew install gh
+```
+
+</div>
+<div slot="linux">
+
+En Fedora: `sudo dnf install gh`. En Ubuntu y Debian, sigue la sección *Linux* de **cli.github.com**: agregas el repositorio oficial de GitHub y luego `sudo apt install gh`. La versión de los repositorios propios de tu distribución suele estar muy desactualizada.
+
+</div>
+</SistemaOperativo>
+
+Luego inicia sesión. Responde con las flechas y Enter:
+
+<Terminal codigo={`
+$ gh auth login
+? Where do you use GitHub? GitHub.com
+? What is your preferred protocol for Git operations on this host? HTTPS
+? Authenticate Git with your GitHub credentials? Yes
+? How would you like to authenticate GitHub CLI? Login with a web browser
+
+! First copy your one-time code: 4F2A-9C1B
+Press Enter to open https://github.com/login/device in your browser...
+✓ Authentication complete.
+- gh config set -h github.com git_protocol https
+✓ Configured git protocol
+✓ Logged in as ana
+`} />
+
+Copia el código de 8 caracteres, presiona Enter y pégalo en la página que se abre. Después, **Authorize**. La respuesta clave es **«Authenticate Git with your GitHub credentials? Yes»**: así `gh` configura a Git para que tus `git push` usen esa sesión.
+
+Compruébalo cuando quieras:
+
+<Terminal codigo={`
+$ gh auth status
+github.com
+  ✓ Logged in to github.com account ana (keyring)
+  - Active account: true
+  - Git operations protocol: https
+`} />
+
+Listo: ya puedes hacer push por HTTPS, sin que te pida nada.
+
+## En Windows: Git Credential Manager
+
+Git para Windows trae **Git Credential Manager** (GCM). Si no configuraste nada, la primera vez que hagas `git push` a GitHub se abre una ventana **Connect to GitHub**: eliges **Sign in with your browser**, autorizas y GCM guarda la credencial en Windows. No vuelve a preguntar.
+
+Si ya hiciste `gh auth login`, no lo necesitas: usa uno de los dos.
+
+## Alternativa: claves SSH
+
+Con SSH no hay sesión ni navegador: tu computadora prueba quién eres con una **clave privada** que nunca sale de ella, y GitHub la reconoce porque le diste la **clave pública**.
+
+**1. Crea el par de claves** (usa el correo de tu cuenta de GitHub). Acepta la ubicación propuesta y, si quieres, ponle una frase de contraseña:
+
+<Terminal codigo={`
+$ ssh-keygen -t ed25519 -C "ana@ejemplo.com"
+Generating public/private ed25519 key pair.
+Enter file in which to save the key (/c/Users/ana/.ssh/id_ed25519):
+Enter passphrase (empty for no passphrase):
+Your identification has been saved in /c/Users/ana/.ssh/id_ed25519
+Your public key has been saved in /c/Users/ana/.ssh/id_ed25519.pub
+`} />
+
+**2. Copia la clave pública**, la que termina en `.pub`. Nunca compartas la otra.
+
+<Terminal codigo={`
+$ cat ~/.ssh/id_ed25519.pub
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK1x…  ana@ejemplo.com
+`} />
+
+**3. Pégala en GitHub**: tu foto (arriba a la derecha) → **Settings** → **SSH and GPG keys** → **New SSH key**.
+
+<PantallaWeb
+  url="github.com/settings/ssh/new"
+  titulo="Add new SSH Key"
+  campos={[
+    { etiqueta: 'Title', valor: 'Laptop de Ana', nota: 'Un nombre para reconocer esta computadora.' },
+    { etiqueta: 'Key type', valor: 'Authentication Key' },
+    { etiqueta: 'Key', valor: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK1x… ana@ejemplo.com', nota: 'La línea completa del archivo <code>.pub</code>.', clave: true },
+  ]}
+  boton="Add SSH key"
+/>
+
+**4. Pruébala.** La primera vez te pregunta si confías en el servidor: responde `yes`.
+
+<Terminal codigo={`
+$ ssh -T git@github.com
+Hi ana! You've successfully authenticated, but GitHub does not provide shell access.
+`} />
+
+Ese «does not provide shell access» es normal: significa que funcionó.
+
+Con SSH, usa la dirección SSH del repositorio (`git@github.com:ana/recetario.git`). Si tu remoto ya usa HTTPS, cámbialo:
+
+<Terminal codigo={`
+$ git remote set-url origin git@github.com:ana/recetario.git
+`} />
+
+<Nota titulo="Una clave por computadora" tipo="consejo">
+
+Crea una clave en cada computadora que uses y súbelas todas, cada una con su título. Si pierdes una laptop, borras solo esa clave en GitHub.
+
+</Nota>
+
+<BajoElCapo titulo="¿Y los tokens?">
+
+Un *personal access token* (PAT) es una contraseña larga y con permisos limitados que creas en **Settings → Developer settings**. Sirve para scripts y servidores. Para tu día a día no lo necesitas: `gh auth login` y GCM crean y guardan un token por ti.
+
+</BajoElCapo>
+
+<Ejercicios>
+  <Opciones
+    id="remotos-auth-contrasena"
+    pregunta="Haces <code>git push</code> por HTTPS, te pide usuario y contraseña, y escribes la contraseña de tu cuenta. ¿Qué pasa?"
+    opciones={['Falla: GitHub ya no acepta la contraseña de la cuenta en la terminal', 'Funciona, pero solo una vez', 'Funciona siempre', 'GitHub te manda un correo para confirmar']}
+    correcta={0}
+    explicacion="Desde 2021, para Git hace falta un token, una sesión de <code>gh</code> o de Credential Manager, o una clave SSH."
+  />
+  <Opciones
+    id="remotos-auth-clave"
+    pregunta="Con SSH, ¿qué clave pegas en GitHub?"
+    opciones={['La pública: <code>id_ed25519.pub</code>', 'La privada: <code>id_ed25519</code>', 'Las dos', 'Ninguna: GitHub la genera']}
+    correcta={0}
+    explicacion="La privada nunca sale de tu computadora. La pública solo sirve para comprobar que tienes la privada."
+  />
+  <EscribeComando
+    id="remotos-auth-login"
+    enunciado="Inicia sesión en GitHub desde la terminal con la herramienta oficial de GitHub."
+    respuestas={['gh auth login']}
+    pista="La herramienta se llama <code>gh</code>; el subcomando es de autenticación."
+    explicacion="<code>gh auth login</code> abre el navegador para iniciar sesión y configura a Git para usar esa sesión."
+  />
+  <EscribeComando
+    id="remotos-auth-ssh-t"
+    enunciado="Ya subiste tu clave SSH. Prueba la conexión con GitHub."
+    respuestas={['ssh -T git@github.com']}
+    pista="Es un comando <code>ssh</code> (no de Git) hacia el usuario <code>git</code> en <code>github.com</code>."
+    explicacion="Si responde «Hi tu-usuario!», GitHub reconoce tu clave."
+  />
+</Ejercicios>

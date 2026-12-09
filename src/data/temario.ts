@@ -3,11 +3,17 @@
 
 export interface Leccion { slug: string; titulo: string }
 export interface Seccion { n: number; slug: string; titulo: string; opcional?: boolean; lecciones: Leccion[] }
-export interface Bloque { slug: 'git' | 'github' | 'actions'; titulo: string; color: string; disponible: boolean; secciones: Seccion[] }
+export interface Bloque {
+  slug: 'git' | 'github' | 'actions'; titulo: string; color: string; disponible: boolean;
+  /** Qué recorre la línea, para la portada de su temario: «de … a …» */
+  recorrido: string;
+  secciones: Seccion[];
+}
 
 export const BLOQUES: Bloque[] = [
   {
-    slug: 'git', titulo: 'Git', color: '#F5A524', disponible: true, secciones: [
+    slug: 'git', titulo: 'Git', color: '#F5A524', disponible: true,
+    recorrido: 'de tu primera terminal a cómo funciona Git por dentro', secciones: [
       { n: 0, slug: 'terminal-minima', titulo: 'Terminal mínima', opcional: true, lecciones: [
         { slug: 'que-es-una-terminal', titulo: 'Qué es una terminal y por qué usarla' },
         { slug: 'moverse', titulo: 'Moverse: pwd, ls y cd' },
@@ -73,19 +79,78 @@ export const BLOQUES: Bloque[] = [
     ],
   },
   {
-    slug: 'github', titulo: 'GitHub', color: '#5B9DFF', disponible: false, secciones: [
-      { n: 8, slug: 'remotos', titulo: 'Remotos con GitHub', lecciones: [] },
-      { n: 9, slug: 'pestanas', titulo: 'Tu repo pestaña a pestaña', lecciones: [] },
-      { n: 10, slug: 'issues', titulo: 'Issues', lecciones: [] },
-      { n: 11, slug: 'pull-requests', titulo: 'Pull requests', lecciones: [] },
-      { n: 12, slug: 'colaborar', titulo: 'Colaborar en repos ajenos', lecciones: [] },
-      { n: 13, slug: 'organizar', titulo: 'Organizar el trabajo', lecciones: [] },
-      { n: 14, slug: 'seguridad', titulo: 'Seguridad y calidad', lecciones: [] },
-      { n: 15, slug: 'a-fondo', titulo: 'GitHub a fondo', lecciones: [] },
+    slug: 'github', titulo: 'GitHub', color: '#5B9DFF', disponible: true,
+    recorrido: 'de tu primer push a colaborar en proyectos ajenos', secciones: [
+      { n: 8, slug: 'remotos', titulo: 'Remotos con GitHub', lecciones: [
+        { slug: 'cuenta-y-primer-repositorio', titulo: 'Cuenta y primer repositorio en GitHub' },
+        { slug: 'autenticacion', titulo: 'Autenticación: gh, Credential Manager o SSH' },
+        { slug: 'clone-remote-y-push', titulo: 'clone, remote y push -u' },
+        { slug: 'fetch-y-pull', titulo: 'fetch y pull' },
+        { slug: 'ramas-de-seguimiento', titulo: 'Ramas de seguimiento: origin/main' },
+        { slug: 'push-rechazado', titulo: 'Push rechazado y cómo resolverlo' },
+        { slug: 'prune', titulo: 'Limpiar ramas remotas: prune' },
+      ] },
+      { n: 9, slug: 'pestanas', titulo: 'Tu repo pestaña a pestaña', lecciones: [
+        { slug: 'recorrido', titulo: 'Recorrido por las pestañas' },
+        { slug: 'code', titulo: 'Code: navegar, README, historial y blame' },
+        { slug: 'editar-en-la-web', titulo: 'Editar archivos desde la web' },
+        { slug: 'settings', titulo: 'Settings esencial' },
+        { slug: 'wiki-y-discussions', titulo: 'Wiki y Discussions' },
+        { slug: 'insights', titulo: 'Insights' },
+      ] },
+      { n: 10, slug: 'issues', titulo: 'Issues', lecciones: [
+        { slug: 'que-es-un-issue', titulo: 'Qué es un issue y cómo escribir uno bueno' },
+        { slug: 'etiquetas-asignados-hitos', titulo: 'Etiquetas, asignados e hitos' },
+        { slug: 'plantillas', titulo: 'Plantillas y formularios de issue' },
+        { slug: 'sub-issues-y-tipos', titulo: 'Sub-issues y tipos de issue' },
+        { slug: 'cerrar-y-reabrir', titulo: 'Editar, cerrar, reabrir y transferir' },
+        { slug: 'resolver-un-issue', titulo: 'Resolver un issue: rama y «Closes #12»' },
+        { slug: 'triage', titulo: 'Del reporte a la solución' },
+      ] },
+      { n: 11, slug: 'pull-requests', titulo: 'Pull requests', lecciones: [
+        { slug: 'github-flow', titulo: 'GitHub Flow' },
+        { slug: 'abrir-un-pr', titulo: 'Abrir un buen PR' },
+        { slug: 'revisar-codigo', titulo: 'Revisar código' },
+        { slug: 'fusionar-en-github', titulo: 'Merge, squash o rebase en GitHub' },
+        { slug: 'proteger-ramas', titulo: 'Proteger ramas con rulesets' },
+        { slug: 'conflictos-en-un-pr', titulo: 'Conflictos dentro de un PR' },
+        { slug: 'pr-apilados', titulo: 'PR apilados' },
+      ] },
+      { n: 12, slug: 'colaborar', titulo: 'Colaborar en repos ajenos', lecciones: [
+        { slug: 'dos-caminos', titulo: 'Colaborador invitado o fork' },
+        { slug: 'repo-de-un-amigo', titulo: 'En el repo de un amigo' },
+        { slug: 'codigo-abierto', titulo: 'En código abierto: antes de empezar' },
+        { slug: 'fork-y-upstream', titulo: 'Fork, clone y el remoto upstream' },
+        { slug: 'primer-pr-ajeno', titulo: 'Tu primer PR a un proyecto ajeno' },
+        { slug: 'responder-revision', titulo: 'Responder a la revisión' },
+        { slug: 'mantener-al-dia', titulo: 'Mantener tu fork y tu PR al día' },
+        { slug: 'cortesia', titulo: 'Normas de cortesía' },
+        { slug: 'recibir-pr', titulo: 'Del otro lado: recibir PR' },
+      ] },
+      { n: 13, slug: 'organizar', titulo: 'Organizar el trabajo', lecciones: [
+        { slug: 'projects', titulo: 'Projects: tablero, tabla y roadmap' },
+        { slug: 'projects-a-fondo', titulo: 'Campos, vistas y automatizaciones' },
+        { slug: 'milestones', titulo: 'Milestones' },
+        { slug: 'releases', titulo: 'Releases y changelog' },
+      ] },
+      { n: 14, slug: 'seguridad', titulo: 'Seguridad y calidad', lecciones: [
+        { slug: 'la-pestana', titulo: 'La pestaña «Security and quality»' },
+        { slug: 'dependabot', titulo: 'Dependabot' },
+        { slug: 'secret-scanning', titulo: 'Secret scanning y push protection' },
+        { slug: 'code-scanning', titulo: 'Code scanning' },
+        { slug: 'security-md', titulo: 'SECURITY.md y reportes privados' },
+      ] },
+      { n: 15, slug: 'a-fondo', titulo: 'GitHub a fondo', lecciones: [
+        { slug: 'github-cli', titulo: 'GitHub CLI (gh)' },
+        { slug: 'github-pages', titulo: 'GitHub Pages' },
+        { slug: 'agents', titulo: 'Agents: delegar tareas a la IA' },
+        { slug: 'estrategias-de-ramas', titulo: 'Estrategias de ramas' },
+      ] },
     ],
   },
   {
-    slug: 'actions', titulo: 'Actions', color: '#45C08A', disponible: false, secciones: [
+    slug: 'actions', titulo: 'Actions', color: '#45C08A', disponible: false,
+    recorrido: 'de tu primer workflow a publicar tu proyecto solo', secciones: [
       { n: 16, slug: 'fundamentos', titulo: 'Fundamentos de Actions', lecciones: [] },
       { n: 17, slug: 'disparadores', titulo: 'Disparadores y control', lecciones: [] },
       { n: 18, slug: 'datos-y-secretos', titulo: 'Datos y secretos', lecciones: [] },

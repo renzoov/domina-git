@@ -1,0 +1,207 @@
+---
+titulo: 'clone, remote y push -u'
+bloque: github
+seccion: remotos
+tema: clone-remote-y-push
+minutos: 14
+resumen: 'Conectar tu repositorio con GitHub (git remote add), subir tus commits por primera vez (git push -u) y hacer el camino inverso: bajar un repositorio de GitHub con git clone.'
+intro: 'Ya tienes un repositorio vacío en GitHub y tu recetario en la computadora. Falta presentarlos: decirle a tu repositorio <b>dónde</b> está GitHub, y luego <b>subir</b> tus commits. Al final, el camino de vuelta: cómo baja Luis una copia para trabajar contigo.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Con <code>git push</code>, tus commits <b>aparecen arriba</b>, en GitHub, en las mismas columnas. Abajo nace un cartel punteado, <code>origin/main</code>: lo que tu repositorio sabe de GitHub.'
+comandos:
+  - comando: git remote add origin <url>
+    que: 'Conecta tu repositorio con otro (por ejemplo, el de GitHub) y lo llama <code>origin</code>.'
+    antidoto: '<code>git remote remove origin</code> lo desconecta. Para corregir la dirección: <code>git remote set-url origin &lt;url&gt;</code>.'
+  - comando: git push -u origin main
+    que: 'Sube la rama <code>main</code> a <code>origin</code> y la deja «en seguimiento»: desde ahí basta con <code>git push</code> y <code>git pull</code>.'
+  - comando: git push
+    que: 'Sube los commits nuevos de la rama actual a la rama que sigue en el remoto.'
+  - comando: git clone <url> [carpeta]
+    que: 'Descarga un repositorio completo, con toda su historia, en una carpeta nueva. Ya viene conectado como <code>origin</code>.'
+    antidoto: 'Borrar la carpeta: no toca nada en GitHub.'
+  - comando: git branch -M main
+    que: 'Renombra la rama actual a <code>main</code> (aunque ya exista una con ese nombre). Útil si tu repositorio todavía usa <code>master</code>.'
+sintomas:
+  - sintoma: '<code>error: remote origin already exists</code>'
+    solucion: 'Ya conectaste un <code>origin</code>. Mira a dónde apunta con <code>git remote -v</code> y, si está mal, corrígelo con <code>git remote set-url origin &lt;url&gt;</code>.'
+  - sintoma: '<code>error: src refspec main does not match any</code> al hacer push'
+    solucion: 'No tienes ninguna rama <code>main</code>: o no hiciste ningún commit todavía, o tu rama se llama <code>master</code>. Mira <code>git branch</code>; si es <code>master</code>, renómbrala con <code>git branch -M main</code>.'
+  - sintoma: '<code>fatal: The current branch main has no upstream branch</code>'
+    solucion: 'La rama todavía no sigue a ninguna rama remota. La primera vez, súbela con <code>git push -u origin main</code>.'
+  - sintoma: '<code>remote: Repository not found</code>'
+    solucion: 'La dirección está mal escrita, el repositorio no existe o es privado y no tienes acceso con la cuenta con la que iniciaste sesión. Revisa <code>git remote -v</code> y <code>gh auth status</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import BajoElCapo from '../../../../components/BajoElCapo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-primer-push"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+  ]}
+  inicio="Arriba, el repositorio que creaste en GitHub, vacío. Abajo, tu recetario con dos commits. Todavía no se conocen."
+  pasos={[
+    { cmd: 'git remote add origin https://github.com/ana/recetario.git', texto: 'Le dices a tu repositorio dónde está GitHub y le pones un nombre corto: <code>origin</code>. No sube nada: solo anota la dirección.' },
+    { cmd: 'git remote -v', texto: 'Ahí está: <code>origin</code>, con la misma dirección para traer (<i>fetch</i>) y para subir (<i>push</i>).' },
+    { cmd: 'git push -u origin main', texto: 'Subes <code>main</code> a <code>origin</code>. Arriba aparecen tus dos commits, <b>con los mismos hashes</b>: son los mismos commits. Abajo nace <code>origin/main</code>, el recuerdo de dónde está <code>main</code> en GitHub.' },
+    { cmd: 'git status', texto: 'Gracias al <code>-u</code>, tu <code>main</code> sabe que su pareja es <code>origin/main</code>, y <code>git status</code> te dice si van iguales.' },
+    { cmd: 'echo "Lomo saltado" > lomo.html', texto: 'Sigues trabajando como siempre…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade la receta de lomo saltado"', texto: 'Un commit nuevo, solo en tu computadora. <code>origin/main</code> se quedó atrás: GitHub todavía no lo tiene.' },
+    { cmd: 'git push', texto: 'Ahora basta con <code>git push</code>, sin nada más: Git ya sabe a dónde subir <code>main</code>. GitHub y tu computadora vuelven a estar iguales.' },
+    { cmd: 'luis: git clone https://github.com/ana/recetario.git', texto: 'Luis, tu compañero, baja una copia en <b>su</b> computadora. Recibe la historia completa, ya conectada a GitHub como <code>origin</code>. En el andén no cambia nada: lo de Luis pasa en otra computadora.' },
+  ]}
+/>
+
+## Paso 1: conectar con git remote add
+
+Un **remoto** es otro repositorio con el que tu repositorio se comunica, guardado con un nombre corto para no escribir la dirección cada vez. Por costumbre, el principal se llama **`origin`**:
+
+<Terminal codigo={`
+$ git remote add origin https://github.com/ana/recetario.git
+$ git remote -v
+origin	https://github.com/ana/recetario.git (fetch)
+origin	https://github.com/ana/recetario.git (push)
+`} />
+
+`git remote add` no sube ni baja nada: solo guarda la dirección en `.git/config`. Si te equivocas al escribirla, la corriges con `git remote set-url origin <url>`.
+
+## Paso 2: la primera subida, git push -u
+
+<Terminal codigo={`
+$ git push -u origin main
+Enumerando objetos: 6, listo.
+Escribiendo objetos: 100% (6/6), 512 bytes | 512.00 KiB/s, listo.
+To https://github.com/ana/recetario.git
+ * [nueva rama]      main -> main
+rama 'main' configurada para hacer seguimiento a 'origin/main'.
+`} />
+
+Léelo así: «**sube** a **`origin`** mi rama **`main`**». La línea `* [nueva rama] main -> main` dice que en GitHub no había ninguna rama `main` y se creó.
+
+El **`-u`** (de *upstream*) deja anotado que tu `main` va en pareja con el `main` de GitHub. Se usa **una sola vez por rama**; desde entonces:
+
+- `git push` sabe a dónde subir.
+- `git pull` sabe de dónde traer.
+- `git status` te dice si vas adelante o atrás.
+
+Recarga la página del repositorio en GitHub: ahí están tus archivos, y en **Commits**, tu historia completa.
+
+<Nota titulo="Si tu rama se llama master">
+
+Los repositorios viejos (o un Git configurado antes de 2020) usan `master`. Puedes subirla tal cual (`git push -u origin master`), pero GitHub y este curso usan `main`. Para renombrarla antes de subir: `git branch -M main`. Es la línea que GitHub te propone en su *Quick setup*.
+
+</Nota>
+
+## Pruébalo con tu propio GitHub
+
+Si no tienes el recetario a mano, **[descarga el recetario inicial](/escenarios/recetario-inicial.zip)**: un repositorio con cinco commits y sin remoto. Descomprímelo, crea un repositorio vacío llamado `recetario` en tu cuenta y sube la historia. Cambia `tu-usuario` por el tuyo:
+
+<Terminal codigo={`
+$ cd recetario
+$ git log --oneline
+$ git remote add origin https://github.com/tu-usuario/recetario.git
+$ git push -u origin main
+`} />
+
+Si te pide iniciar sesión o falla la autenticación, vuelve a la [lección anterior](/github/remotos/autenticacion).
+
+## El camino inverso: git clone
+
+Cuando el repositorio ya está en GitHub y tú no lo tienes (una computadora nueva, un proyecto ajeno, o Luis que llega al equipo), no hace falta `init` ni `remote add`: **clonas**.
+
+<Terminal codigo={`
+$ git clone https://github.com/ana/recetario.git
+Clonando en 'recetario'...
+remote: Enumerating objects: 9, done.
+Recibiendo objetos: 100% (9/9), listo.
+$ cd recetario
+$ git remote -v
+origin	https://github.com/ana/recetario.git (fetch)
+origin	https://github.com/ana/recetario.git (push)
+`} />
+
+`git clone`:
+
+1. Crea la carpeta (con el nombre del repositorio, o el que le des: `git clone <url> otra-carpeta`).
+2. Descarga **toda la historia**, no solo los archivos de hoy.
+3. Configura el remoto `origin` con esa dirección.
+4. Crea tu `main` ya en pareja con `origin/main`. No hace falta `-u`.
+
+Para clonar un repositorio **público** no necesitas iniciar sesión. Para hacer push, sí, y además necesitas permiso: Luis puede subir al recetario porque Ana lo invitó como colaborador (**Settings → Collaborators**, lo verás en la sección 12).
+
+<BajoElCapo titulo="Dónde queda guardado el remoto">
+
+En `.git/config` de tu repositorio:
+
+```
+[remote "origin"]
+	url = https://github.com/ana/recetario.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
+[branch "main"]
+	remote = origin
+	merge = refs/heads/main
+```
+
+El bloque `[branch "main"]` es lo que escribió el `-u`. La línea `fetch` dice que las ramas de GitHub (`refs/heads/*`) se guardan en tu repositorio como `refs/remotes/origin/*`: de ahí sale `origin/main`.
+
+</BajoElCapo>
+
+<Ejercicios>
+  <Opciones
+    id="remotos-push-u"
+    pregunta="¿Para qué sirve el <code>-u</code> en <code>git push -u origin main</code>?"
+    opciones={['Para que <code>main</code> quede en pareja con <code>origin/main</code> y después basten <code>git push</code> y <code>git pull</code>', 'Para subir solo los cambios no confirmados', 'Para forzar la subida', 'Para subir todas las ramas']}
+    correcta={0}
+    explicacion="<code>-u</code> es <code>--set-upstream</code>: guarda qué rama remota sigue tu rama local. Se usa una vez por rama."
+  />
+  <Opciones
+    id="remotos-remote-add"
+    pregunta="Acabas de ejecutar <code>git remote add origin https://github.com/ana/recetario.git</code>. ¿Qué cambió en GitHub?"
+    opciones={['Nada: solo se guardó la dirección en tu repositorio', 'Se subieron tus commits', 'Se creó el repositorio', 'Se creó la rama main']}
+    correcta={0}
+    explicacion="<code>git remote add</code> es local. Lo que sube commits es <code>git push</code>."
+  />
+  <EscribeComando
+    id="remotos-escribe-clone"
+    enunciado="Descarga el repositorio <code>https://github.com/luis/postres.git</code> con toda su historia."
+    respuestas={['git clone https://github.com/luis/postres.git', 'git clone https://github.com/luis/postres']}
+    pista="El comando que copia un repositorio remoto en una carpeta nueva, seguido de la dirección."
+    explicacion="<code>git clone</code> crea la carpeta <code>postres</code>, baja toda la historia y deja configurado <code>origin</code>."
+  />
+  <EscribeComando
+    id="remotos-escribe-push-u"
+    enunciado="Ya tienes el remoto <code>origin</code>. Sube por primera vez la rama <code>main</code> y déjala en seguimiento."
+    respuestas={['git push -u origin main', 'git push --set-upstream origin main']}
+    pista="<code>git push</code>, la opción de seguimiento, el remoto y la rama."
+    explicacion="Desde ahora, en esta rama, basta con <code>git push</code>."
+  />
+  <Mision
+    id="remotos-mision-primer-push"
+    titulo="Tu recetario sube a GitHub"
+    enunciado="<p>Ya creaste en GitHub el repositorio vacío <code>https://github.com/ana/recetario.git</code>. Conéctalo a tu recetario con el nombre <code>origin</code> y sube <code>main</code> de forma que, desde ahora, te baste con <code>git push</code>.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+      'echo "Lomo saltado" > lomo.html', 'git add .', 'git commit -m "Añade la receta de lomo saltado"',
+    ]}
+    objetivos={[
+      { que: 'Tu repositorio tiene el remoto <code>origin</code> con esa dirección', comprobar: { tipo: 'remoto', nombre: 'origin', url: 'https://github.com/ana/recetario.git' } },
+      { que: 'Tus tres commits están en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', contieneLocal: 'main' } },
+      { que: 'Tu <code>main</code> sigue a <code>origin/main</code>', comprobar: { tipo: 'upstream', rama: 'main', de: 'origin/main' } },
+    ]}
+    pista="Primero <code>git remote add origin &lt;dirección&gt;</code>; luego <code>git push</code> con <code>-u</code>, el remoto y la rama."
+    solucion={['git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main']}
+    explicacion="Dos comandos y una sola vez: desde ahora, cada <code>git push</code> sube los commits nuevos de <code>main</code>."
+  />
+</Ejercicios>

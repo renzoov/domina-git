@@ -40,7 +40,7 @@ export function glosarioEnLecciones({ glosario, idDe, noEnlazar }) {
     name: 'glosario-en-lecciones',
     before(_raiz, ctx) {
       const ruta = ctx.fileURL ? fileURLToPath(ctx.fileURL).replace(/\\/g, '/') : '';
-      const m = ruta.match(/lecciones\/git\/([^/]+)\/([^/]+)\.mdx$/);
+      const m = ruta.match(/lecciones\/(?:git|github|actions)\/([^/]+)\/([^/]+)\.mdx$/);
       ctx.data.glosario = m ? { aqui: `${m[1]}/${m[2]}`, enlazados: new Set() } : null;
     },
     text(nodo, ctx) {

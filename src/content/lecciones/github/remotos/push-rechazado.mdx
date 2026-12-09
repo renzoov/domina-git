@@ -1,0 +1,185 @@
+---
+titulo: 'Push rechazado y cómo resolverlo'
+bloque: github
+seccion: remotos
+tema: push-rechazado
+minutos: 13
+resumen: 'Por qué GitHub rechaza un push cuando alguien subió algo antes, cómo resolverlo trayendo su trabajo (git pull) y volviendo a subir, y por qué no hay que forzarlo. Cuándo sí usar --force-with-lease.'
+intro: 'Tarde o temprano verás esto: haces <code>git push</code> y GitHub responde <code>! [rechazado]</code> en rojo. No es un error tuyo ni algo roto. Es Git protegiendo el trabajo de otra persona: alguien subió commits que tú todavía no tienes.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Antes del push, compara los dos pisos: arriba hay un commit de Luis que abajo no está. Si GitHub aceptara tu push, su <code>main</code> pasaría a tu commit y <b>el de Luis quedaría fuera</b>. Por eso lo rechaza.'
+comandos:
+  - comando: git pull
+    que: 'Trae lo que subieron otros y lo integra con tu trabajo. Después, <code>git push</code> ya pasa.'
+  - comando: git push --force-with-lease
+    que: 'Fuerza la subida de una rama que reescribiste (amend, rebase), pero solo si en GitHub sigue donde tú la viste por última vez. Si alguien subió algo, se niega.'
+    antidoto: 'Si pisaste algo, quien tenga los commits perdidos puede volver a subirlos; en tu repositorio, <code>git reflog</code> te da el commit anterior.'
+  - comando: git push --force
+    que: 'Fuerza la subida sin comprobar nada: borra de GitHub los commits que tú no tengas. Evítalo en ramas compartidas.'
+sintomas:
+  - sintoma: '<code>! [rejected] main -> main (fetch first)</code> o <code>(primero haz fetch)</code>'
+    solucion: 'Alguien subió commits a esa rama. <code>git pull</code> (mejor con <code>pull.rebase true</code>) y luego <code>git push</code>.'
+  - sintoma: '<code>! [rejected] main -> main (non-fast-forward)</code> o <code>(sin avance rápido)</code>'
+    solucion: 'Tu rama y la de GitHub divergieron: o alguien subió algo (haz <code>git pull</code> y luego push), o tú reescribiste commits ya subidos. En ese caso, si la rama es solo tuya, <code>git push --force-with-lease</code>.'
+  - sintoma: '<code>! [rejected] (stale info)</code> o <code>(información desactualizada)</code> con <code>--force-with-lease</code>'
+    solucion: 'Alguien subió commits desde tu último fetch y <code>--force-with-lease</code> no te dejó pisarlos. Haz <code>git fetch</code>, mira qué subieron e intégralo antes de volver a intentar.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+<Visualizador
+  id="viz-push-rechazado"
+  preparacion={[
+    'github: new https://github.com/ana/recetario.git',
+    'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    'git config --global pull.rebase true',
+    'luis: git clone https://github.com/ana/recetario.git',
+    'luis: echo "Lomo saltado" > lomo.html', 'luis: git add .', 'luis: git commit -m "Añade la receta de lomo saltado"', 'luis: git push',
+  ]}
+  inicio="Tu recetario y GitHub estaban iguales… hasta que Luis subió el lomo saltado. Tú todavía no lo sabes."
+  pasos={[
+    { cmd: 'echo "Causa limeña" > causa.html', texto: 'Tú sigues con lo tuyo: la receta de causa.' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade la receta de causa"', texto: 'Tu commit sale del último que conoces. Arriba, en la misma columna de antes, GitHub tiene el lomo; abajo, tú tienes la causa. Dos historias distintas.' },
+    { cmd: 'git push # falla', texto: '<b>Rechazado.</b> Si GitHub moviera su <code>main</code> a tu commit, el lomo de Luis quedaría fuera de la rama. Git nunca hace eso sin que lo fuerces.' },
+    { cmd: 'git pull', texto: 'Traes el lomo y, como configuraste <code>pull.rebase true</code>, tu commit de la causa se rehace <b>encima</b>. Ahora tu <code>main</code> contiene todo lo de GitHub, más lo tuyo.' },
+    { cmd: 'git push', texto: 'Ahora sí: para GitHub es un simple avance. Los dos pisos quedan iguales, con las dos recetas.' },
+  ]}
+/>
+
+## Leer el rechazo
+
+<Terminal codigo={`
+$ git push
+To https://github.com/ana/recetario.git
+ ! [rechazado]        main -> main (primero haz fetch)
+error: falló el push de algunas referencias a 'https://github.com/ana/recetario.git'
+ayuda: Las actualizaciones fueron rechazadas porque el remoto contiene trabajo que
+ayuda: no tienes localmente. Esto suele pasar cuando otro repositorio empujó
+ayuda: a la misma referencia. Si quieres integrar los cambios remotos, usa
+ayuda: 'git pull' antes de volver a hacer push.
+`} />
+
+Git hasta te dice qué hacer: **«usa git pull antes de volver a hacer push»**.
+
+La regla detrás es sencilla. Un push solo se acepta si es un **avance**: si el commit que subes **contiene** al que GitHub tiene ahora. Así nunca se pierde nada. Si en GitHub hay un commit que tu rama no contiene, subir tu rama lo dejaría fuera, y Git se niega.
+
+Verás dos variantes del mensaje:
+
+- **`(primero haz fetch)`** / *fetch first*: GitHub tiene commits que tu repositorio ni conoce.
+- **`(sin avance rápido)`** / *non-fast-forward*: ya los conoces (hiciste fetch), pero tu rama no los contiene.
+
+La solución es la misma.
+
+## La solución: pull y push
+
+<Terminal codigo={`
+$ git pull
+Desde https://github.com/ana/recetario
+   5b3e8a1..c4d9f20  main       -> origin/main
+Rebase aplicado satisfactoriamente y actualizado refs/heads/main.
+$ git push
+To https://github.com/ana/recetario.git
+   c4d9f20..e7a1b52  main -> main
+`} />
+
+1. **`git pull`** trae los commits de Luis y los integra con los tuyos (con rebase, si seguiste la [lección de pull](/github/remotos/fetch-y-pull); si no, Git te pedirá elegir).
+2. Si hay un **conflicto**, lo resuelves ahí, en tu computadora: editas, `git add` y `git rebase --continue`.
+3. **`git push`**, que ahora sí es un avance.
+
+Si mientras tanto alguien vuelve a subir algo, el push se rechaza otra vez: repite. Es normal en equipos activos.
+
+## No lo fuerces
+
+Hay una forma de que GitHub acepte cualquier push: `git push --force`. Sube tu rama tal cual y **borra de GitHub los commits que tú no tengas**. En el ejemplo, el lomo de Luis desaparecería de `main`. Luis todavía lo tendría en su computadora, pero quien clone después ya no lo verá, y Luis tendrá un problema la próxima vez que haga pull.
+
+**En una rama compartida, nunca uses `--force` para salir de un rechazo.** El rechazo se resuelve con pull.
+
+## Cuándo sí forzar: --force-with-lease
+
+Hay un caso legítimo: **reescribiste commits que ya habías subido** en una rama que es solo tuya. Por ejemplo, corregiste un mensaje con `git commit --amend`, o limpiaste tu rama con un [rebase interactivo](/git/reescribir-la-historia/rebase-interactivo) antes de pedir que la revisen. Tu rama y la de GitHub divergieron a propósito, y el push se rechaza.
+
+Ahí usa **`--force-with-lease`**, nunca `--force` a secas:
+
+<Terminal codigo={`
+$ git commit --amend -m "Añade la receta de causa limeña"
+$ git push --force-with-lease
+To https://github.com/ana/recetario.git
+ + c4d9f20...9e2f7a3 mi-rama -> mi-rama (actualización forzada)
+`} />
+
+`--force-with-lease` fuerza **solo si la rama de GitHub sigue donde estaba en tu último fetch**, es decir, donde dice `origin/mi-rama`. Si alguien subió algo que no viste, se niega con `(información desactualizada)` en vez de borrarlo.
+
+<Nota titulo="Ramas protegidas" tipo="consejo">
+
+En GitHub puedes **proteger** `main` para que nadie pueda forzar ni subir directo, solo por *pull request*. Lo veremos en la sección 11. Es la mejor red de seguridad contra un `--force` por accidente.
+
+</Nota>
+
+<ConIA titulo="«Ya lo arreglé con --force»">
+
+Ante un push rechazado, un asistente de código puede proponerte `git push --force` porque «resuelve» el error en un paso. Antes de aceptar, pregúntate: ¿alguien más trabaja en esta rama? Si la respuesta es sí, o no lo sabes, pide `git pull` y luego `git push`. Y si de verdad hay que forzar, que sea con `--force-with-lease`.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="remotos-rechazo-por-que"
+    pregunta="¿Por qué GitHub rechaza tu push cuando Luis subió algo antes?"
+    opciones={['Porque aceptarlo dejaría el commit de Luis fuera de la rama', 'Porque Luis tiene más permisos', 'Porque tu commit tiene un error', 'Porque solo se puede hacer un push por hora']}
+    correcta={0}
+    explicacion="Un push solo se acepta si es un avance: tu commit tiene que contener todo lo que ya hay en GitHub."
+  />
+  <Opciones
+    id="remotos-rechazo-solucion"
+    pregunta="Tu push fue rechazado con «primero haz fetch». Trabajas en <code>main</code> con dos compañeros. ¿Qué haces?"
+    opciones={['<code>git pull</code> y luego <code>git push</code>', '<code>git push --force</code>', 'Borrar tu repositorio y volver a clonarlo', '<code>git reset --hard origin/main</code>']}
+    correcta={0}
+    explicacion="Traes lo de tus compañeros, lo integras con lo tuyo y vuelves a subir. Con <code>--force</code> borrarías su trabajo de GitHub; con <code>reset --hard</code>, el tuyo."
+  />
+  <Opciones
+    id="remotos-lease"
+    pregunta="¿Qué diferencia a <code>--force-with-lease</code> de <code>--force</code>?"
+    opciones={['Solo fuerza si la rama remota sigue donde la viste en tu último fetch', 'Es más rápido', 'No reescribe la historia', 'Pide confirmación con una ventana']}
+    correcta={0}
+    explicacion="Si alguien subió algo que no viste, <code>--force-with-lease</code> se niega. <code>--force</code> lo borra sin avisar."
+  />
+  <EscribeComando
+    id="remotos-escribe-lease"
+    enunciado="Corregiste con <code>--amend</code> un commit que ya habías subido a tu rama (nadie más trabaja en ella). Súbela de la forma segura."
+    respuestas={['git push --force-with-lease']}
+    alternativas={[{ respuesta: 'git push --force', comentario: 'Funciona, pero sin red: si alguien hubiera subido algo, lo borrarías. Acostúmbrate a <code>--force-with-lease</code>.' }, { respuesta: 'git push -f', comentario: 'Funciona, pero sin red: si alguien hubiera subido algo, lo borrarías. Acostúmbrate a <code>--force-with-lease</code>.' }]}
+    pista="Es un push forzado, pero con «contrato»."
+    explicacion="<code>--force-with-lease</code> fuerza solo si GitHub sigue donde lo viste."
+  />
+  <Mision
+    id="remotos-mision-rechazado"
+    titulo="Alguien empujó antes"
+    enunciado="<p>Tienes un commit con la receta de causa que todavía no subiste. Súbelo a GitHub. Ojo: Luis subió algo mientras tanto. Al final, GitHub debe tener tu causa <b>y</b> su lomo, y tu <code>main</code> debe estar igual que el de GitHub. Sin forzar.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+      'luis: git clone https://github.com/ana/recetario.git',
+      'luis: echo "Lomo saltado" > lomo.html', 'luis: git add .', 'luis: git commit -m "Añade la receta de lomo saltado"', 'luis: git push',
+      'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"',
+    ]}
+    objetivos={[
+      { que: 'El lomo de Luis sigue en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', mensaje: 'lomo saltado' } },
+      { que: 'Tu causa está en el <code>main</code> de GitHub', comprobar: { tipo: 'github', rama: 'main', mensaje: 'causa' } },
+      { que: 'Tu <code>main</code>, <code>origin/main</code> y el <code>main</code> de GitHub están en el mismo commit', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="Prueba <code>git push</code> y lee el error. Luego <code>git pull --rebase</code> (o configura <code>pull.rebase</code>) y vuelve a subir."
+    solucion={['git push # falla', 'git pull --rebase', 'git push']}
+    explicacion="El rechazo protegió el trabajo de Luis. Con <code>pull</code> lo integraste y el segundo push fue un simple avance."
+  />
+</Ejercicios>

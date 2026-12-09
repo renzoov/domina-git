@@ -10,15 +10,27 @@ export interface Escenario {
   resumen: string;
   mision: string;
   zip: string;
+  /** 'descarga': no es un escenario con misión sino un repositorio para usar en una lección */
+  tipo?: 'descarga';
+  /** Trae un «GitHub de práctica» (github/recetario.git) como origin */
+  conGithub?: boolean;
 }
 
 const guiones = import.meta.glob<{ datos: Omit<Escenario, 'slug' | 'zip'> }>('../../escenarios/*/guion.mjs', { eager: true });
 
-export const ESCENARIOS: Escenario[] = Object.entries(guiones)
+const TODOS: Escenario[] = Object.entries(guiones)
   .map(([ruta, m]) => {
     const slug = ruta.split('/').at(-2)!;
     return { slug, zip: `/escenarios/${slug}.zip`, ...m.datos };
   })
   .sort((a, b) => a.seccion - b.seccion);
+
+export const ESCENARIOS = TODOS.filter((e) => e.tipo !== 'descarga');
+/** Repositorios para descargar desde una lección (por ejemplo, el recetario inicial) */
+export const descarga = (slug: string) => {
+  const d = TODOS.find((e) => e.slug === slug && e.tipo === 'descarga');
+  if (!d) throw new Error(`No existe la descarga ${slug}`);
+  return d;
+};
 
 export const escenarioDeSeccion = (n: number) => ESCENARIOS.find((e) => e.seccion === n);

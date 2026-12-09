@@ -6,18 +6,18 @@ import MenuLinea from '../components/MenuLinea.astro';
 import Filtro from '../components/Filtro.astro';
 import { bloque } from '../data/temario';
 import { REPORTAR } from '../data/sitio';
-import { indiceDe, porSeccion } from '../data/indice';
+import { indiceAbierto, porSeccion } from '../data/indice';
 import '../styles/apoyo.css';
 
 const b = bloque('git')!;
-const entradas = (await indiceDe('git')).filter((e) => !e.reto && e.datos.sintomas.length);
+const entradas = (await indiceAbierto()).filter((e) => !e.reto && e.datos.sintomas.length);
 const sintomas = entradas.flatMap((e) => e.datos.sintomas.map((s) => ({ ...s, seccion: e.seccion, leccion: e })));
 const grupos = porSeccion(sintomas);
 ---
 <Base titulo="Socorro, algo salió mal · domina.git" descripcion="¿Algo salió mal con Git? Busca tu problema por lo que ves en la terminal y encuentra cómo arreglarlo." bloque="git">
   <MenuLinea slot="lado" b={b} aqui="/socorro" />
   <main id="contenido" class="apoyo" tabindex="-1" data-pagefind-body data-pagefind-meta="seccion:Apoyo">
-    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <p class="apoyo-kicker">Apoyo</p>
     <h1 data-pagefind-meta="title">Socorro, algo salió mal</h1>
     <p class="apoyo-lead">Busca lo que te está pasando con tus palabras o con el mensaje que ves en la terminal. Cada problema trae su arreglo y la lección donde se explica.</p>
 

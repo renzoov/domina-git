@@ -41,8 +41,12 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 ## Visualizador y motor
 
 - El visualizador se llama **andén** y avanza paso a paso. No hay una terminal libre estilo «Rayos X»: la única terminal simulada es la de las misiones, que tiene un objetivo.
-- Lo mueve un **motor de Git en TypeScript puro** (`src/lib/motor/`, sin DOM y con pruebas): la lección lista comandos y el motor calcula el estado de cada paso. Si un comando falla en el motor, la compilación falla. El motor solo implementa lo que el temario necesita; hoy cubre las secciones 0 a 7 (con conflictos, `rebase -i`, `reflog`, `stash`, tags, `blame`, `grep`, `bisect`, alias y los objetos por dentro).
-- Estado mostrado: el grafo de commits, las ramas, HEAD, las etiquetas, el stash y la bisección, y las tres áreas (trabajo, staging y repositorio) con el contenido de los archivos simplificado. Los remotos se añadirán con el bloque GitHub.
+- Lo mueve un **motor de Git en TypeScript puro** (`src/lib/motor/`, sin DOM y con pruebas): la lección lista comandos y el motor calcula el estado de cada paso. Si un comando falla en el motor, la compilación falla. El motor solo implementa lo que el temario necesita; hoy cubre las secciones 0 a 8 (con conflictos, `rebase -i`, `reflog`, `stash`, tags, `blame`, `grep`, `bisect`, alias, los objetos por dentro y los remotos).
+- Estado mostrado: el grafo de commits, las ramas, HEAD, las etiquetas, el stash y la bisección, y las tres áreas (trabajo, staging y repositorio) con el contenido de los archivos simplificado. Con remotos:
+  - **Andén doble**: GitHub arriba (su grafo, sin HEAD) y tu computadora abajo, con las columnas alineadas: un mismo commit cae en la misma columna en los dos pisos. Se apilan también en el celular, con la misma escala.
+  - Las ramas de seguimiento (`origin/main`) son carteles punteados; los commits traídos con `fetch` que ninguna rama tuya alcanza van en una fila propia, discontinua.
+  - **Luis** es el compañero de toda la línea GitHub. En las lecciones, `luis: <comando>` ejecuta en su repositorio (prompt `luis $`) y `github: new|edit …` actúa en la web (prompt `github.com`). Los dos comparten un reloj, para que el orden de los commits sea el real.
+  - El servidor de GitHub vive dentro del estado del motor (`servidor`), compartido entre tu repositorio y el de Luis.
 - El grafo se dibuja en SVG propio, sin librerías.
 
 ## Ejercicios y páginas de apoyo
@@ -62,8 +66,10 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 
 - **Proyecto continuo**: un recetario web estático (HTML y CSS) que el alumno versiona desde `git init` hasta desplegarlo con Actions. Su CI usa comprobaciones de HTML.
 - **Repos-escenario**: misiones que se resuelven en la terminal real ("conflicto a medias", "rescata el commit", "limpia el historial"…), con un `./comprobar.sh` en bash que da pistas en español.
-  - Hay uno por sección (1 a 6). Viven en la carpeta `escenarios/` de este mismo repositorio, no en un submódulo: así la compilación de Cloudflare los arma sin clonar nada más.
+  - Hay uno por sección (1 a 6, y 8). Viven en la carpeta `escenarios/` de este mismo repositorio, no en un submódulo: así la compilación de Cloudflare los arma sin clonar nada más.
   - Cada uno tiene un `guion.mjs` que arma el repositorio con Git real y fechas fijas, y su `comprobar.sh`. `herramientas/escenarios.mjs` crea los zips al compilar y `npm run escenarios:probar` verifica que cada comprobador falle sin resolver y pase con la solución.
+- El escenario de la sección 8 («Alguien empujó antes») trae un **GitHub de práctica**: un repositorio *bare* en `github/recetario.git`, dentro del zip, configurado como `origin`. Funciona sin internet ni cuenta, y su `comprobar.sh` mira los dos repositorios.
+- **El recetario inicial** (`escenarios/recetario-inicial`, `tipo: 'descarga'`): un repositorio con cinco commits y sin remoto, para la primera subida a GitHub. No es un escenario: no tiene comprobador ni aparece en `/escenarios`.
 - El proyecto continuo queda para el final, cuando estén los bloques GitHub y Actions.
 
 ## Técnica y despliegue
@@ -71,7 +77,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 - Astro 7, componentes `.astro` y TypeScript vanilla, sin framework (la misma pila que domina-js). El Markdown y el MDX los procesa Sätteri (el procesador de Astro 7): sus plugins se escriben con su API de hast, no como plugins de rehype.
 - Cloudflare Pages en `domina-git.pages.dev`, conectado al repositorio: cada `git push` a `main` publica. `build.format: 'file'` y `trailingSlash: 'never'`; la URL canónica va sin `.html`.
 - Al compartir: `public/og.jpg` (1200×630, fuente en [`identidad/og.html`](identidad/og.html)) con etiquetas Open Graph y de X, y `apple-touch-icon.png`.
-- Accesibilidad: las 62 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 8 de diciembre de 2026.
+- Accesibilidad: las 71 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 8 de diciembre de 2026.
 
 ## Identidad visual
 
@@ -87,5 +93,9 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 1. ✔ Recorrido vertical interno: el motor, el visualizador y la lección "Crear y cambiar de rama" con sus ejercicios.
 2. ✔ El bloque Git completo, con toda la infraestructura y al menos un escenario por sección.
 3. ✔ Lanzamiento, con GitHub y Actions como "próximamente".
-4. El bloque GitHub (secciones 8 a 15).
+4. El bloque GitHub (secciones 8 a 15), sección por sección. La línea se abrió con la sección 8; las demás se ven en el temario como «próximamente».
+   - En la web de GitHub: pasos numerados con los nombres exactos de los botones (en inglés) y, solo donde hace falta, un esquema propio de la pantalla (`PantallaWeb`), nunca capturas, porque GitHub cambia de aspecto a menudo.
+   - Autenticación: `gh auth login` por HTTPS como camino principal, SSH como alternativa completa y Git Credential Manager como nota para Windows.
+   - `git pull`: recomendamos `pull.rebase true`, `rebase.autoStash true` y `fetch.prune true`, y se explican los tres modos.
+   - Las páginas de apoyo (Comandos, Socorro, Glosario y Mi progreso) reúnen todas las líneas abiertas.
 5. El bloque GitHub Actions (secciones 16 a 21) y el proyecto continuo.

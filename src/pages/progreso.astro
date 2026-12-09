@@ -4,20 +4,20 @@
 import Base from '../layouts/Base.astro';
 import MenuLinea from '../components/MenuLinea.astro';
 import { bloque } from '../data/temario';
-import { indiceDe, porSeccion } from '../data/indice';
+import { indiceAbierto, porSeccion } from '../data/indice';
 import '../styles/apoyo.css';
 
 const b = bloque('git')!;
-const entradas = await indiceDe('git');
+const entradas = await indiceAbierto();
 const grupos = porSeccion(entradas);
 const datos = entradas.map((e) => ({ ruta: e.ruta, reto: e.reto, ejercicios: e.ejercicios }));
 ---
 <Base titulo="Mi progreso · domina.git" descripcion="Lo que llevas del curso: lecciones visitadas, ejercicios resueltos y retos superados." bloque="git">
   <MenuLinea slot="lado" b={b} aqui="/progreso" />
   <main id="contenido" class="apoyo" tabindex="-1" data-mi-progreso>
-    <p class="apoyo-kicker">Línea Git · apoyo</p>
+    <p class="apoyo-kicker">Apoyo</p>
     <h1>Mi progreso</h1>
-    <p class="apoyo-lead">Lo que llevas recorrido en la línea Git. Se guarda solo en este navegador: si cambias de equipo, lleva una copia.</p>
+    <p class="apoyo-lead">Lo que llevas recorrido en el curso. Se guarda solo en este navegador: si cambias de equipo, lleva una copia.</p>
 
     <div class="contadores">
       <p class="contador"><span class="c-num" data-c="lecciones">0</span><span class="c-de">/{entradas.filter((e) => !e.reto).length}</span><span class="c-txt">lecciones visitadas</span></p>

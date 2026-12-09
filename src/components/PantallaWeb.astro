@@ -1,0 +1,70 @@
+---
+// Esquema de una pantalla de la web de GitHub: solo lo que importa, con los nombres exactos de los
+// campos y botones (en inglés, como los verás). No es una captura: GitHub cambia de aspecto a menudo.
+interface Campo {
+  /** Nombre del campo, tal como aparece */
+  etiqueta: string;
+  /** Lo que escribes o eliges */
+  valor?: string;
+  tipo?: 'texto' | 'opcion' | 'casilla';
+  /** Casilla marcada u opción elegida */
+  marcado?: boolean;
+  /** Comentario nuestro, en español */
+  nota?: string;
+  /** Lo que más importa de la pantalla: se resalta */
+  clave?: boolean;
+}
+interface Props {
+  /** Dirección de la página, sin https:// */
+  url: string;
+  titulo: string;
+  campos: Campo[];
+  /** El botón final */
+  boton?: string;
+  /** Pie del esquema */
+  pie?: string;
+}
+const { url, titulo, campos, boton, pie } = Astro.props;
+---
+<figure class="web" aria-label={`Esquema de la página ${url}`}>
+  <div class="w-barra"><span class="w-puntos" aria-hidden="true"><i></i><i></i><i></i></span><span class="w-url">{url}</span></div>
+  <div class="w-cuerpo">
+    <p class="w-titulo">{titulo}</p>
+    <ul class="w-campos">
+      {campos.map((c) => (
+        <li class:list={['w-campo', `w-${c.tipo ?? 'texto'}`, { 'w-clave': c.clave }]}>
+          {c.tipo === 'casilla' || c.tipo === 'opcion'
+            ? <span class="w-fila"><span class:list={['w-marca', { 'w-si': c.marcado }]} aria-hidden="true"></span><span class="w-etq">{c.etiqueta}</span>{c.tipo === 'casilla' && <span class="solo-lector">{c.marcado ? ' (marcada)' : ' (sin marcar)'}</span>}{c.tipo === 'opcion' && c.marcado && <span class="solo-lector"> (elegida)</span>}</span>
+            : <><span class="w-etq">{c.etiqueta}</span><span class="w-caja">{c.valor ?? ''}</span></>}
+          {c.nota && <span class="w-nota" set:html={c.nota} />}
+        </li>
+      ))}
+    </ul>
+    {boton && <p class="w-boton-fila"><span class="w-boton">{boton}</span></p>}
+  </div>
+  {pie && <figcaption set:html={pie} />}
+</figure>
+
+<style>
+  .web { margin: 24px 0; max-width: var(--medida); border: 1px solid color-mix(in srgb, #B48CF0 35%, transparent); border-radius: 12px; background: color-mix(in srgb, #B48CF0 5%, var(--hondo)); overflow: hidden; }
+  .w-barra { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--borde); background: var(--superficie); }
+  .w-puntos { display: flex; gap: 5px; }
+  .w-puntos i { width: 9px; height: 9px; border-radius: 50%; background: var(--borde-2); }
+  .w-url { font: 400 12.5px var(--mono); color: var(--cuerpo); background: var(--hondo); border-radius: 6px; padding: 2px 10px; overflow-wrap: anywhere; }
+  .w-cuerpo { padding: 14px 18px 16px; }
+  .w-titulo { margin: 0 0 12px; font-weight: 700; font-size: 17px; color: var(--texto); }
+  .w-campos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .w-campo { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; }
+  .w-clave { border-color: color-mix(in srgb, var(--main) 45%, transparent); background: color-mix(in srgb, var(--main) 7%, transparent); }
+  .w-etq { font-size: 13.5px; font-weight: 600; color: var(--texto); }
+  .w-caja { font: 400 13.5px var(--mono); color: var(--codigo); background: var(--superficie); border: 1px solid var(--borde-2); border-radius: 6px; padding: 4px 10px; min-height: 28px; max-width: 420px; }
+  .w-fila { display: flex; align-items: center; gap: 8px; }
+  .w-marca { flex: none; width: 15px; height: 15px; border: 2px solid var(--tenue); border-radius: 4px; }
+  .w-opcion .w-marca { border-radius: 50%; }
+  .w-marca.w-si { border-color: var(--rama); background: radial-gradient(circle, var(--rama) 45%, transparent 50%); }
+  .w-casilla .w-marca.w-si { background: var(--rama); }
+  .w-nota { font-size: 13px; color: var(--cuerpo); }
+  .w-boton-fila { margin: 14px 0 0; }
+  .w-boton { display: inline-block; padding: 6px 14px; border-radius: 8px; background: #1F7A43; color: #fff; font-weight: 600; font-size: 14px; }
+  figcaption { padding: 8px 18px 12px; font-size: 13px; color: var(--tenue); border-top: 1px solid var(--borde); }
+</style>
