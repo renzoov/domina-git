@@ -265,3 +265,35 @@ test('PR apilados: squash del de abajo y rebase --onto del de arriba', async () 
   assert.ok(cumple(r, { tipo: 'commits', rama: 'recetas', exacto: 3 }));
   assert.ok(cumple(r, { tipo: 'sincronizada', rama: 'recetas' }));
 });
+
+test('repos ajenos: 403 sin invitación, colaborador invitado, fork con upstream y PR entre repositorios', async () => {
+  const { cumple } = await import('./objetivos.ts');
+  const LU = 'https://github.com/luis/recetario.git';
+  let r = t(repoVacio(), [`github: new ${LU}`, `luis: git init`, 'luis: echo Recetario > index.html', 'luis: git add .', 'luis: git commit -m "Primera"', `luis: git remote add origin ${LU}`, 'luis: git push -u origin main',
+    `git clone ${LU} recetario`, 'echo Causa > causa.html', 'git add .', 'git commit -m "Causa"']);
+  const negado = ejecutar(r, 'git push');
+  assert.ok(negado.error);
+  assert.match(negado.salida, /Permission to luis\/recetario\.git denied to ana[\s\S]*403/);
+  r = t(r, [`github: invite ${LU} ana`, 'git push']);
+  // Fork: Ana no es colaboradora de cocina/recetas
+  const CO = 'https://github.com/cocina/recetas.git';
+  let f = t(repoVacio(), [`github: new ${CO}`, `github: invite ${CO} luis`, 'luis: git init', 'luis: echo R > index.html', 'luis: git add .', 'luis: git commit -m "Primera"', `luis: git remote add origin ${CO}`, 'luis: git push -u origin main',
+    `github: fork ${CO}`, 'git clone https://github.com/ana/recetas.git recetas', `git remote add upstream ${CO}`, 'git fetch upstream',
+    'git switch -c ceviche upstream/main', 'echo Ceviche > ceviche.html', 'git add .', 'git commit -m "Añade el ceviche"', 'git push -u origin ceviche',
+    `github: pr ${CO} ana:ceviche "Añade el ceviche"`]);
+  const original = () => f.servidor!['https://github.com/cocina/recetas'];
+  assert.equal(original().prs![0].desde, 'https://github.com/ana/recetas');
+  f = t(f, ['echo "Ceviche con limón" > ceviche.html', 'git commit -am "Agrega el limón"', 'git push']);
+  assert.equal(original().prs![0].cabeza, f.ramas.ceviche); // el PR sigue a la rama del fork
+  assert.ok(ejecutar(f, `git push upstream ceviche`).error); // sin permiso en el original
+  f = t(f, [`github: merge ${CO} 1`, 'git fetch upstream', 'git switch main', 'git merge upstream/main', 'git push']);
+  assert.ok(cumple(f, { tipo: 'sincronizada', rama: 'main' }));
+  assert.ok(cumple(f, { tipo: 'contiene', rama: 'main', sobre: 'upstream/main' }));
+  // Del otro lado: traer un PR para probarlo
+  let a = t(subido(), [`github: fork ${URL} --dueno luis`, 'luis: git clone https://github.com/luis/recetario.git rec', 'luis: git switch -c fotos', 'luis: echo F > fotos.html', 'luis: git add .', 'luis: git commit -m "Fotos"', 'luis: git push -u origin fotos',
+    `github: pr ${URL} luis:fotos "Agrega fotos"`, 'git fetch origin pull/1/head:pr-1']);
+  assert.ok(cumple(a, { tipo: 'mensaje', texto: 'Fotos', rama: 'pr-1' }));
+  // Sync fork
+  a = t(a, [`github: edit ${URL} index.html "Recetario nuevo" -m "Cambia la portada"`, 'github: sync https://github.com/luis/recetario.git']);
+  assert.equal(a.servidor!['https://github.com/luis/recetario'].ramas.main, a.servidor!['https://github.com/ana/recetario'].ramas.main);
+});

@@ -1,6 +1,6 @@
 # domina-git
 
-**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene la **línea Git** completa (de tu primera terminal a cómo funciona Git por dentro) y las cuatro primeras secciones de la **línea GitHub**: remotos, push, pull, qué hacer cuando GitHub rechaza tu push, un recorrido por las pestañas de tu repositorio, issues y pull requests. El resto de GitHub y GitHub Actions vienen después.
+**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene la **línea Git** completa (de tu primera terminal a cómo funciona Git por dentro) y las cinco primeras secciones de la **línea GitHub**: remotos, push, pull, qué hacer cuando GitHub rechaza tu push, un recorrido por las pestañas de tu repositorio, issues, pull requests y cómo colaborar en repositorios ajenos con forks. El resto de GitHub y GitHub Actions vienen después.
 
 **👉 [domina-git.pages.dev](https://domina-git.pages.dev)**
 
@@ -8,13 +8,13 @@
 
 | | |
 |---|---|
-| **12 secciones** | las 8 de la línea Git, «Remotos con GitHub», «Tu repo pestaña a pestaña», «Issues» y «Pull requests» |
-| **73 lecciones** | 46 de Git y 27 de GitHub |
-| **12 retos** | un «Fin de línea» al cerrar cada sección |
-| **295 ejercicios** | 180 de opciones, 78 de escribir el comando y 37 misiones en un repositorio vivo |
-| **60 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
+| **13 secciones** | las 8 de la línea Git y 5 de la línea GitHub |
+| **82 lecciones** | 46 de Git y 36 de GitHub |
+| **13 retos** | un «Fin de línea» al cerrar cada sección |
+| **332 ejercicios** | 205 de opciones, 82 de escribir el comando y 45 misiones en un repositorio vivo |
+| **68 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
 | **7 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
-| **83 términos** | en un glosario enlazado desde las lecciones |
+| **89 términos** | en un glosario enlazado desde las lecciones |
 
 ## Qué lo hace distinto
 
@@ -73,8 +73,9 @@ El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](http
 | 9 | Tu repo pestaña a pestaña | Recorrido por las pestañas · Code: navegar, README, historial y blame · Editar archivos desde la web · Settings esencial · Wiki y Discussions · Insights |
 | 10 | Issues | Qué es un issue y cómo escribir uno bueno · Etiquetas, asignados e hitos · Plantillas y formularios · Sub-issues y tipos · Editar, cerrar, reabrir y transferir · Resolver un issue: rama y «Closes #12» · Del reporte a la solución |
 | 11 | Pull requests | GitHub Flow · Abrir un buen PR · Revisar código · Merge, squash o rebase en GitHub · Proteger ramas con rulesets · Conflictos dentro de un PR · PR apilados |
+| 12 | Colaborar en repos ajenos | Colaborador invitado o fork · En el repo de un amigo · En código abierto: antes de empezar · Fork, clone y el remoto upstream · Tu primer PR a un proyecto ajeno · Responder a la revisión · Mantener tu fork y tu PR al día · Normas de cortesía · Del otro lado: recibir PR |
 
-Las secciones 12 a 15 (colaborar en repos ajenos, organizar el trabajo, seguridad y GitHub a fondo) aparecen en el temario como «próximamente». Para la primera subida hay un [recetario inicial](https://domina-git.pages.dev/escenarios/recetario-inicial.zip) para descargar: un repositorio con cinco commits y sin remoto.
+Las secciones 13 a 15 (organizar el trabajo, seguridad y GitHub a fondo) aparecen en el temario como «próximamente». Para la primera subida hay un [recetario inicial](https://domina-git.pages.dev/escenarios/recetario-inicial.zip) para descargar: un repositorio con cinco commits y sin remoto.
 
 El bloque Git es 100 % local: los remotos abren el bloque GitHub. Los comandos son los modernos (`git switch` y `git restore`), y los ejemplos usan bash, con pestañas por sistema operativo solo donde algo cambia, como la instalación y la configuración.
 

@@ -1,0 +1,116 @@
+---
+titulo: 'Tu primer PR a un proyecto ajeno'
+bloque: github
+seccion: colaborar
+tema: primer-pr-ajeno
+minutos: 12
+resumen: 'El recorrido completo de una contribución desde un fork: rama desde upstream/main, commits, push a tu fork y un pull request hacia el repositorio original.'
+intro: 'Ya tienes el fork, el clon y los dos remotos. Ahora el cambio: una rama que nace del <code>main</code> del original, tus commits, un push a <b>tu fork</b> y un pull request que cruza de tu fork al proyecto. Del otro lado, alguien que no te conoce va a leer tu trabajo: que sea fácil de entender.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Tu rama sube a tu fork (abajo, en la banda de GitHub). El PR vive en el original (arriba): aparece ahí como <code>pull/1</code>, la copia que GitHub guarda de tu rama.'
+comandos:
+  - comando: git switch -c <rama> upstream/main
+    que: 'Crea la rama del cambio desde el <code>main</code> del original, no desde el de tu fork.'
+  - comando: git push -u origin <rama>
+    que: 'La sube a tu fork.'
+  - comando: gh pr create --repo <dueño/repo>
+    que: 'Abre el PR hacia el original. Desde un fork, <code>gh</code> suele elegirlo solo.'
+sintomas:
+  - sintoma: 'El PR muestra cambios que no son míos'
+    solucion: 'Tu rama nació de un <code>main</code> viejo o del de tu fork desactualizado. Haz <code>git fetch upstream</code> y <code>git rebase upstream/main</code> en tu rama, y súbela con <code>--force-with-lease</code>.'
+  - sintoma: 'Hice el cambio en <code>main</code> de mi fork, no en una rama'
+    solucion: 'Funciona, pero te complica el siguiente PR. Crea la rama donde estás (<code>git switch -c arreglo</code>), súbela, abre el PR desde ella y devuelve tu <code>main</code> a <code>upstream/main</code> con <code>git reset --hard upstream/main</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const listo = [
+  'github: new https://github.com/cocina-abierta/recetas.git', 'github: invite https://github.com/cocina-abierta/recetas.git luis',
+  'luis: git init', 'luis: echo "Recetas del mundo" > index.html', 'luis: echo "Abre un issue antes de un PR grande." > CONTRIBUTING.md', 'luis: git add .', 'luis: git commit -m "Primera versión"',
+  'luis: git remote add origin https://github.com/cocina-abierta/recetas.git', 'luis: git push -u origin main',
+  'github: fork https://github.com/cocina-abierta/recetas.git',
+  'git clone https://github.com/ana/recetas.git', 'git remote add upstream https://github.com/cocina-abierta/recetas.git', 'git fetch upstream',
+];
+
+<Visualizador
+  id="viz-pr-ajeno"
+  preparacion={listo}
+  inicio="Fork, clon y upstream listos. En el issue del ceviche, Luis te respondió: «¡Adelante!»."
+  pasos={[
+    { cmd: 'git switch -c ceviche upstream/main', texto: 'Una rama desde <code>upstream/main</code>: lo último del proyecto, no lo que tenga tu fork.' },
+    { cmd: 'echo "Ceviche peruano" > ceviche.html', texto: 'Tu receta…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade la receta de ceviche"', texto: '…confirmada.' },
+    { cmd: 'git push upstream ceviche # falla', texto: 'Si intentas subir al original: <b>403</b>. No tienes permiso, y está bien.' },
+    { cmd: 'git push -u origin ceviche', texto: 'Subes a <b>tu fork</b>. GitHub te ofrece el enlace para abrir el PR.' },
+    { cmd: 'github: pr https://github.com/cocina-abierta/recetas.git ana:ceviche "Añade la receta de ceviche" --cuerpo "Closes #3"', texto: 'El PR va <b>al original</b>: <code>ana:ceviche → main</code>. Arriba aparece <code>pull/1</code>: GitHub guarda una copia de tu rama en el repositorio del proyecto.' },
+  ]}
+/>
+
+## Abrir el PR entre repositorios
+
+Después del push, en tu fork o en el original aparece **Compare & pull request**. El formulario muestra cuatro selectores:
+
+<PantallaWeb
+  url="github.com/cocina-abierta/recetas/compare/main...ana:recetas:ceviche"
+  titulo="Comparing changes"
+  campos={[
+    { etiqueta: 'base repository: cocina-abierta/recetas', tipo: 'fila', nota: 'Adónde va el PR: el original.', clave: true },
+    { etiqueta: 'base: main', tipo: 'fila', nota: 'La rama del original donde se integraría.' },
+    { etiqueta: 'head repository: ana/recetas', tipo: 'fila', nota: 'De dónde viene: tu fork.', clave: true },
+    { etiqueta: 'compare: ceviche', tipo: 'fila', nota: 'Tu rama.' },
+    { etiqueta: 'Allow edits by maintainers', tipo: 'casilla', marcado: true, nota: 'Deja que quienes mantienen el proyecto suban commits a tu rama, por ejemplo para arreglar un detalle antes de fusionar.' },
+  ]}
+  boton="Create pull request"
+/>
+
+## Una buena primera contribución
+
+- **Sigue el CONTRIBUTING.md** al pie de la letra: nombre de la rama, formato de los commits, plantilla del PR.
+- **Enlaza el issue** (`Closes #3`) y cuenta qué cambiaste y cómo lo probaste.
+- **Un cambio por PR**, pequeño. Si de paso viste otra cosa, otro PR.
+- **No toques lo que no hace falta**: reordenar archivos o cambiar el formato de todo hace el PR imposible de revisar.
+- **Revisa los Checks**: si el proyecto tiene pruebas automáticas, corren sobre tu PR. Si fallan, mira el detalle y arréglalo antes de pedir revisión.
+
+<Nota titulo="La primera vez, las pruebas esperan">
+
+En muchos proyectos, la primera vez que alguien de afuera abre un PR, las pruebas automáticas no corren hasta que una persona del proyecto lo aprueba (*Approve and run*). Es una protección: no es nada contra ti.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-pr-desde"
+    pregunta="¿Desde dónde conviene crear la rama de tu contribución?"
+    opciones={['Desde <code>upstream/main</code>, lo último del original', 'Desde el <code>main</code> de tu fork, aunque tenga meses', 'Desde cualquier rama', 'Desde la rama de otra persona']}
+    correcta={0}
+    explicacion="Así tu PR parte de lo último del proyecto y no arrastra cambios viejos."
+  />
+  <Opciones
+    id="col-pr-donde"
+    pregunta="Tu rama está en tu fork. ¿En qué repositorio se abre el PR?"
+    opciones={['En el original: base cocina-abierta/recetas, head ana/recetas', 'En tu fork', 'En los dos', 'En ninguno: se manda por correo']}
+    correcta={0}
+    explicacion="El PR cruza de tu fork al original, y vive en el original."
+  />
+  <Mision
+    id="col-mision-pr-ajeno"
+    titulo="Lista para el PR"
+    enunciado="<p>Fork, clon y <code>upstream</code> ya están. Crea la rama <code>causa</code> desde <code>upstream/main</code>, confirma en ella <code>causa.html</code> y súbela a <b>tu fork</b> para poder abrir el PR.</p>"
+    preparacion={listo}
+    objetivos={[
+      { que: 'La rama <code>causa</code> parte de lo último del original', comprobar: { tipo: 'contiene', rama: 'causa', sobre: 'upstream/main' } },
+      { que: '<code>causa.html</code> está confirmado en <code>causa</code>', comprobar: { tipo: 'archivo', nombre: 'causa.html', donde: 'commit', rama: 'causa' } },
+      { que: 'Tu fork tiene la rama <code>causa</code> con tu commit', comprobar: { tipo: 'github', rama: 'causa', contieneLocal: 'causa' } },
+      { que: 'Tu rama sigue a la de tu fork', comprobar: { tipo: 'upstream', rama: 'causa', de: 'origin/causa' } },
+    ]}
+    pista="<code>git switch -c causa upstream/main</code>, crea y confirma el archivo, y <code>git push -u origin causa</code>."
+    solucion={['git switch -c causa upstream/main', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"', 'git push -u origin causa']}
+    explicacion="Tu rama está en tu fork: el PR hacia <code>cocina-abierta/recetas</code> ya se puede abrir."
+  />
+</Ejercicios>

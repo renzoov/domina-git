@@ -42,6 +42,10 @@ export interface PullRequest {
   /** La rama con los cambios (head) y la rama donde se quieren integrar (base) */
   rama: string;
   base: string;
+  /** Si la rama está en un fork: la URL del fork (sin .git) */
+  desde?: string;
+  /** La punta de la rama del fork, copiada aquí como hace GitHub (refs/pull/n/head) */
+  cabeza?: string;
   estado: 'abierto' | 'fusionado' | 'cerrado';
   borrador?: boolean;
   /** Revisiones: aprobado o con cambios pedidos (la última manda) */
@@ -105,6 +109,10 @@ export interface Repo {
   prs?: PullRequest[];
   /** Solo en el servidor: ramas protegidas por un ruleset */
   reglas?: Record<string, Regla>;
+  /** Solo en el servidor: este repositorio es un fork de esa URL (sin .git) */
+  forkDe?: string;
+  /** Solo en el servidor: quienes, además del dueño, pueden escribir */
+  colaboradores?: string[];
   /** Remotos configurados: nombre → URL */
   remotos?: Record<string, string>;
   /** Ramas de seguimiento: 'origin/main' → commit. Es tu última foto del remoto, no el remoto */
@@ -468,6 +476,24 @@ function cerrarPorPalabras(srv: Repo, rama: string, viejo: string | undefined, n
   }
 }
 
+/** El dueño de un repositorio de GitHub: «ana» en https://github.com/ana/recetario */
+export const duenoDe = (url: string) => claveUrl(url).replace(/^https?:\/\/[^/]+\//, '').split('/')[0];
+
+/** Quién ejecuta: Ana, salvo en el repositorio de Luis */
+const actorDe = (repo: Repo) => (repo.sal === 'luis' ? 'luis' : 'ana');
+
+/**
+ * ¿Puede escribir? Los repositorios de Ana admiten a Ana y a Luis (como en las secciones anteriores).
+ * Los de cualquier otra persona, solo a su dueño y a quienes invitó.
+ */
+function puedeEscribir(actor: string, clave: string, srv: Repo): boolean {
+  const dueno = duenoDe(clave);
+  return actor === dueno || dueno === 'ana' || (srv.colaboradores ?? []).includes(actor);
+}
+
+/** La punta de la rama de un PR: la copiada desde el fork, o la rama del mismo repositorio */
+export const cabezaDe = (srv: Repo, pr: PullRequest) => (pr.desde ? pr.cabeza : srv.ramas[pr.rama]);
+
 /** Issues y pull requests comparten numeración */
 const siguienteNumero = (srv: Repo) => Math.max(0, ...(srv.issues ?? []).map((x) => x.n), ...(srv.prs ?? []).map((x) => x.n)) + 1;
 
@@ -489,7 +515,7 @@ export function fusionarArboles(repo: Repo, a: string, b: string): { arbol: Arch
 
 /** Los archivos en conflicto de un PR abierto (vacío si se puede fusionar) */
 export function conflictosDePr(srv: Repo, pr: PullRequest): string[] {
-  const [b, h] = [srv.ramas[pr.base], srv.ramas[pr.rama]];
+  const [b, h] = [srv.ramas[pr.base], cabezaDe(srv, pr)];
   if (!b || !h || ancestros(srv, h).has(b) || ancestros(srv, b).has(h)) return [];
   return fusionarArboles(srv, b, h).conflictos;
 }
@@ -515,17 +541,28 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
     return ok(repo, `Ruleset activo en ${rama}: cambios solo por pull request${srv.reglas[rama].aprobaciones ? `, con ${srv.reglas[rama].aprobaciones} aprobación` : ''}; sin force push ni borrado`);
   }
   if (accion === 'pr') {
-    const [rama, titulo] = args.filter((a, i) => !a.startsWith('-') && !['--base', '--cuerpo', '--autor'].includes(args[i - 1]));
+    const [cabecera, titulo] = args.filter((a, i) => !a.startsWith('-') && !['--base', '--cuerpo', '--autor'].includes(args[i - 1]));
     const base = opcion('--base') ?? defecto;
-    if (!rama || !titulo) return falla(repo, 'github: uso: github: pr <url> <rama> "título"');
-    if (!(rama in srv.ramas)) return falla(repo, `github: la rama ${rama} no está en GitHub: súbela primero con git push`);
+    if (!cabecera || !titulo) return falla(repo, 'github: uso: github: pr <url> [dueño:]<rama> "título"');
+    // «luis:arreglo»: la rama arreglo del fork de luis
+    const [dueno, rama] = cabecera.includes(':') ? cabecera.split(':') : [null, cabecera];
+    let desde: string | undefined;
+    let punta = srv.ramas[rama];
+    if (dueno && dueno !== duenoDe(b.clave)) {
+      desde = Object.keys(repo.servidor ?? {}).find((k) => repo.servidor![k].forkDe === b.clave && duenoDe(k) === dueno);
+      if (!desde) return falla(repo, `github: ${dueno} no tiene un fork de ${b.clave}`);
+      const fork = repo.servidor![desde];
+      punta = fork.ramas[rama];
+      if (punta) copiarHistoria(fork, srv, punta);
+    }
+    if (!punta) return falla(repo, `github: la rama ${rama} no está en GitHub: súbela primero con git push`);
     if (!(base in srv.ramas)) return falla(repo, `github: la rama base ${base} no existe`);
-    if (srv.ramas[rama] === srv.ramas[base] || ancestros(srv, srv.ramas[base]).has(srv.ramas[rama])) return falla(repo, `github: ${base} y ${rama} son idénticas: no hay nada que comparar`);
-    if (srv.prs.some((x) => x.rama === rama && x.base === base && x.estado === 'abierto')) return falla(repo, `github: ya hay un PR abierto de ${rama} a ${base}`);
+    if (punta === srv.ramas[base] || ancestros(srv, srv.ramas[base]).has(punta)) return falla(repo, `github: ${base} y ${cabecera} son idénticas: no hay nada que comparar`);
+    if (srv.prs.some((x) => x.rama === rama && x.desde === desde && x.base === base && x.estado === 'abierto')) return falla(repo, `github: ya hay un PR abierto de ${cabecera} a ${base}`);
     const n = siguienteNumero(srv);
     const cuerpo = opcion('--cuerpo');
-    srv.prs.push({ n, titulo, rama, base, estado: 'abierto', ...(cuerpo ? { cuerpo } : {}), ...(args.includes('--borrador') ? { borrador: true } : {}) });
-    return ok(repo, `PR #${n} abierto: ${titulo} (${rama} → ${base})`);
+    srv.prs.push({ n, titulo, rama, base, estado: 'abierto', ...(desde ? { desde, cabeza: punta } : {}), ...(cuerpo ? { cuerpo } : {}), ...(args.includes('--borrador') ? { borrador: true } : {}) });
+    return ok(repo, `PR #${n} abierto: ${titulo} (${cabecera} → ${base})`);
   }
   const n = Number(args[0]);
   const pr = srv.prs.find((x) => x.n === n);
@@ -543,7 +580,7 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
   if (pr.borrador) return falla(repo, `github: el PR #${n} es un borrador: márcalo como listo (Ready for review) antes de fusionar`);
   const regla = srv.reglas?.[pr.base];
   if (regla?.aprobaciones && pr.revision !== 'aprobado') return falla(repo, `github: Merging is blocked. El ruleset de ${pr.base} exige ${regla.aprobaciones} aprobación${pr.revision === 'cambios' ? ', y hay cambios pedidos' : ''}`);
-  const [base, cabeza] = [srv.ramas[pr.base], srv.ramas[pr.rama]];
+  const [base, cabeza] = [srv.ramas[pr.base], cabezaDe(srv, pr)];
   if (!cabeza) return falla(repo, `github: la rama ${pr.rama} ya no existe`);
   const metodo = args.includes('--squash') ? 'squash' : args.includes('--rebase') ? 'rebase' : 'merge';
   if (conflictosDePr(srv, pr).length) return falla(repo, `github: This branch has conflicts that must be resolved.\nConflictos en: ${conflictosDePr(srv, pr).join(', ')}`);
@@ -552,8 +589,10 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
   const arbol = ancestros(srv, cabeza).has(base) ? srv.commits[cabeza].arbol : fusionarArboles(srv, base, cabeza).arbol;
   let nuevo: string;
   if (metodo === 'merge') {
-    nuevo = nuevoCommit(srv, [base, cabeza], `Merge pull request #${n} from ana/${pr.rama}`, arbol);
+    nuevo = nuevoCommit(srv, [base, cabeza], `Merge pull request #${n} from ${duenoDe(pr.desde ?? b.clave)}/${pr.rama}`, arbol);
   } else if (metodo === 'squash') {
+    // Como GitHub: el commit del squash queda a nombre de quien hizo los commits del PR
+    srv.config['user.name'] = srv.commits[cabeza].autor ?? srv.config['user.name'];
     nuevo = nuevoCommit(srv, [base], `${pr.titulo} (#${n})`, arbol);
   } else {
     const antes = ancestros(srv, base);
@@ -577,7 +616,12 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
     }
   }
   let extra = '';
-  if (args.includes('--borrar-rama') && pr.rama !== defecto) {
+  if (args.includes('--borrar-rama') && pr.desde) {
+    const fork = repo.servidor![pr.desde];
+    delete fork.ramas[pr.rama];
+    fork.ordenRamas = fork.ordenRamas.filter((x) => x !== pr.rama);
+    extra = `\nRama ${pr.rama} borrada en ${pr.desde.replace(/^https:\/\//, '')}`;
+  } else if (args.includes('--borrar-rama') && pr.rama !== defecto) {
     delete srv.ramas[pr.rama];
     srv.ordenRamas = srv.ordenRamas.filter((x) => x !== pr.rama);
     // Como GitHub: los PR que apuntaban a la rama borrada pasan a apuntar a la base de este
@@ -717,6 +761,50 @@ function enGithub(repo: Repo, linea: string): Resultado {
     return ok(repo, `Rama creada en GitHub desde el issue #${n}: ${rama}`);
   }
   if (['pr', 'review', 'ready', 'merge', 'protect'].includes(accion)) return prEnGithub(repo, accion, url, args);
+  if (accion === 'fork') {
+    // github: fork <url> [--dueno ana] [--todas-las-ramas]: copia el repositorio a la cuenta de esa persona
+    const b = url ? buscarServidor(repo, url) : null;
+    if (!b) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
+    const i = args.indexOf('--dueno');
+    const dueno = i >= 0 ? args[i + 1] : 'ana';
+    const clave = `https://github.com/${dueno}/${b.clave.split('/').pop()}`;
+    if (repo.servidor[clave]) return falla(repo, `github: ya existe ${clave}`);
+    const defecto = b.srv.head.tipo === 'rama' ? b.srv.head.rama : RAMA_INICIAL;
+    const fork: Repo = { ...repoVacio(), sal: 'github', forkDe: b.clave, config: { ...b.srv.config }, contador: b.srv.contador, colores: { ...b.srv.colores } };
+    const ramas = args.includes('--todas-las-ramas') ? Object.keys(b.srv.ramas) : [defecto];
+    for (const rama of ramas) {
+      if (!b.srv.ramas[rama]) continue;
+      copiarHistoria(b.srv, fork, b.srv.ramas[rama]);
+      fork.ramas[rama] = b.srv.ramas[rama];
+      registrarRama(fork, rama);
+    }
+    fork.head = { tipo: 'rama', rama: defecto };
+    for (const [t, e] of Object.entries(b.srv.tags)) { copiarHistoria(b.srv, fork, e.id); fork.tags[t] = { ...e }; }
+    repo.servidor[clave] = fork;
+    return ok(repo, `Fork creado: ${clave} (copia de ${b.clave})`);
+  }
+  if (accion === 'sync') {
+    // github: sync <url-del-fork>: el botón Sync fork → Update branch. Solo avanza: si el fork divergió, se niega
+    const b = url ? buscarServidor(repo, url) : null;
+    if (!b?.srv.forkDe) return falla(repo, `github: ${url ?? ''} no es un fork`);
+    const original = repo.servidor[b.srv.forkDe];
+    const rama = args[0] ?? (b.srv.head.tipo === 'rama' ? b.srv.head.rama : RAMA_INICIAL);
+    const [mio, suyo] = [b.srv.ramas[rama], original?.ramas[rama]];
+    if (!suyo) return falla(repo, `github: ${b.srv.forkDe} no tiene la rama ${rama}`);
+    if (mio === suyo || (mio && ancestros(b.srv, mio).has(suyo))) return ok(repo, `This branch is not behind the upstream ${duenoDe(b.srv.forkDe)}:${rama}.`);
+    copiarHistoria(original, b.srv, suyo);
+    if (mio && !ancestros(b.srv, suyo).has(mio)) return falla(repo, `github: tu ${rama} tiene commits que ${b.srv.forkDe.replace(/^https:\/\//, '')} no tiene. Sync fork solo ofrece «Discard commits»: resuélvelo en tu computadora.`);
+    b.srv.ramas[rama] = suyo;
+    return ok(repo, `Fork sincronizado: ${rama} → ${suyo}`);
+  }
+  if (accion === 'invite') {
+    // github: invite <url> <usuario>: Settings → Collaborators → Add people (y la invitación aceptada)
+    const b = url ? buscarServidor(repo, url) : null;
+    const quien = args[0];
+    if (!b || !quien) return falla(repo, 'github: uso: github: invite <url> <usuario>');
+    b.srv.colaboradores = [...new Set([...(b.srv.colaboradores ?? []), quien])];
+    return ok(repo, `${quien} aceptó la invitación: ahora puede escribir en ${b.clave.replace(/^https:\/\//, '')}`);
+  }
   if (accion === 'rename') {
     // github: rename <url> <nombre-nuevo>: Settings → Repository name → Rename. La URL vieja redirige
     const b = url ? buscarServidor(repo, url) : null;
@@ -860,6 +948,11 @@ function push(repo: Repo, args: string[]): Resultado {
   if (!url) return noEsRepositorio(repo, remoto);
   const srv = servidorDe(repo, url);
   if (!srv) return falla(repo, `remote: Repository not found.\nfatal: repositorio '${url}' no encontrado`);
+  const clave = buscarServidor(repo, url)!.clave;
+  if (!puedeEscribir(actorDe(repo), clave, srv)) {
+    const ruta = clave.replace(/^https?:\/\/[^/]+\//, '');
+    return falla(repo, `remote: Permission to ${ruta}.git denied to ${actorDe(repo)}.\nfatal: no se pudo acceder a '${url}': The requested URL returned error: 403`);
+  }
   repo.seguimiento ??= {};
   repo.upstream ??= {};
   const lineas: string[] = [];
@@ -921,6 +1014,11 @@ function push(repo: Repo, args: string[]): Resultado {
     if (!(destino in srv.ramas)) registrarRama(srv, destino);
     srv.ramas[destino] = local;
     cerrarPorPalabras(srv, destino, viejo, local);
+    // Si es un fork, los PR abiertos desde esta rama se actualizan en el repositorio original
+    const original = srv.forkDe ? repo.servidor?.[srv.forkDe] : undefined;
+    for (const pr of original?.prs ?? []) {
+      if (pr.desde === clave && pr.rama === destino && pr.estado === 'abierto') { copiarHistoria(srv, original!, local); pr.cabeza = local; }
+    }
     if (srv.head.tipo === 'rama' && !(srv.head.rama in srv.ramas)) srv.head = { tipo: 'rama', rama: destino };
     repo.seguimiento[k] = local;
     if (!viejo) {
@@ -949,6 +1047,23 @@ function push(repo: Repo, args: string[]): Resultado {
 }
 
 function fetch(repo: Repo, args: string[]): Resultado {
+  // git fetch <remoto> pull/<n>/head:<rama>: trae la punta de un PR (también de forks) a una rama local
+  const pull = args.map((a) => /^pull\/(\d+)\/head:(.+)$/.exec(a)).find(Boolean);
+  if (pull) {
+    const remoto = args.find((a) => !a.startsWith('-') && !a.startsWith('pull/')) ?? 'origin';
+    const url = repo.remotos?.[remoto];
+    if (!url) return noEsRepositorio(repo, remoto);
+    const srv = servidorDe(repo, url);
+    const pr = srv?.prs?.find((x) => x.n === Number(pull[1]));
+    const punta = srv && pr ? cabezaDe(srv, pr) : undefined;
+    if (!srv || !punta) return falla(repo, `fatal: no se encontró la referencia remota pull/${pull[1]}/head`);
+    const rama = pull[2];
+    if (rama in repo.ramas && repo.head.tipo === 'rama' && repo.head.rama === rama) return falla(repo, `fatal: rechazando traer en la rama actual refs/heads/${rama}`);
+    copiarHistoria(srv, repo, punta);
+    if (!(rama in repo.ramas)) registrarRama(repo, rama);
+    repo.ramas[rama] = punta;
+    return ok(repo, `Desde ${claveUrl(url)}\n * [nueva referencia]  refs/pull/${pull[1]}/head -> ${rama}`);
+  }
   const podarTambien = args.includes('--prune') || args.includes('-p') || repo.config['fetch.prune'] === 'true';
   const pos = args.filter((a) => !a.startsWith('-'));
   const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
@@ -1694,6 +1809,7 @@ function merge(repo: Repo, args: string[]): Resultado {
     return ok(repo, `Actualizando ${actual}..${otro}\nFast-forward\n${cambiados.map((n) => ` ${n}`).join('\n')}`);
   }
 
+  if (args.includes('--ff-only')) return falla(repo, 'ayuda: Tu rama tiene commits que la otra no tiene.\nfatal: No es posible hacer fast-forward, abortando.');
   const base = baseDeFusion(repo, actual, otro);
   const o = base ? repo.commits[base].arbol : {};
   const a = repo.commits[actual].arbol;

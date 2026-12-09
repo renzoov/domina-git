@@ -1,0 +1,106 @@
+---
+titulo: 'Responder a la revisión'
+bloque: github
+seccion: colaborar
+tema: responder-revision
+minutos: 10
+resumen: 'Qué hacer cuando revisan tu PR en un proyecto ajeno: leer los comentarios, aplicar los cambios con commits nuevos o reescribiendo, aceptar sugerencias, responder y pedir otra revisión.'
+intro: 'Llegó la revisión: tres comentarios y un <b>Request changes</b>. No es un rechazo: es la forma normal en que un proyecto acepta código. Casi ningún PR se fusiona tal como llegó. Lo que importa ahora es responder bien y rápido.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El PR del original sigue a tu rama del fork: cada push lo actualiza. Mira <code>pull/1</code> arriba moverse con tu commit nuevo.'
+comandos:
+  - comando: git commit --amend
+    que: 'Corrige el último commit en vez de agregar uno nuevo. Después hace falta <code>git push --force-with-lease</code>.'
+  - comando: git push --force-with-lease
+    que: 'Sube la rama reescrita, sin pisar commits que no hayas visto (por ejemplo, una sugerencia aceptada desde la web).'
+sintomas:
+  - sintoma: 'Acepté una sugerencia en la web y ahora mi push es rechazado'
+    solucion: '<b>Commit suggestion</b> hizo un commit en tu rama de GitHub. Tráelo con <code>git pull</code> antes de seguir.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const conPr = [
+  'github: new https://github.com/cocina-abierta/recetas.git', 'github: invite https://github.com/cocina-abierta/recetas.git luis',
+  'luis: git init', 'luis: echo "Recetas del mundo" > index.html', 'luis: git add .', 'luis: git commit -m "Primera versión"',
+  'luis: git remote add origin https://github.com/cocina-abierta/recetas.git', 'luis: git push -u origin main',
+  'github: fork https://github.com/cocina-abierta/recetas.git',
+  'git clone https://github.com/ana/recetas.git', 'git remote add upstream https://github.com/cocina-abierta/recetas.git', 'git fetch upstream',
+  'git switch -c ceviche upstream/main', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"', 'git push -u origin ceviche',
+  'github: pr https://github.com/cocina-abierta/recetas.git ana:ceviche "Añade la receta de ceviche"',
+];
+
+<Visualizador
+  id="viz-responder"
+  preparacion={conPr}
+  inicio="Tu PR #1 está abierto en el proyecto. Luis lo está leyendo."
+  pasos={[
+    { cmd: 'github: review https://github.com/cocina-abierta/recetas.git 1 --cambios', texto: 'Luis: «¡Gracias! ¿Podrías aclarar qué limón? Aquí usamos <i>limón de Pica</i> en todas las recetas». <b>Request changes</b>.' },
+    { cmd: 'echo "Ceviche con limón de Pica" > ceviche.html', texto: 'Corriges en la misma rama…' },
+    { cmd: 'git commit -am "Especifica el limón de Pica"', texto: '…con un commit nuevo…' },
+    { cmd: 'git push', texto: '…y subes a tu fork. El PR del original se actualiza solo: <code>pull/1</code> avanza. Respondes el comentario («Listo, cambiado en el último commit») y pides otra revisión con el botón de las flechas, junto al nombre de Luis.' },
+    { cmd: 'github: review https://github.com/cocina-abierta/recetas.git 1 --aprobar', texto: 'Luis revisa de nuevo y aprueba.' },
+    { cmd: 'github: merge https://github.com/cocina-abierta/recetas.git 1 --squash', texto: 'Y lo fusiona con squash: tus dos commits llegan al proyecto como uno solo. Es tu primera contribución.' },
+  ]}
+/>
+
+## Commit nuevo o reescribir
+
+| Cómo | Commit nuevo | Reescribir (`--amend`, `rebase -i`) |
+| --- | --- | --- |
+| Para subir | `git push` | `git push --force-with-lease` |
+| Quien revisa | Ve exactamente qué cambió desde su revisión | Tiene que volver a mirar todo |
+| La historia | Con commits «corrige tal cosa» | Limpia |
+
+Si el proyecto fusiona con **squash**, usa commits nuevos: igual se van a juntar. Si el CONTRIBUTING.md pide historia limpia, reescribe, y avisa en un comentario que forzaste el push.
+
+## Responder bien
+
+- **Responde cada comentario**: «Hecho», «Buena idea, cambiado», o por qué no estás de acuerdo.
+- **Si no entiendes**, pregunta: «¿Te refieres a la línea 12 o a todo el archivo?».
+- **Si no estás de acuerdo**, explica tus razones con calma, y acepta la decisión de quien mantiene el proyecto: es su proyecto.
+- **No marques como resuelto** algo que no resolviste. Muchas veces lo marca quien comentó.
+- **Las sugerencias** (bloques `suggestion`) se aceptan con **Commit suggestion**, o varias juntas con **Add suggestion to batch**. Después, `git pull` en tu computadora.
+- **Pide otra revisión** cuando termines (el ícono de flechas junto al revisor), en vez de escribir «¿ya lo viste?».
+
+<Nota titulo="Paciencia" tipo="consejo">
+
+Quien mantiene un proyecto abierto puede tardar días o semanas en responder. Si pasan dos semanas sin noticias, un comentario amable («¿Hay algo más que pueda ajustar?») está bien. Más seguido, no.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-rev-request"
+    pregunta="Tu PR recibió <b>Request changes</b>. ¿Qué significa?"
+    opciones={['Que hay que ajustar algo antes de fusionarlo; es parte normal del proceso', 'Que rechazaron tu contribución para siempre', 'Que tienes que abrir otro PR', 'Que te bloquearon del proyecto']}
+    correcta={0}
+    explicacion="Casi todos los PR pasan por una o más rondas de cambios."
+  />
+  <Opciones
+    id="col-rev-otro-pr"
+    pregunta="¿Cómo actualizas tu PR con los cambios pedidos?"
+    opciones={['Con commits en la misma rama, y push a tu fork', 'Cerrándolo y abriendo otro', 'Con un push al original', 'Editando el título del PR']}
+    correcta={0}
+    explicacion="El PR sigue a tu rama: todo lo que subas aparece en él."
+  />
+  <Mision
+    id="col-mision-revision"
+    titulo="Aplica la revisión"
+    enunciado="<p>Luis pidió en tu PR #1 que el ceviche diga <code>Ceviche con limón de Pica</code>. Corrige <code>ceviche.html</code> en tu rama <code>ceviche</code> con un commit nuevo y súbelo para que el PR se actualice.</p>"
+    preparacion={[...conPr, 'github: review https://github.com/cocina-abierta/recetas.git 1 --cambios']}
+    objetivos={[
+      { que: 'En tu fork, <code>ceviche</code> tiene el limón de Pica', comprobar: { tipo: 'archivo', nombre: 'ceviche.html', donde: 'commit', rama: 'origin/ceviche', contiene: 'limón de Pica' } },
+      { que: 'Tu rama tiene dos commits propios: el original y la corrección', comprobar: { tipo: 'commits', rama: 'ceviche', exacto: 3 } },
+      { que: 'Tu <code>ceviche</code> está igual que la de tu fork', comprobar: { tipo: 'sincronizada', rama: 'ceviche' } },
+      { que: 'El PR #1 sigue abierto', comprobar: { tipo: 'pr', numero: 1, estado: 'abierto' } },
+    ]}
+    pista="<code>echo &quot;Ceviche con limón de Pica&quot; &gt; ceviche.html</code>, <code>git commit -am</code> y <code>git push</code>."
+    solucion={['echo "Ceviche con limón de Pica" > ceviche.html', 'git commit -am "Especifica el limón de Pica"', 'git push']}
+    explicacion="Ahora responde el comentario en la web y pide otra revisión."
+  />
+</Ejercicios>

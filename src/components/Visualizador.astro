@@ -1,6 +1,6 @@
 ---
 import { calcularPasos, type PasoEntrada } from '../lib/visualizador/pasos';
-import { columnasDe, dibujarAreas, dibujarGithub, dibujarGrafo, esc, repoDeGithub } from '../lib/visualizador/dibujar';
+import { columnasAnden, dibujarAreas, dibujarGithub, dibujarGrafo, esc, repoDeGithub } from '../lib/visualizador/dibujar';
 import { quienDe } from '../lib/visualizador/quien';
 import '../styles/anden.css';
 
@@ -27,7 +27,7 @@ const total = datos.length;
 const primero = datos[0];
 // Con GitHub en algún paso, el andén es doble: GitHub arriba y tu computadora abajo
 const doble = calculados.some((p) => repoDeGithub(p.repo));
-const columnas = (repo: typeof primero.repo) => columnasDe(repo, repoDeGithub(repo)?.srv);
+const columnas = (repo: typeof primero.repo) => columnasAnden(repo);
 const urlDe = (repo: typeof primero.repo) => repoDeGithub(repo)?.url.replace(/^https?:\/\//, '') ?? 'todavía no hay repositorio';
 ---
 <section class:list={['viz', { 'es-doble': doble }]} id={id} aria-label={titulo} data-visualizador data-doble={doble ? '' : undefined}>

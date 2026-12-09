@@ -1,0 +1,96 @@
+---
+titulo: 'Fin de línea: Colaborar en repos ajenos'
+bloque: github
+seccion: colaborar
+tema: fin-de-linea
+reto: true
+minutos: 15
+resumen: 'Reto de la sección 12: elegir entre colaborador y fork, preparar una contribución desde cero con dos remotos, y poner al día un fork y un PR atrasados.'
+intro: 'Llegaste al final de la sección 12. Unas preguntas sobre cómo colaborar en proyectos ajenos y dos misiones con el circuito completo: del fork al PR, y de vuelta al día.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const proyecto = [
+  'github: new https://github.com/cocina-abierta/recetas.git', 'github: invite https://github.com/cocina-abierta/recetas.git luis',
+  'luis: git init', 'luis: echo "Recetas del mundo" > index.html', 'luis: git add .', 'luis: git commit -m "Primera versión"',
+  'luis: git remote add origin https://github.com/cocina-abierta/recetas.git', 'luis: git push -u origin main',
+  'github: fork https://github.com/cocina-abierta/recetas.git',
+];
+
+## Lo que pone a prueba
+
+- Saber qué camino tomar en cada repositorio ajeno.
+- Armar una contribución con `origin` y `upstream`.
+- Mantener al día tu fork y tu PR.
+
+Para repasar: [Colaborador o fork](/github/colaborar/dos-caminos), [Fork y upstream](/github/colaborar/fork-y-upstream), [Tu primer PR ajeno](/github/colaborar/primer-pr-ajeno) y [Mantener tu fork al día](/github/colaborar/mantener-al-dia).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-col-remotos"
+    pregunta="En una contribución desde un fork, ¿qué es cada remoto?"
+    opciones={['<code>origin</code> es tu fork, donde subes; <code>upstream</code> es el original, de donde traes', '<code>origin</code> es el original; <code>upstream</code>, tu fork', 'Los dos apuntan al original', '<code>upstream</code> es tu computadora']}
+    correcta={0}
+    explicacion="Traes de <code>upstream</code> y subes a <code>origin</code>. El PR cruza de tu fork al original."
+  />
+  <Opciones
+    id="reto-col-main-fork"
+    pregunta="¿Dónde haces tus cambios en un fork?"
+    opciones={['En una rama nueva por cambio, creada desde <code>upstream/main</code>', 'En el <code>main</code> de tu fork', 'Directamente en el original', 'En la wiki']}
+    correcta={0}
+    explicacion="El <code>main</code> de tu fork queda como espejo del original."
+  />
+  <Opciones
+    id="reto-col-cortesia"
+    pregunta="Tu PR lleva diez días sin respuesta en un proyecto de voluntarios. ¿Qué haces?"
+    opciones={['Dejo un comentario amable preguntando si puedo ajustar algo', 'Menciono a todo el equipo cada día', 'Lo cierro y abro otro igual', 'Escribo «+1» en el PR']}
+    correcta={0}
+    explicacion="Un recordatorio amable, de vez en cuando, está bien. La presión no ayuda."
+  />
+  <EscribeComando
+    id="reto-col-fork-gh"
+    enunciado="Con <code>gh</code>, haz un fork de <code>cocina-abierta/recetas</code>, clónalo y deja configurado <code>upstream</code>, en un solo comando."
+    respuestas={['gh repo fork cocina-abierta/recetas --clone', 'gh repo fork cocina-abierta/recetas --clone=true']}
+    pista="<code>gh repo fork</code>, el repositorio y la opción para clonar."
+    explicacion="Hace el fork, lo clona y agrega el original como <code>upstream</code>."
+  />
+  <Mision
+    id="reto-col-mision-desde-cero"
+    titulo="Una contribución desde cero"
+    enunciado="<p>Ya hiciste el fork de <code>cocina-abierta/recetas</code>, pero no tienes nada en tu computadora. Clona tu fork (<code>https://github.com/ana/recetas.git</code>), agrega el original como <code>upstream</code>, crea la rama <code>tamales</code> desde <code>upstream/main</code>, confirma <code>tamales.html</code> y súbela a tu fork.</p>"
+    preparacion={proyecto}
+    objetivos={[
+      { que: '<code>origin</code> es tu fork', comprobar: { tipo: 'remoto', nombre: 'origin', url: 'https://github.com/ana/recetas.git' } },
+      { que: '<code>upstream</code> es el original', comprobar: { tipo: 'remoto', nombre: 'upstream', url: 'https://github.com/cocina-abierta/recetas.git' } },
+      { que: 'La rama <code>tamales</code> parte de <code>upstream/main</code>', comprobar: { tipo: 'contiene', rama: 'tamales', sobre: 'upstream/main' } },
+      { que: 'Tu fork tiene <code>tamales</code> con <code>tamales.html</code>', comprobar: { tipo: 'archivo', nombre: 'tamales.html', donde: 'commit', rama: 'origin/tamales' } },
+    ]}
+    pista="<code>git clone</code> de tu fork, <code>git remote add upstream</code>, <code>git fetch upstream</code>, <code>git switch -c tamales upstream/main</code>, crea y confirma, y <code>git push -u origin tamales</code>."
+    solucion={['git clone https://github.com/ana/recetas.git', 'git remote add upstream https://github.com/cocina-abierta/recetas.git', 'git fetch upstream', 'git switch -c tamales upstream/main', 'echo "Tamales" > tamales.html', 'git add .', 'git commit -m "Añade la receta de tamales"', 'git push -u origin tamales']}
+    explicacion="Es el circuito completo. Lo que falta, abrir el PR, se hace en la web o con <code>gh pr create</code>."
+  />
+  <Mision
+    id="reto-col-mision-al-dia"
+    titulo="Todo al día"
+    enunciado="<p>Tu PR <b>#1</b> (rama <code>ceviche</code>) quedó atrás: Luis agregó un commit al <code>main</code> del original. Pon al día el <code>main</code> de tu fork y también la rama <code>ceviche</code>, en línea recta sobre lo nuevo del original, y súbelas sin pisar nada que no hayas visto.</p>"
+    preparacion={[...proyecto,
+      'git clone https://github.com/ana/recetas.git', 'git remote add upstream https://github.com/cocina-abierta/recetas.git', 'git fetch upstream',
+      'git switch -c ceviche upstream/main', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"', 'git push -u origin ceviche',
+      'github: pr https://github.com/cocina-abierta/recetas.git ana:ceviche "Añade la receta de ceviche"',
+      'github: edit https://github.com/cocina-abierta/recetas.git index.html "Recetas del mundo, por región" -m "Ordena la portada por región" --autor luis',
+    ]}
+    objetivos={[
+      { que: 'El <code>main</code> de tu fork tiene el commit de Luis', comprobar: { tipo: 'github', rama: 'main', mensaje: 'Ordena la portada' } },
+      { que: '<code>ceviche</code> tiene el commit de Luis, sin fusiones', comprobar: { tipo: 'lineal', rama: 'ceviche' } },
+      { que: '<code>ceviche</code> parte de lo último del original', comprobar: { tipo: 'mensaje', texto: 'Ordena la portada', rama: 'ceviche' } },
+      { que: 'Tu <code>ceviche</code> está igual que la de tu fork', comprobar: { tipo: 'sincronizada', rama: 'ceviche' } },
+      { que: 'El PR #1 sigue abierto', comprobar: { tipo: 'pr', numero: 1, estado: 'abierto' } },
+    ]}
+    pista="<code>git fetch upstream</code>; en <code>main</code>, <code>git merge --ff-only upstream/main</code> y <code>git push</code>; en <code>ceviche</code>, <code>git rebase upstream/main</code> y <code>git push --force-with-lease</code>."
+    solucion={['git fetch upstream', 'git switch main', 'git merge --ff-only upstream/main', 'git push', 'git switch ceviche', 'git rebase upstream/main', 'git push --force-with-lease']}
+    explicacion="El PR siguió a tu rama: ahora parte del <code>main</code> nuevo del proyecto."
+  />
+</Ejercicios>

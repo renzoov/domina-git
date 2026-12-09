@@ -1,5 +1,5 @@
 // Da vida a cada visualizador: botones, pasos, teclado. El dibujo es el mismo que en el servidor.
-import { columnasDe, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../lib/visualizador/dibujar';
+import { columnasAnden, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../lib/visualizador/dibujar';
 import type { Paso } from '../lib/visualizador/pasos';
 import type { Quien } from '../lib/visualizador/quien';
 
@@ -30,7 +30,7 @@ function iniciar(raiz: HTMLElement) {
   function ir(i: number) {
     actual = Math.max(0, Math.min(pasos.length - 1, i));
     const p = pasos[actual];
-    const columnas = doble ? columnasDe(p.repo, repoDeGithub(p.repo)?.srv) : undefined;
+    const columnas = doble ? columnasAnden(p.repo) : undefined;
     grafo.innerHTML = dibujarGrafo(p.repo, { nuevo: p.nuevo, columnas });
     if (github) github.innerHTML = dibujarGithub(p.repo, { nuevo: p.nuevoGh, columnas });
     if (ghUrl) ghUrl.textContent = repoDeGithub(p.repo)?.url.replace(/^https?:\/\//, '') ?? 'todavía no hay repositorio';

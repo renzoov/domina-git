@@ -1,0 +1,84 @@
+---
+titulo: 'Colaborador invitado o fork'
+bloque: github
+seccion: colaborar
+tema: dos-caminos
+minutos: 9
+resumen: 'Por qué no puedes subir cambios a cualquier repositorio, y los dos caminos para colaborar en uno ajeno: que te inviten como colaborador o hacer un fork.'
+intro: 'Puedes clonar cualquier repositorio público de GitHub, pero no puedes subirle nada: GitHub responde con un <b>403</b>. Para escribir en un repositorio ajeno hay dos caminos. Si es de alguien que conoces, te invita como <b>colaborador</b>. Si no, haces un <b>fork</b>: tu propia copia en GitHub, donde sí puedes subir, y desde ahí propones los cambios con un pull request.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El repositorio de GitHub es de Luis. Mira la respuesta del push antes y después de la invitación: tu repositorio no cambia, cambia el permiso.'
+sintomas:
+  - sintoma: '<code>remote: Permission to luis/recetario.git denied to ana</code> y error 403'
+    solucion: 'No tienes permiso de escritura en ese repositorio. Pide que te inviten como colaborador o, si es un proyecto abierto, haz un fork y abre un PR desde ahí.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+<Visualizador
+  id="viz-403"
+  preparacion={[
+    'github: new https://github.com/luis/recetario.git',
+    'luis: git init', 'luis: echo "Recetario de Luis" > index.html', 'luis: git add .', 'luis: git commit -m "Primera versión"',
+    'luis: git remote add origin https://github.com/luis/recetario.git', 'luis: git push -u origin main',
+    'git clone https://github.com/luis/recetario.git',
+  ]}
+  inicio="Clonaste el recetario de Luis. Clonar un repositorio público no necesita permiso."
+  pasos={[
+    { cmd: 'echo "Causa limeña" > causa.html', texto: 'Le agregas una receta…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade la receta de causa"', texto: '…y la confirmas. Hasta aquí, todo es tuyo: tu computadora, tu commit.' },
+    { cmd: 'git push # falla', texto: 'Pero el repositorio de GitHub es de Luis: <b>403</b>, <i>Permission denied</i>. Tu commit sigue en tu computadora.' },
+    { cmd: 'github: invite https://github.com/luis/recetario.git ana', texto: 'Luis te invita en <b>Settings → Collaborators → Add people</b>, y aceptas la invitación que te llega por correo.' },
+    { cmd: 'git push', texto: 'El mismo push, ahora con permiso: entra.' },
+  ]}
+/>
+
+## Los dos caminos
+
+| Camino | **Colaborador invitado** | **Fork** |
+| --- | --- | --- |
+| Qué es | Te dan permiso de escritura en **su** repositorio | Una copia del repositorio en **tu** cuenta |
+| Dónde subes | Al repositorio de la otra persona | A tu fork |
+| Cómo llegan tus cambios | Ramas y PR dentro del mismo repositorio | PR desde tu fork al original |
+| Para | Amigos, compañeros, tu equipo | Proyectos de código abierto, gente que no te conoce |
+| Necesita | Que te inviten | Nada: cualquiera puede hacer un fork de un repositorio público |
+
+Un colaborador puede borrar ramas, fusionar PR y, si no hay reglas, subir directo a `main`: es mucha confianza. Por eso los proyectos abiertos no invitan a cualquiera, y por eso existe el fork.
+
+## Lo que tienen en común
+
+En los dos caminos trabajas igual: **una rama por cambio y un pull request**. Lo que cambia es dónde vive tu rama: en el mismo repositorio o en tu fork. Las próximas dos lecciones siguen el primer camino; desde «Fork, clone y el remoto upstream», el segundo.
+
+<Nota titulo="En una organización">
+
+En las organizaciones de GitHub, el acceso se da por **equipos** (*teams*) con distintos niveles: Read, Triage, Write, Maintain, Admin. Un equipo con Write trabaja como colaborador; uno con Read, como alguien de afuera.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-403"
+    pregunta="Clonaste un repositorio ajeno, hiciste un commit y <code>git push</code> responde 403. ¿Qué pasa?"
+    opciones={['No tienes permiso de escritura en ese repositorio', 'Tu contraseña está mal escrita', 'El repositorio se borró', 'Tienes que hacer <code>git pull</code> primero']}
+    correcta={0}
+    explicacion="Clonar un repositorio público no necesita permiso; subirle cambios, sí."
+  />
+  <Opciones
+    id="col-camino"
+    pregunta="Quieres corregir una errata en un proyecto de código abierto donde no conoces a nadie. ¿Qué camino tomas?"
+    opciones={['Hago un fork y abro un PR desde ahí', 'Pido que me hagan administradora', 'Hago push directo a su <code>main</code>', 'Les mando el archivo por correo']}
+    correcta={0}
+    explicacion="El fork no necesita permiso de nadie, y el PR deja que el proyecto decida."
+  />
+  <Opciones
+    id="col-amigo"
+    pregunta="Tu amiga te invitó como colaborador a su repositorio. ¿Cómo conviene trabajar?"
+    opciones={['Con una rama por cambio y un PR, salvo que acuerden otra cosa', 'Directo en <code>main</code>: para eso te invitó', 'Con un fork', 'Sin hacer commits']}
+    correcta={0}
+    explicacion="El permiso te deja subir a <code>main</code>, pero un PR le da a tu amiga la oportunidad de ver el cambio."
+  />
+</Ejercicios>

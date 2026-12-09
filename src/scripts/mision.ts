@@ -1,7 +1,7 @@
 // Da vida a cada misión: terminal con el motor simulado, mapa en vivo y objetivos que se marcan solos.
 import { ejecutar, type Repo } from '../lib/motor/motor';
 import { cumple, type Comprobacion } from '../lib/motor/objetivos';
-import { columnasDe, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../lib/visualizador/dibujar';
+import { columnasAnden, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../lib/visualizador/dibujar';
 import { igualarEscala } from './visualizador';
 import { ejercicioResuelto, marcarEjercicio } from './progreso';
 
@@ -58,7 +58,7 @@ function iniciar(ej: HTMLElement) {
   const ghUrl = $<HTMLElement>('[data-gh-url]');
 
   function pintar() {
-    const columnas = doble ? columnasDe(repo, repoDeGithub(repo)?.srv) : undefined;
+    const columnas = doble ? columnasAnden(repo) : undefined;
     grafo.innerHTML = dibujarGrafo(repo, { columnas });
     if (github) github.innerHTML = dibujarGithub(repo, { columnas });
     if (ghUrl) ghUrl.textContent = repoDeGithub(repo)?.url.replace(/^https?:\/\//, '') ?? 'todavía no hay repositorio';

@@ -1,0 +1,78 @@
+---
+titulo: 'Normas de cortesía'
+bloque: github
+seccion: colaborar
+tema: cortesia
+minutos: 8
+resumen: 'Cómo comportarse en proyectos ajenos: respetar el tiempo de quien mantiene, no presionar, no pedir «+1», cómo usar menciones y reacciones, qué hacer con un PR abandonado, y la IA en las contribuciones.'
+intro: 'Detrás de cada proyecto hay personas, muchas veces voluntarias, que leen decenas de notificaciones por día. Las normas de cortesía no son formalidades: son lo que hace que tu próxima contribución reciba una respuesta amable y rápida.'
+---
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Respeta el tiempo de los demás
+
+- **Busca antes de preguntar**: en los issues, en la documentación, en Discussions.
+- **No escribas «+1»** ni «¿novedades?» en un issue: le llega una notificación a cada persona suscrita. Para mostrar que te importa, usa una **reacción** (👍) en el primer mensaje. Para sumar información nueva, sí comenta.
+- **No menciones a nadie sin motivo** (`@luis`): mencionar es pedir atención.
+- **No pidas plazos**: «¿Cuándo sale esto?» presiona a gente que no te debe nada.
+
+## Cuando tomas un issue
+
+- **Avisa que lo tomas** y, si en un par de semanas no avanzaste, avisa que lo dejas. Un «yo lo hago» abandonado bloquea a otras personas.
+- **Si alguien ya lo tomó**, no mandes un PR por tu cuenta. Pregunta si necesita ayuda.
+
+## Cuando no te responden, o te dicen que no
+
+- **Espera**. Un recordatorio amable después de una o dos semanas está bien.
+- **Un «no» es una respuesta válida**: el proyecto tiene una dirección y no todo encaja. Agradece y, si quieres, mantén el cambio en tu fork.
+- **Si un PR tuyo quedó abandonado** y ya no vas a seguir, ciérralo con un comentario. Si es de otra persona y te interesa, pregunta si puedes continuarlo.
+
+## En las conversaciones
+
+- **Asume buena intención**. Un comentario seco suele ser alguien con poco tiempo, no alguien enojado.
+- **Escribe para quien no habla tu idioma**: frases claras, sin modismos. Muchos proyectos son en inglés; un traductor está bien, y nadie espera un inglés perfecto.
+- **Agradece**: a quien revisa, a quien reporta, a quien responde.
+- **El código de conducta aplica siempre**. Si ves un trato inaceptable, repórtalo a quien indica el `CODE_OF_CONDUCT.md`, o con **Report content** en el menú **…** del comentario.
+
+<ConIA titulo="Contribuciones hechas con IA">
+
+Muchos proyectos reciben PR generados por IA que nadie revisó: cambios que no compilan, explicaciones inventadas, issues que no existen. Si usas un asistente:
+
+- **Entiende y prueba cada línea** antes de mandarla. Tú respondes por el PR, no la herramienta.
+- **Lee la política del proyecto**: algunos piden declarar el uso de IA y otros no aceptan esas contribuciones.
+- **No uses IA para responder la revisión** sin leer: quien revisa nota cuando le contesta un texto genérico.
+
+</ConIA>
+
+<Nota titulo="Una frase que sirve siempre" tipo="consejo">
+
+«Gracias por tu tiempo. Si hay algo que pueda ajustar para que sea más fácil de revisar, avísame.»
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-cortesia-mas-uno"
+    pregunta="Te afecta un error que ya tiene un issue abierto. No tienes información nueva. ¿Qué haces?"
+    opciones={['Le pongo una reacción 👍 y me suscribo', 'Comento «+1»', 'Comento «¿Cuándo lo arreglan?»', 'Abro otro issue igual']}
+    correcta={0}
+    explicacion="La reacción muestra interés sin mandar notificaciones a todos."
+  />
+  <Opciones
+    id="col-cortesia-tomado"
+    pregunta="Hace un mes dijiste «yo lo hago» en un issue, y no vas a poder. ¿Qué haces?"
+    opciones={['Aviso en el issue que lo dejo, para que otra persona pueda tomarlo', 'Nada: ya se darán cuenta', 'Borro mi comentario', 'Mando un PR a medias']}
+    correcta={0}
+    explicacion="Liberar el issue es tan importante como tomarlo."
+  />
+  <Opciones
+    id="col-cortesia-no"
+    pregunta="Quien mantiene el proyecto cerró tu PR: «Gracias, pero esto no encaja con el proyecto». ¿Qué haces?"
+    opciones={['Agradezco y, si quiero, mantengo el cambio en mi fork', 'Abro el mismo PR otra vez', 'Discuto hasta que lo acepten', 'Menciono a todo el equipo para que lo reconsideren']}
+    correcta={0}
+    explicacion="El proyecto decide su dirección. Tu fork es tuyo: ahí puedes conservar el cambio."
+  />
+</Ejercicios>

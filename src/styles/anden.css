@@ -93,6 +93,12 @@
 .gh-issue.con-conflicto .gh-i-estado { color: #F9A19B; }
 .gh-pr-ramas { font-family: var(--mono); font-size: 12px; color: var(--tenue); margin-left: 4px; }
 .gh-regla { margin: 6px 0 0; font-size: 12px; color: var(--cuerpo); }
+/* Fork: el original arriba y tu fork debajo, dentro de la banda de GitHub */
+.gh-repo { flex-basis: 100%; }
+.gh-repo + .gh-repo { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--borde-2); }
+.gh-sub { margin: 0 0 4px; font-size: 12px; color: var(--tenue); font-family: var(--mono); }
+.gh-sub b { color: #D7C2FA; font-weight: 600; margin-right: 4px; }
+.gh-sub span { margin-left: 6px; font-style: italic; }
 .gh-regla::before { content: '🛡 '; }
 .es-doble .v-cuerpo .v-grafo { padding-top: 4px; }
 /* En el andén doble, los dos grafos van a tamaño real y pegados a la izquierda:

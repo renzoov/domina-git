@@ -1,0 +1,120 @@
+---
+titulo: 'Del otro lado: recibir PR'
+bloque: github
+seccion: colaborar
+tema: recibir-pr
+minutos: 11
+resumen: 'Cuando el repositorio es tuyo y alguien te manda un PR desde su fork: traerlo a tu computadora para probarlo, revisarlo, pedir cambios, editarlo tú si hace falta, fusionarlo o cerrarlo con amabilidad.'
+intro: 'Publicaste tu recetario y Luis, que no es colaborador, te manda un PR desde su fork. Ahora tú eres quien mantiene: lees, pruebas y decides. Todo lo que viste en esta sección, pero del otro lado.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El PR llega a tu repositorio como <code>pull/1</code>, aunque la rama esté en el fork de Luis. Con <code>git fetch origin pull/1/head:pr-1</code> la traes a tu computadora sin agregar el fork como remoto.'
+comandos:
+  - comando: gh pr checkout <n>
+    que: 'Trae el PR a una rama local y te cambia a ella, venga de donde venga.'
+  - comando: git fetch origin pull/<n>/head:<rama>
+    que: 'Lo mismo, solo con Git: trae la punta del PR #n a una rama local.'
+sintomas:
+  - sintoma: 'Las pruebas automáticas no corren en el PR de alguien nuevo'
+    solucion: 'Por seguridad, GitHub espera tu aprobación para correrlas en PR de personas que contribuyen por primera vez. Revisa el cambio y usa <b>Approve and run workflows</b>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const conPrDeLuis = [
+  'github: new https://github.com/ana/recetario.git',
+  'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+  'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+  'github: fork https://github.com/ana/recetario.git --dueno luis',
+  'luis: git clone https://github.com/luis/recetario.git', 'luis: git switch -c fotos', 'luis: echo "Fotos de cada plato" > fotos.html', 'luis: git add .', 'luis: git commit -m "Agrega una galería de fotos"', 'luis: git push -u origin fotos',
+  'github: pr https://github.com/ana/recetario.git luis:fotos "Agrega una galería de fotos"',
+];
+
+<Visualizador
+  id="viz-recibir"
+  preparacion={conPrDeLuis}
+  inicio="Luis hizo un fork de tu recetario y te mandó el PR #1 desde su rama fotos."
+  pasos={[
+    { cmd: 'git fetch origin pull/1/head:pr-1', texto: 'GitHub guarda cada PR en tu repositorio como <code>pull/1/head</code>. Lo traes a una rama local, <code>pr-1</code>, sin agregar el fork de Luis como remoto.' },
+    { cmd: 'git switch pr-1', texto: 'Te cambias a ella y abres la página en el navegador: ¿funciona?, ¿se ve bien?' },
+    { cmd: 'git switch main', texto: 'Probado. Vuelves a <code>main</code>.' },
+    { cmd: 'github: review https://github.com/ana/recetario.git 1 --aprobar', texto: 'En la web, lo apruebas con un comentario de agradecimiento.' },
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1 --squash', texto: 'Lo fusionas con squash. El commit queda a nombre de Luis: la contribución es suya.' },
+    { cmd: 'git pull', texto: 'Traes la fusión a tu <code>main</code>…' },
+    { cmd: 'git branch -D pr-1', texto: '…y borras la rama de prueba (con <code>-D</code>, porque el squash hizo una copia).' },
+  ]}
+/>
+
+## Probar un PR en tu computadora
+
+Con `gh` es un comando, venga el PR de tu repositorio o de un fork:
+
+<Terminal codigo={`
+$ gh pr checkout 1
+remote: Enumerating objects: 4, done.
+From https://github.com/ana/recetario
+ * [new ref]         refs/pull/1/head -> fotos
+Cambiado a rama 'fotos'
+`} />
+
+Sin `gh`, `git fetch origin pull/1/head:pr-1` hace lo mismo con Git solo. En cualquier caso, **nunca corras código de un PR ajeno sin leerlo antes**: un PR puede traer cualquier cosa.
+
+## Revisar a alguien de afuera
+
+- **Agradece primero.** Alguien dedicó su tiempo a tu proyecto.
+- **Responde pronto**, aunque sea «Gracias, lo reviso este fin de semana».
+- **Sé concreto** con lo que hay que cambiar, y distingue lo necesario de lo opcional.
+- **Los detalles chicos, arréglalos tú**: si la persona dejó marcado *Allow edits by maintainers*, puedes subir commits a su rama (con `gh pr checkout` y `git push`), o usar sugerencias.
+- **Si no encaja, dilo con claridad y amabilidad**, y ciérralo explicando por qué. Mejor un «no» claro que un PR olvidado meses.
+
+## Facilítales el camino
+
+Lo que viste en la lección de código abierto, ahora como dueña: un buen README, un `CONTRIBUTING.md`, plantillas de issues y PR, etiquetas `good first issue` y un `CODE_OF_CONDUCT.md`. GitHub muestra en **Insights → Community Standards** qué te falta.
+
+<Nota titulo="Cuidado con fusionar código que no entiendes" tipo="cuidado">
+
+Tu nombre está en el repositorio. Si un PR toca algo delicado (configuración, dependencias, scripts que se ejecutan solos), léelo dos veces y pregunta todo lo que no entiendas. Los ataques a proyectos abiertos suelen empezar por un PR que parece inofensivo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-recibir-probar"
+    pregunta="¿Qué debes hacer antes de correr en tu computadora el código de un PR ajeno?"
+    opciones={['Leerlo: un PR puede traer cualquier cosa', 'Nada: si está en GitHub es seguro', 'Aprobarlo', 'Fusionarlo']}
+    correcta={0}
+    explicacion="Probar un PR es ejecutar código de otra persona. Primero se lee."
+  />
+  <Opciones
+    id="col-recibir-cerrar"
+    pregunta="Te llega un PR bien hecho, pero que no encaja con tu proyecto. ¿Qué haces?"
+    opciones={['Agradezco, explico por qué no encaja y lo cierro', 'Lo dejo abierto sin responder', 'Lo fusiono para no quedar mal', 'Lo cierro sin comentar']}
+    correcta={0}
+    explicacion="Un «no» claro y amable respeta el tiempo de quien contribuyó."
+  />
+  <EscribeComando
+    id="col-escribe-pr-checkout"
+    enunciado="Con <code>gh</code>, trae el PR 4 a tu computadora para probarlo."
+    respuestas={['gh pr checkout 4', 'gh co 4']}
+    pista="<code>gh pr</code> y la acción que cambia de rama."
+    explicacion="Funciona igual si el PR viene de un fork."
+  />
+  <Mision
+    id="col-mision-recibir"
+    titulo="Prueba el PR de Luis"
+    enunciado="<p>Luis te mandó el PR <b>#1</b> desde su fork. Tráelo a una rama local llamada <code>pr-1</code>, solo con Git, y cámbiate a ella para probarlo.</p>"
+    preparacion={conPrDeLuis}
+    objetivos={[
+      { que: 'Tienes la rama <code>pr-1</code> con el commit de Luis', comprobar: { tipo: 'mensaje', texto: 'galería de fotos', rama: 'pr-1' } },
+      { que: 'Estás en <code>pr-1</code>', comprobar: { tipo: 'en-rama', rama: 'pr-1' } },
+    ]}
+    pista="<code>git fetch origin pull/1/head:pr-1</code> y <code>git switch pr-1</code>."
+    solucion={['git fetch origin pull/1/head:pr-1', 'git switch pr-1']}
+    explicacion="No hizo falta agregar el fork de Luis como remoto: GitHub guarda cada PR en tu propio repositorio."
+  />
+</Ejercicios>

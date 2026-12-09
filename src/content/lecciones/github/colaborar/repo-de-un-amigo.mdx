@@ -1,0 +1,113 @@
+---
+titulo: 'En el repo de un amigo'
+bloque: github
+seccion: colaborar
+tema: repo-de-un-amigo
+minutos: 10
+resumen: 'Cómo trabajar como colaborador invitado en el repositorio de otra persona: aceptar la invitación, clonar, ponerse de acuerdo, una rama por cambio, PR y limpiar después.'
+intro: 'Luis te invitó a su recetario. Tienes permiso para todo, pero el repositorio sigue siendo suyo. Trabajar bien ahí es parecido a cocinar en la casa de un amigo: usas su cocina, pero preguntas dónde van las cosas y dejas todo limpio.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Arriba está el repositorio de Luis, que es tu <code>origin</code>. Tu rama llega ahí, y a <code>main</code> solo entra cuando Luis fusiona el PR.'
+comandos:
+  - comando: gh repo clone luis/recetario
+    que: 'Clona con <code>gh</code>, con el formato dueño/nombre.'
+sintomas:
+  - sintoma: 'Acepté la invitación pero el push sigue dando 403'
+    solucion: 'Revisa que <code>origin</code> apunte al repositorio de tu amigo (<code>git remote -v</code>) y que la cuenta con la que te autenticas sea la invitada. Si usas varias cuentas, <code>gh auth status</code> te dice cuál está activa.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## La invitación
+
+Cuando te invitan, te llega un correo y un aviso en GitHub. Tienes **7 días** para aceptarla; si vence, hay que pedir otra. También puedes ver las pendientes en `github.com/notifications` o entrando al repositorio.
+
+## Antes de empezar: pregunta
+
+Cada persona tiene sus costumbres. Pregunta, o busca en el README:
+
+- ¿Trabajamos con ramas y PR, o subo directo a `main`?
+- ¿Quién fusiona los PR? ¿Puedo fusionar los míos cuando los apruebes?
+- ¿Cómo nombramos las ramas? ¿Merge, squash o rebase?
+
+Con un amigo alcanza un mensaje. En un equipo más grande, eso se escribe en el README o en un `CONTRIBUTING.md`.
+
+<Visualizador
+  id="viz-amigo"
+  preparacion={[
+    'github: new https://github.com/luis/recetario.git',
+    'luis: git init', 'luis: echo "Recetario de Luis" > index.html', 'luis: git add .', 'luis: git commit -m "Primera versión"',
+    'luis: git remote add origin https://github.com/luis/recetario.git', 'luis: git push -u origin main',
+    'github: invite https://github.com/luis/recetario.git ana',
+  ]}
+  inicio="Luis te invitó a su recetario y aceptaste. Quedaron en trabajar con PR."
+  pasos={[
+    { cmd: 'git clone https://github.com/luis/recetario.git', texto: 'Clonas su repositorio: <code>origin</code> es el de Luis.' },
+    { cmd: 'git switch -c postres', texto: 'Una rama para tu cambio.' },
+    { cmd: 'echo "Suspiro limeño" > suspiro.html', texto: 'Tu receta…' },
+    { cmd: 'git add .', texto: '…' },
+    { cmd: 'git commit -m "Añade el suspiro limeño"', texto: '…confirmada.' },
+    { cmd: 'git push -u origin postres', texto: 'Como eres colaboradora, la rama sube directo al repositorio de Luis.' },
+    { cmd: 'github: pr https://github.com/luis/recetario.git postres "Añade el suspiro limeño"', texto: 'Abres el PR dentro del mismo repositorio.' },
+    { cmd: 'github: review https://github.com/luis/recetario.git 1 --aprobar', texto: 'Luis lo revisa y lo aprueba…' },
+    { cmd: 'github: merge https://github.com/luis/recetario.git 1 --borrar-rama', texto: '…y lo fusiona, borrando la rama.' },
+    { cmd: 'git switch main', texto: 'Tú vuelves a <code>main</code>…' },
+    { cmd: 'git pull', texto: '…traes la fusión…' },
+    { cmd: 'git branch -d postres', texto: '…y borras tu rama. La cocina queda limpia.' },
+  ]}
+/>
+
+## Buenas costumbres de invitado
+
+- **No subas a `main` sin acordarlo**, aunque puedas.
+- **No borres ramas ajenas** ni reescribas su historia: `--force` solo en tus propias ramas, y mejor `--force-with-lease`.
+- **No cambies la configuración** (Settings) sin preguntar.
+- **Borra tus ramas** cuando se fusionen.
+- **Si dejas de participar**, avisa: Luis puede quitarte el acceso, o puedes salir tú desde tu configuración de cuenta.
+
+<Nota titulo="Cuidado con lo que subes" tipo="cuidado">
+
+En el repositorio de otra persona, un archivo con contraseñas o datos privados queda en **su** historia. Antes de cada `git add .`, mira `git status`.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-amigo-main"
+    pregunta="Eres colaborador del repositorio de tu amiga y GitHub te deja subir a <code>main</code>. ¿Qué haces?"
+    opciones={['Pregunto cómo prefiere trabajar; si no hay acuerdo, uso ramas y PR', 'Subo a <code>main</code>: si me dejó, está bien', 'Hago un fork', 'Cambio la configuración para que nadie más suba']}
+    correcta={0}
+    explicacion="Tener permiso no es lo mismo que estar de acuerdo."
+  />
+  <Opciones
+    id="col-amigo-origin"
+    pregunta="Clonaste el repositorio de Luis como colaboradora. ¿Adónde apunta tu <code>origin</code>?"
+    opciones={['Al repositorio de Luis', 'A una copia tuya en GitHub', 'A ningún lado', 'A tu computadora']}
+    correcta={0}
+    explicacion="Como colaboradora no hay copia: trabajas directo en su repositorio."
+  />
+  <Mision
+    id="col-mision-amigo"
+    titulo="Tu primera rama en casa de Luis"
+    enunciado="<p>Luis te invitó a <code>https://github.com/luis/recetario.git</code>. Clónalo, crea la rama <code>causa</code>, confirma en ella <code>causa.html</code> y súbela a su repositorio, lista para abrir el PR.</p>"
+    preparacion={[
+      'github: new https://github.com/luis/recetario.git',
+      'luis: git init', 'luis: echo "Recetario de Luis" > index.html', 'luis: git add .', 'luis: git commit -m "Primera versión"',
+      'luis: git remote add origin https://github.com/luis/recetario.git', 'luis: git push -u origin main',
+      'github: invite https://github.com/luis/recetario.git ana',
+    ]}
+    objetivos={[
+      { que: '<code>origin</code> es el repositorio de Luis', comprobar: { tipo: 'remoto', nombre: 'origin', url: 'https://github.com/luis/recetario.git' } },
+      { que: 'La rama <code>causa</code> está en GitHub con tu commit', comprobar: { tipo: 'github', rama: 'causa', contieneLocal: 'causa' } },
+      { que: '<code>causa.html</code> está confirmado en <code>causa</code>', comprobar: { tipo: 'archivo', nombre: 'causa.html', donde: 'commit', rama: 'causa' } },
+      { que: '<code>main</code> de Luis no cambió', comprobar: { tipo: 'archivo', nombre: 'causa.html', donde: 'commit', rama: 'origin/main', existe: false } },
+    ]}
+    pista="<code>git clone https://github.com/luis/recetario.git</code>, <code>git switch -c causa</code>, crea y confirma el archivo, y <code>git push -u origin causa</code>."
+    solucion={['git clone https://github.com/luis/recetario.git', 'git switch -c causa', 'echo "Causa limeña" > causa.html', 'git add .', 'git commit -m "Añade la receta de causa"', 'git push -u origin causa']}
+    explicacion="Como colaboradora, tu rama vive en el repositorio de Luis. El PR se abre ahí mismo."
+  />
+</Ejercicios>

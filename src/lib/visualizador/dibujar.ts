@@ -2,7 +2,7 @@
 // Son funciones puras que devuelven texto, así el primer paso se dibuja en el servidor y los
 // demás en el navegador con el mismo código.
 
-import { alcanzables, buscarServidor, cambiosPreparados, conflictosDePr, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
+import { alcanzables, buscarServidor, cabezaDe, cambiosPreparados, conflictosDePr, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
 
 /** Colores de línea por orden de creación de la rama (main, la segunda, la tercera…) */
 export const COLORES_LINEA = ['#F5A524', '#5B9DFF', '#45C08A', '#B48CF0', '#F25F5C', '#4FC3C8'];
@@ -277,17 +277,47 @@ export function repoDeGithub(repo: Repo): { url: string; srv: Repo } | null {
   return b ? { url: b.clave, srv: b.srv } : null;
 }
 
-/** El andén de GitHub: el grafo del repositorio remoto, sin HEAD, alineado con el tuyo */
+/** El repositorio original de un fork, si origin es un fork y el original existe */
+export function originalDeGithub(repo: Repo): { url: string; srv: Repo } | null {
+  const g = repoDeGithub(repo);
+  const url = g?.srv.forkDe;
+  const srv = url ? repo.servidor?.[url] : undefined;
+  return url && srv ? { url, srv } : null;
+}
+
+/** El orden de columnas compartido por todo el andén: tu repositorio, GitHub y, si hay fork, el original */
+export function columnasAnden(repo: Repo): string[] {
+  return columnasDe(repo, repoDeGithub(repo)?.srv, originalDeGithub(repo)?.srv);
+}
+
+/** Un repositorio de GitHub: su grafo, sus issues y sus PR */
+function dibujarServidor(repo: Repo, url: string, srv: Repo, op: OpcionesDibujo): string {
+  const ramas = Object.keys(srv.ramas).length;
+  // Los PR que vienen de un fork se ven como GitHub los guarda: una referencia pull/n en este repositorio
+  const visto: Repo = { ...srv, ramas: { ...srv.ramas }, ordenRamas: [...srv.ordenRamas] };
+  for (const pr of srv.prs ?? []) {
+    const punta = cabezaDe(srv, pr);
+    if (pr.desde && pr.estado === 'abierto' && punta) { visto.ramas[`pull/${pr.n}`] = punta; visto.ordenRamas.push(`pull/${pr.n}`); }
+  }
+  return dibujarGrafo(visto, {
+    ...op, sinHead: true, colores: repo.colores, vacio: 'Repositorio vacío',
+    etiqueta: `GitHub, ${url}: ${ramas ? describir(srv).replace(/ HEAD [^.]*\.$/, '') : 'repositorio vacío, sin commits'}`,
+  }) + dibujarIssues(srv) + dibujarPrs(srv);
+}
+
+/** El andén de GitHub: el grafo del repositorio remoto, sin HEAD, alineado con el tuyo. Con un fork, también el original */
 export function dibujarGithub(repo: Repo, op: OpcionesDibujo = {}): string {
   const g = repoDeGithub(repo);
   if (!g) {
     return `<p class="gh-sin">Todavía no hay un repositorio en GitHub.</p>`;
   }
-  const ramas = Object.keys(g.srv.ramas).length;
-  return dibujarGrafo(g.srv, {
-    ...op, sinHead: true, colores: repo.colores, vacio: 'Repositorio vacío',
-    etiqueta: `GitHub, ${g.url}: ${ramas ? describir(g.srv).replace(/ HEAD [^.]*\.$/, '') : 'repositorio vacío, sin commits'}`,
-  }) + dibujarIssues(g.srv) + dibujarPrs(g.srv);
+  const o = originalDeGithub(repo);
+  if (!o) return dibujarServidor(repo, g.url, g.srv, op);
+  const corta = (u: string) => esc(u.replace(/^https?:\/\//, ''));
+  const remotoDe = (u: string) => Object.entries(repo.remotos ?? {}).find(([, v]) => v.replace(/\.git$/, '') === u)?.[0];
+  const titulo = (u: string, que: string) => `<p class="gh-sub"><b>${esc(remotoDe(u) ?? que)}</b> ${corta(u)} <span>${que}</span></p>`;
+  return `<div class="gh-repo">${titulo(o.url, 'el original')}${dibujarServidor(repo, o.url, o.srv, op)}</div>`
+    + `<div class="gh-repo">${titulo(g.url, 'tu fork')}${dibujarServidor(repo, g.url, g.srv, op)}</div>`;
 }
 
 /** Los pull requests: abiertos en verde (o gris si son borrador), fusionados en violeta, cerrados en rojo */
@@ -301,7 +331,8 @@ function dibujarPrs(srv: Repo): string {
     const estado = p.estado === 'fusionado' ? `fusionado (${metodo})`
       : p.estado === 'cerrado' ? 'cerrado'
       : [p.borrador ? 'borrador' : 'abierto', p.revision === 'aprobado' ? 'aprobado' : p.revision === 'cambios' ? 'cambios pedidos' : '', conflictos.length ? `conflicto en ${conflictos.join(', ')}` : ''].filter(Boolean).join(' · ');
-    return `<li class="gh-issue gh-pr es-${clase}${conflictos.length ? ' con-conflicto' : ''}"><span class="gh-i-marca" aria-hidden="true"></span><span class="gh-i-texto"><span class="gh-i-n">#${p.n}</span> <span class="gh-i-titulo">${esc(p.titulo)}</span> <span class="gh-pr-ramas">${esc(p.rama)} → ${esc(p.base)}</span></span><span class="gh-i-estado">${esc(estado)}</span></li>`;
+    const cabecera = p.desde ? `${p.desde.replace(/^https?:\/\/[^/]+\//, '').split('/')[0]}:${p.rama}` : p.rama;
+    return `<li class="gh-issue gh-pr es-${clase}${conflictos.length ? ' con-conflicto' : ''}"><span class="gh-i-marca" aria-hidden="true"></span><span class="gh-i-texto"><span class="gh-i-n">#${p.n}</span> <span class="gh-i-titulo">${esc(p.titulo)}</span> <span class="gh-pr-ramas">${esc(cabecera)} → ${esc(p.base)}</span></span><span class="gh-i-estado">${esc(estado)}</span></li>`;
   };
   const reglas = Object.entries(srv.reglas ?? {}).map(([r, x]) => `<p class="gh-regla">Ruleset en <b>${esc(r)}</b>: solo por pull request${x.aprobaciones ? `, con ${x.aprobaciones} aprobación` : ''}</p>`).join('');
   return `<div class="gh-issues"><p class="gh-issues-titulo">Pull requests</p><ul>${prs.map(fila).join('')}</ul>${reglas}</div>`;

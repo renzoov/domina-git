@@ -170,7 +170,9 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
     case 'upstream': return repo.upstream?.[c.rama] === c.de;
     case 'seguimiento': return (c.nombre in (repo.seguimiento ?? {})) === (c.existe ?? true);
     case 'pr': {
-      const srv = github(repo);
+      // Si origin es un fork, los PR están en el repositorio original
+      const propio = github(repo);
+      const srv = propio?.prs?.some((x) => x.n === c.numero) ? propio : propio?.forkDe ? repo.servidor?.[propio.forkDe] : propio;
       const pr = srv?.prs?.find((x) => x.n === c.numero);
       if (!srv || !pr || pr.estado !== c.estado) return false;
       if (c.metodo && pr.metodo !== c.metodo) return false;

@@ -1,0 +1,92 @@
+---
+titulo: 'En código abierto: antes de empezar'
+bloque: github
+seccion: colaborar
+tema: codigo-abierto
+minutos: 10
+resumen: 'Qué revisar antes de contribuir a un proyecto de código abierto: si está activo, su README, CONTRIBUTING.md, la licencia y el código de conducta, cómo elegir un issue y por qué preguntar antes de trabajar.'
+intro: 'Un proyecto de código abierto tiene personas que lo mantienen, casi siempre en su tiempo libre, y sus propias reglas. Antes de escribir una línea, diez minutos de lectura te ahorran un PR que nadie va a fusionar. Esta lección es la lista de lo que conviene mirar.'
+---
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## ¿Está vivo?
+
+Antes que nada, mira si alguien lo atiende:
+
+- **El último commit** en `main` (pestaña Code): ¿hace días o hace años?
+- **Los PR**: ¿se responden y se fusionan, o hay decenas sin respuesta?
+- **Los issues**: ¿alguien contesta?
+- ¿Está **archivado**? Un aviso amarillo arriba lo dice, y entonces no acepta nada.
+
+Un proyecto sin actividad puede ser útil para leer, pero tu PR probablemente nunca se revise.
+
+## Los archivos que hay que leer
+
+<PantallaWeb
+  url="github.com/cocina-abierta/recetas"
+  repo={{ nombre: 'cocina-abierta / recetas', visibilidad: 'Public' }}
+  campos={[
+    { etiqueta: 'README.md', tipo: 'fila', nota: 'Qué es el proyecto y cómo se usa. A veces, cómo colaborar.' },
+    { etiqueta: 'CONTRIBUTING.md', tipo: 'fila', nota: 'Las reglas para contribuir: cómo preparar el entorno, cómo nombrar ramas y commits, qué se espera de un PR. <b>Léelo entero.</b>', clave: true },
+    { etiqueta: 'LICENSE', tipo: 'fila', nota: 'Bajo qué condiciones se puede usar y modificar el código. Al contribuir, tu aporte queda bajo esa misma licencia.', clave: true },
+    { etiqueta: 'CODE_OF_CONDUCT.md', tipo: 'fila', nota: 'Cómo se espera que se traten las personas, y a quién avisar si algo sale mal.' },
+    { etiqueta: '.github/ISSUE_TEMPLATE/', tipo: 'fila', nota: 'Las plantillas de issues: lo que el proyecto quiere saber cuando reportas algo.' },
+  ]}
+  pie="GitHub muestra los más importantes en el panel About y en pestañas debajo de la lista de archivos."
+/>
+
+Sin archivo `LICENSE`, el código no es libre aunque sea público: por defecto, nadie más tiene derecho a copiarlo ni modificarlo. Las licencias más comunes son MIT (casi sin condiciones), Apache 2.0 y GPL (lo que derives tiene que ser también GPL).
+
+## Elegir qué hacer
+
+- Los issues con etiqueta **`good first issue`** o **`help wanted`** son invitaciones explícitas. GitHub los reúne en `github.com/<dueño>/<repo>/contribute`.
+- Mejor algo **pequeño** para empezar: una errata en la documentación, un error con pasos claros. Aprendes cómo funciona el proyecto sin arriesgar mucho trabajo.
+- Si encontraste un error que no tiene issue, **abre el issue primero**.
+
+## Pregunta antes de trabajar
+
+Para cualquier cosa más grande que una errata, **comenta en el issue antes de escribir código**:
+
+> Hola, me gustaría trabajar en esto. Pensaba resolverlo agregando una página por cada región. ¿Les parece bien ese enfoque?
+
+Así sabes si alguien más ya lo está haciendo, si la idea encaja con el proyecto y si tu forma de resolverlo es la que quieren. Un PR enorme que llega sin aviso suele cerrarse, aunque esté bien hecho.
+
+<Nota titulo="Algunos proyectos piden más" tipo="consejo">
+
+Hay proyectos que piden firmar un acuerdo de contribución (CLA) o agregar una línea `Signed-off-by` en cada commit (DCO, con `git commit -s`). El CONTRIBUTING.md lo explica, y un bot suele avisarte en el PR si falta.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-abierto-vivo"
+    pregunta="El último commit de un proyecto es de hace tres años y tiene 80 PR abiertos sin respuesta. ¿Qué esperas si mandas uno?"
+    opciones={['Que probablemente nadie lo revise', 'Que lo fusionen enseguida', 'Que GitHub lo fusione solo', 'Que te den permiso de administración']}
+    correcta={0}
+    explicacion="Sin personas que lo mantengan, los PR se acumulan. Busca un proyecto activo, o un fork que siga vivo."
+  />
+  <Opciones
+    id="col-abierto-contributing"
+    pregunta="¿Dónde buscas cómo nombrar las ramas y qué debe tener un PR en un proyecto ajeno?"
+    opciones={['En <code>CONTRIBUTING.md</code>', 'En <code>LICENSE</code>', 'En <code>.gitignore</code>', 'En la pestaña Insights']}
+    correcta={0}
+    explicacion="Es el archivo con las reglas para contribuir."
+  />
+  <Opciones
+    id="col-abierto-preguntar"
+    pregunta="Quieres agregar una función grande a un proyecto abierto. ¿Qué haces primero?"
+    opciones={['Comento en el issue (o abro uno) para proponer la idea y el enfoque', 'Escribo todo el código y mando un PR enorme', 'Hago un fork y no aviso a nadie', 'Pido permiso de escritura']}
+    correcta={0}
+    explicacion="Preguntar antes evita trabajar semanas en algo que el proyecto no quiere o que otra persona ya está haciendo."
+  />
+  <Opciones
+    id="col-abierto-licencia"
+    pregunta="Un repositorio es público pero no tiene archivo <code>LICENSE</code>. ¿Puedes copiar su código en tu proyecto?"
+    opciones={['No: sin licencia, el autor conserva todos los derechos', 'Sí: todo lo público es libre', 'Sí, si haces un fork', 'Sí, si le das una estrella']}
+    correcta={0}
+    explicacion="Público no es lo mismo que libre. La licencia es la que da permiso."
+  />
+</Ejercicios>

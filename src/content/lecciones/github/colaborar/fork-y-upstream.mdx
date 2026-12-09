@@ -1,0 +1,132 @@
+---
+titulo: 'Fork, clone y el remoto upstream'
+bloque: github
+seccion: colaborar
+tema: fork-y-upstream
+minutos: 11
+resumen: 'Cómo hacer un fork de un proyecto ajeno, clonar tu fork y agregar el repositorio original como segundo remoto, upstream, para traer sus novedades.'
+intro: 'Un <b>fork</b> es una copia de un repositorio ajeno en tu cuenta de GitHub. Ahí sí puedes subir. Pero el proyecto sigue avanzando en el original, y necesitas traer esos cambios. Por eso, en tu computadora vas a tener <b>dos remotos</b>: <code>origin</code>, tu fork, donde subes, y <code>upstream</code>, el original, de donde traes.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'La banda de GitHub ahora muestra <b>dos repositorios</b>: arriba el original, abajo tu fork. Abajo, en tu computadora, fíjate en qué ramas de seguimiento aparecen al agregar <code>upstream</code>.'
+comandos:
+  - comando: git remote add upstream <url-del-original>
+    que: 'Agrega el repositorio original como segundo remoto, con el nombre <code>upstream</code>.'
+  - comando: git fetch upstream
+    que: 'Trae las ramas del original como <code>upstream/main</code>, etc.'
+  - comando: gh repo fork <dueño/repo> --clone
+    que: 'Hace el fork, lo clona y agrega <code>upstream</code>, todo de una vez.'
+sintomas:
+  - sintoma: '<code>error: remote upstream already exists</code>'
+    solucion: 'Ya lo agregaste (o lo hizo <code>gh</code>). Revisa con <code>git remote -v</code>; si la dirección está mal, corrígela con <code>git remote set-url upstream &lt;url&gt;</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const proyecto = [
+  'github: new https://github.com/cocina-abierta/recetas.git', 'github: invite https://github.com/cocina-abierta/recetas.git luis',
+  'luis: git init', 'luis: echo "Recetas del mundo" > index.html', 'luis: echo "Abre un issue antes de un PR grande." > CONTRIBUTING.md', 'luis: git add .', 'luis: git commit -m "Primera versión"',
+  'luis: git remote add origin https://github.com/cocina-abierta/recetas.git', 'luis: git push -u origin main',
+];
+
+## Hacer el fork
+
+En la página del proyecto, el botón **Fork** (arriba a la derecha):
+
+<PantallaWeb
+  url="github.com/cocina-abierta/recetas/fork"
+  titulo="Create a new fork"
+  campos={[
+    { etiqueta: 'Owner / Repository name', valor: 'ana / recetas', nota: 'El fork queda en tu cuenta, con el mismo nombre.', clave: true },
+    { etiqueta: 'Copy the main branch only', tipo: 'casilla', marcado: true, nota: 'Solo copia <code>main</code>. Casi siempre es lo que quieres.' },
+  ]}
+  boton="Create fork"
+/>
+
+Tu fork muestra debajo del nombre *forked from cocina-abierta/recetas*. Es un repositorio tuyo: puedes subir ramas, pero sus issues y PR no tienen nada que ver con los del original.
+
+## Clonar y agregar upstream
+
+<Visualizador
+  id="viz-fork"
+  preparacion={proyecto}
+  inicio="Luis mantiene el proyecto cocina-abierta/recetas. Tú no tienes permiso de escritura."
+  pasos={[
+    { cmd: 'github: fork https://github.com/cocina-abierta/recetas.git', texto: '<b>Fork</b>: ahora existe <code>github.com/ana/recetas</code>, una copia con la misma historia.' },
+    { cmd: 'git clone https://github.com/ana/recetas.git', texto: 'Clonas <b>tu fork</b>, no el original: así <code>origin</code> es donde puedes subir.' },
+    { cmd: 'git remote -v', texto: 'Por ahora solo está <code>origin</code>, tu fork.' },
+    { cmd: 'git remote add upstream https://github.com/cocina-abierta/recetas.git', texto: 'Agregas el original como <b>upstream</b>: «de donde viene el río».' },
+    { cmd: 'git fetch upstream', texto: 'Y traes sus ramas: aparece <code>upstream/main</code>, junto a <code>origin/main</code>.' },
+    { cmd: 'git remote -v', texto: 'Dos remotos: traes de <code>upstream</code>, subes a <code>origin</code>.' },
+  ]}
+/>
+
+```
+     cocina-abierta/recetas  (upstream)   ← traes con fetch; no puedes subir
+              │ fork
+              ▼
+        ana/recetas  (origin)              ← subes tus ramas
+              │ clone
+              ▼
+       tu computadora
+```
+
+## Con gh, en un paso
+
+<Terminal codigo={`
+$ gh repo fork cocina-abierta/recetas --clone
+✓ Created fork ana/recetas
+Cloning into 'recetas'...
+✓ Cloned fork
+✓ Added remote upstream
+`} />
+
+<Nota titulo="Upstream: dos significados">
+
+En la sección 8, *upstream* era la rama remota que sigue cada rama tuya (`main` sigue a `origin/main`). Aquí, `upstream` es el **nombre de un remoto**: el repositorio original. Es solo una convención, pero tan extendida que `gh` y GitHub la usan.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-fork-clonar"
+    pregunta="Hiciste un fork de <code>cocina-abierta/recetas</code>. ¿Qué clonas?"
+    opciones={['Tu fork, <code>ana/recetas</code>', 'El original, <code>cocina-abierta/recetas</code>', 'Los dos, en carpetas distintas', 'Nada: el fork ya está en tu computadora']}
+    correcta={0}
+    explicacion="Clonando tu fork, <code>origin</code> queda apuntando adonde puedes subir. El original se agrega después como <code>upstream</code>."
+  />
+  <Opciones
+    id="col-fork-para-que"
+    pregunta="¿Para qué sirve el remoto <code>upstream</code>?"
+    opciones={['Para traer los cambios nuevos del proyecto original', 'Para subir tus ramas', 'Para borrar el fork', 'Para hacer commits más rápido']}
+    correcta={0}
+    explicacion="Traes de <code>upstream</code> y subes a <code>origin</code>."
+  />
+  <EscribeComando
+    id="col-escribe-upstream"
+    enunciado="Agrega el remoto <code>upstream</code> con la dirección <code>https://github.com/cocina-abierta/recetas.git</code>."
+    respuestas={['git remote add upstream https://github.com/cocina-abierta/recetas.git', 'git remote add upstream https://github.com/cocina-abierta/recetas']}
+    pista="<code>git remote add</code>, el nombre y la dirección."
+    explicacion="Después, <code>git fetch upstream</code> trae sus ramas."
+  />
+  <Mision
+    id="col-mision-upstream"
+    titulo="Conecta el original"
+    enunciado="<p>Ya hiciste el fork y lo clonaste. Agrega el proyecto original, <code>https://github.com/cocina-abierta/recetas.git</code>, como remoto <code>upstream</code> y trae sus ramas.</p>"
+    preparacion={[...proyecto, 'github: fork https://github.com/cocina-abierta/recetas.git', 'git clone https://github.com/ana/recetas.git']}
+    objetivos={[
+      { que: 'Hay un remoto <code>upstream</code> que apunta al original', comprobar: { tipo: 'remoto', nombre: 'upstream', url: 'https://github.com/cocina-abierta/recetas.git' } },
+      { que: '<code>origin</code> sigue siendo tu fork', comprobar: { tipo: 'remoto', nombre: 'origin', url: 'https://github.com/ana/recetas.git' } },
+      { que: 'Tienes <code>upstream/main</code>', comprobar: { tipo: 'seguimiento', nombre: 'upstream/main' } },
+    ]}
+    pista="<code>git remote add upstream &lt;url&gt;</code> y <code>git fetch upstream</code>."
+    solucion={['git remote add upstream https://github.com/cocina-abierta/recetas.git', 'git fetch upstream']}
+    explicacion="Con los dos remotos, tu computadora conoce el original y tu fork."
+  />
+</Ejercicios>

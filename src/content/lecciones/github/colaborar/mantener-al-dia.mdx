@@ -1,0 +1,137 @@
+---
+titulo: 'Mantener tu fork y tu PR al día'
+bloque: github
+seccion: colaborar
+tema: mantener-al-dia
+minutos: 12
+resumen: 'Cómo traer a tu fork lo nuevo del proyecto original (desde la terminal, con Sync fork o con gh repo sync) y cómo poner al día una rama con un PR abierto.'
+intro: 'Tu fork es una foto del proyecto el día que lo creaste. El original sigue avanzando; tu fork, no. GitHub no lo actualiza solo: lo haces tú, trayendo de <code>upstream</code> y subiendo a <code>origin</code>. Y si tienes un PR abierto que quedó atrás, también hay que ponerlo al día.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Arriba, el original avanza con un commit de Luis. Sigue ese commit: baja a tu computadora por <code>upstream</code> y sube a tu fork por <code>origin</code>.'
+comandos:
+  - comando: git fetch upstream
+    que: 'Trae lo nuevo del original.'
+  - comando: git merge --ff-only upstream/main
+    que: 'Estando en tu <code>main</code>: lo avanza hasta el del original. <code>--ff-only</code> se niega si tu <code>main</code> tiene commits propios.'
+  - comando: gh repo sync
+    que: 'Sincroniza la rama actual de tu computadora con su remoto. Con <code>gh repo sync ana/recetas</code>, sincroniza tu fork en GitHub con el original.'
+sintomas:
+  - sintoma: '<code>git merge --ff-only upstream/main</code> dice «Not possible to fast-forward»'
+    solucion: 'Tu <code>main</code> tiene commits que el original no tiene: seguramente trabajaste en <code>main</code> en vez de en una rama. Pásalos a una rama (<code>git switch -c rescate</code>), vuelve a <code>main</code> y déjalo como el original con <code>git reset --hard upstream/main</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const atrasado = [
+  'github: new https://github.com/cocina-abierta/recetas.git', 'github: invite https://github.com/cocina-abierta/recetas.git luis',
+  'luis: git init', 'luis: echo "Recetas del mundo" > index.html', 'luis: git add .', 'luis: git commit -m "Primera versión"',
+  'luis: git remote add origin https://github.com/cocina-abierta/recetas.git', 'luis: git push -u origin main',
+  'github: fork https://github.com/cocina-abierta/recetas.git',
+  'git clone https://github.com/ana/recetas.git', 'git remote add upstream https://github.com/cocina-abierta/recetas.git', 'git fetch upstream',
+  'git switch -c ceviche upstream/main', 'echo "Ceviche con limón" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"', 'git push -u origin ceviche',
+  'github: pr https://github.com/cocina-abierta/recetas.git ana:ceviche "Añade la receta de ceviche"',
+  'github: edit https://github.com/cocina-abierta/recetas.git index.html "Recetas del mundo, por región" -m "Ordena la portada por región" --autor luis',
+];
+
+<Visualizador
+  id="viz-al-dia"
+  preparacion={atrasado}
+  inicio="Luis fusionó otro cambio en el original. Tu fork y tu PR quedaron atrás."
+  pasos={[
+    { cmd: 'git fetch upstream', texto: 'Traes lo nuevo del original: <code>upstream/main</code> avanza.' },
+    { cmd: 'git switch main', texto: 'Primero, tu <code>main</code>.' },
+    { cmd: 'git merge --ff-only upstream/main', texto: 'Avance rápido hasta el original. Tu <code>main</code> no tiene commits propios, así que no hay nada que fusionar.' },
+    { cmd: 'git push', texto: 'Y lo subes a tu fork: ahora tu fork en GitHub está al día.' },
+    { cmd: 'git switch ceviche', texto: 'Después, la rama del PR.' },
+    { cmd: 'git rebase upstream/main', texto: 'La pones encima de lo último del original…' },
+    { cmd: 'git push --force-with-lease', texto: '…y la subes forzando, con cuidado. El PR del original se actualiza: <code>pull/1</code> ya parte del <code>main</code> nuevo.' },
+  ]}
+/>
+
+## Tu main: siempre igual al original
+
+La regla que simplifica todo: **en tu fork, `main` no lleva commits tuyos**. Es solo un espejo del original. Todo tu trabajo va en ramas. Así, ponerlo al día es siempre un avance rápido:
+
+```
+git fetch upstream
+git switch main
+git merge --ff-only upstream/main
+git push
+```
+
+## Desde la web: Sync fork
+
+En tu fork, encima de la lista de archivos, GitHub muestra si estás atrás (*This branch is 3 commits behind cocina-abierta/recetas:main*) y el botón **Sync fork → Update branch**. Hace lo mismo que los comandos de arriba, pero en GitHub: después tienes que hacer `git pull` en tu computadora.
+
+Si tu `main` tiene commits propios, Sync fork solo ofrece **Discard commits**, que los borra. Mejor resolverlo en tu computadora.
+
+<Visualizador
+  id="viz-sync-fork"
+  titulo="Andén: Sync fork"
+  preparacion={atrasado}
+  inicio="Lo mismo, pero desde la web."
+  pasos={[
+    { cmd: 'github: sync https://github.com/ana/recetas.git', texto: '<b>Sync fork → Update branch</b>: el <code>main</code> de tu fork en GitHub avanza hasta el del original.' },
+    { cmd: 'git switch main', texto: 'En tu computadora, a <code>main</code>…' },
+    { cmd: 'git pull', texto: '…y <code>git pull</code> desde tu fork.' },
+  ]}
+/>
+
+## La rama del PR: ¿merge o rebase?
+
+Si tu PR quedó atrás pero no tiene conflictos, muchas veces **no hace falta hacer nada**: quien mantiene el proyecto lo puede fusionar igual. Ponlo al día si:
+
+- Tiene **conflictos** (GitHub lo dice en el PR).
+- El proyecto lo pide, o te lo piden en la revisión.
+- Necesitas algo nuevo del original para tu cambio.
+
+Para hacerlo, `git rebase upstream/main` y `--force-with-lease` (historia lineal), o `git merge upstream/main` y `git push`. Mira qué prefiere el CONTRIBUTING.md.
+
+<Nota titulo="No mezcles main del original en main de tu fork con commits propios" tipo="cuidado">
+
+Si en algún momento hiciste commits en tu `main`, cada sincronización va a crear commits de fusión y cada PR nuevo los va a arrastrar. Arréglalo una vez: pasa esos commits a una rama y deja `main` igual al original.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="col-dia-regla"
+    pregunta="¿Por qué conviene que el <code>main</code> de tu fork no tenga commits tuyos?"
+    opciones={['Para que ponerlo al día sea siempre un avance rápido, sin fusiones', 'Porque GitHub no permite commits en el main de un fork', 'Para que el fork sea privado', 'No importa']}
+    correcta={0}
+    explicacion="Tu trabajo va en ramas; <code>main</code> es un espejo del original."
+  />
+  <Opciones
+    id="col-dia-sync"
+    pregunta="Usaste <b>Sync fork</b> en la web. ¿Qué falta?"
+    opciones={['<code>git pull</code> en tu computadora, para traer lo que se actualizó en tu fork', 'Nada: tu computadora se actualiza sola', 'Abrir un PR', '<code>git push --force</code>']}
+    correcta={0}
+    explicacion="Sync fork cambia tu fork en GitHub, no tu computadora."
+  />
+  <EscribeComando
+    id="col-escribe-ff"
+    enunciado="Estás en <code>main</code> y ya hiciste <code>git fetch upstream</code>. Avánzalo hasta el del original, negándote a fusionar si tiene commits propios."
+    respuestas={['git merge --ff-only upstream/main']}
+    pista="<code>git merge</code> con la opción de solo avance rápido."
+    explicacion="Si se niega, es que tu <code>main</code> tiene commits que no deberían estar ahí."
+  />
+  <Mision
+    id="col-mision-al-dia"
+    titulo="Pon tu fork al día"
+    enunciado="<p>Luis ordenó la portada del original por región. Trae ese cambio a tu <code>main</code> y súbelo a tu fork. (La rama <code>ceviche</code> puede quedar como está.)</p>"
+    preparacion={atrasado}
+    objetivos={[
+      { que: 'El <code>main</code> de tu fork tiene el cambio de Luis', comprobar: { tipo: 'github', rama: 'main', mensaje: 'Ordena la portada' } },
+      { que: 'Tu <code>main</code> está igual que el de tu fork', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'Tu <code>main</code> no tiene commits de fusión', comprobar: { tipo: 'lineal', rama: 'main' } },
+    ]}
+    pista="<code>git fetch upstream</code>, <code>git switch main</code>, <code>git merge --ff-only upstream/main</code> y <code>git push</code>."
+    solucion={['git fetch upstream', 'git switch main', 'git merge --ff-only upstream/main', 'git push']}
+    explicacion="De <code>upstream</code> a tu computadora, de tu computadora a <code>origin</code>."
+  />
+</Ejercicios>

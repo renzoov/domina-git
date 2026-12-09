@@ -4,7 +4,7 @@
 // Al compilar se comprueba que la solución propuesta cumple todos los objetivos.
 import { ejecutar, repoVacio, resolverCommit, type Repo } from '../../lib/motor/motor';
 import { evaluar, type Objetivo } from '../../lib/motor/objetivos';
-import { columnasDe, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../../lib/visualizador/dibujar';
+import { columnasAnden, dibujarAreas, dibujarGithub, dibujarGrafo, repoDeGithub } from '../../lib/visualizador/dibujar';
 import '../../styles/anden.css';
 
 interface Props {
@@ -61,7 +61,7 @@ const datos = JSON.stringify({ inicial, objetivos: objetivos.map((o) => o.compro
 const limpia = (l: string) => l.replace(/\s*# falla\s*$/, '');
 // Con GitHub en juego (al empezar o al resolverla), el andén es doble
 const doble = Boolean(repoDeGithub(inicial) || repoDeGithub(final));
-const columnas = columnasDe(inicial, repoDeGithub(inicial)?.srv);
+const columnas = columnasAnden(inicial);
 const urlGh = repoDeGithub(inicial)?.url.replace(/^https?:\/\//, '') ?? 'todavía no hay repositorio';
 ---
 <section class="ejercicio mision" id={`ej-${id}`} data-ejercicio={id} data-tipo="mision">
