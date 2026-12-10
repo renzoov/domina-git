@@ -1,0 +1,112 @@
+---
+titulo: 'SECURITY.md y reportes privados'
+bloque: github
+seccion: seguridad
+tema: security-md
+minutos: 10
+resumen: 'Qué hacer cuando encuentras un fallo de seguridad en un proyecto, ajeno o tuyo: no abrir un issue público, sino seguir su política de seguridad (SECURITY.md) o reportarlo en privado. Cómo activar los reportes privados y qué es un security advisory.'
+intro: 'Un error común se reporta en un issue, a la vista de todos. Un <b>fallo de seguridad</b>, no: si lo publicas antes de que esté arreglado, le estás diciendo a cualquiera cómo aprovecharlo. Para eso existen la política de seguridad, <code>SECURITY.md</code>, y los <b>reportes privados</b> de vulnerabilidades.'
+sintomas:
+  - sintoma: 'Encontré un fallo de seguridad en un proyecto ajeno y no sé dónde avisar'
+    solucion: 'Mira la pestaña <b>Security and quality</b> del repositorio: si tiene <b>Report a vulnerability</b>, úsalo; si tiene una política (<code>SECURITY.md</code>), sigue lo que dice. Si no hay ninguna de las dos, abre un issue que pida un contacto privado, <b>sin contar el fallo</b>.'
+---
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+## SECURITY.md
+
+Es un archivo de texto, como el README o el CONTRIBUTING de la sección 12, pero con una sola pregunta: **¿cómo reporto un fallo de seguridad?** GitHub lo busca en la raíz, en `docs/` o en `.github/`, y lo muestra en **Security and quality → Policy**. Uno corto basta:
+
+```markdown
+# Política de seguridad
+
+## Versiones con soporte
+
+Solo la última versión recibe arreglos de seguridad.
+
+## Cómo reportar una vulnerabilidad
+
+No abras un issue público. Usa el botón «Report a vulnerability»
+de la pestaña Security and quality, o escribe a seguridad@ejemplo.com.
+Te respondo en menos de una semana.
+```
+
+Lo importante: **por dónde** avisar, **qué versiones** se arreglan y **cuándo** esperar una respuesta.
+
+## Reportes privados
+
+Si lo activas, cualquiera puede contarte un fallo sin que nadie más lo vea. Se activa en **Settings → Advanced Security → Private vulnerability reporting → Enable**. Desde ese momento aparece un botón en la pestaña Security and quality:
+
+<PantallaWeb
+  url="github.com/ana/recetario/security/advisories/new"
+  titulo="Report a vulnerability"
+  campos={[
+    { etiqueta: 'Title', valor: 'XSS en el buscador', nota: 'Qué es, en pocas palabras.' },
+    { etiqueta: 'Description', valor: 'Al abrir /buscar?q=… el texto se inserta como HTML…', nota: 'Cómo reproducirlo, paso a paso, y qué puede hacer alguien con el fallo.', clave: true },
+    { etiqueta: 'Affected versions', valor: '< 1.2.0' },
+    { etiqueta: 'Severity', valor: 'High', nota: 'Una estimación: quien mantiene el proyecto decide la definitiva.' },
+  ]}
+  boton="Submit report"
+  pie="Lo ven solo quien reporta y quienes administran el repositorio."
+/>
+
+## Del otro lado: el security advisory
+
+El reporte llega como un **security advisory** en borrador: un espacio privado entre quien reportó y quienes mantienen el proyecto. Desde ahí:
+
+1. **Confirman** el fallo y conversan en privado.
+2. **Lo arreglan** en un *fork temporal privado* que crea GitHub, para que el arreglo no se vea antes de tiempo.
+3. Si hace falta, **piden un CVE**: un identificador público del fallo (`CVE-2027-12345`) que usan las herramientas de todo el mundo, Dependabot incluido.
+4. **Publican** el arreglo y el aviso a la vez. Desde ese momento, Dependabot avisa a todos los proyectos que usan la versión con el fallo.
+
+Así se cierra el círculo de esta sección: el aviso que tú publicas es la alerta de Dependabot que le llega a otra persona.
+
+<Nota titulo="Divulgación responsable" tipo="cuidado">
+
+Si encuentras un fallo en un proyecto ajeno: avisa en privado, da tiempo para arreglarlo (lo habitual son 90 días) y no lo pruebes sobre datos o cuentas de otras personas. Publicarlo antes, o usarlo, puede hacer daño real.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="seg-md-ajeno"
+    pregunta="Encuentras un fallo de seguridad en una librería de código abierto que usas. ¿Qué haces primero?"
+    opciones={['Buscar su política de seguridad o el botón Report a vulnerability y reportarlo en privado', 'Abrir un issue con todos los detalles', 'Publicarlo en redes para que la gente se proteja', 'Enviar un PR con el arreglo y la explicación del fallo']}
+    correcta={0}
+    explicacion="Un issue o un PR públicos le cuentan el fallo a cualquiera antes de que esté arreglado."
+  />
+  <Opciones
+    id="seg-md-donde"
+    pregunta="¿En qué carpetas busca GitHub el archivo <code>SECURITY.md</code>?"
+    opciones={['En la raíz, en <code>docs/</code> o en <code>.github/</code>', 'Solo en <code>.github/workflows/</code>', 'En cualquier carpeta', 'Ninguna: se escribe en Settings']}
+    correcta={0}
+    explicacion="Las mismas que para README, CONTRIBUTING o el código de conducta."
+  />
+  <Opciones
+    id="seg-md-cve"
+    pregunta="¿Qué es un CVE?"
+    opciones={['Un identificador público de una vulnerabilidad, que usan herramientas como Dependabot', 'Un tipo de token de GitHub', 'El archivo de configuración de code scanning', 'Una licencia de código abierto']}
+    correcta={0}
+    explicacion="Por ejemplo <code>CVE-2027-12345</code>: así se nombra el mismo fallo en todas partes."
+  />
+  <Mision
+    id="seg-md-mision"
+    titulo="Publica tu política"
+    enunciado="<p>Agrega al recetario un <code>SECURITY.md</code> en la raíz que pida reportar los fallos en privado con <b>Report a vulnerability</b>, y súbelo a GitHub. Basta una línea.</p>"
+    preparacion={[
+      'github: new https://github.com/ana/recetario.git',
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+    ]}
+    objetivos={[
+      { que: '<code>SECURITY.md</code> está en el último commit de <code>main</code> y nombra <i>Report a vulnerability</i>', comprobar: { tipo: 'archivo', nombre: 'SECURITY.md', donde: 'commit', rama: 'main', contiene: 'Report a vulnerability' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="<code>echo &quot;Reporta los fallos de seguridad en privado con Report a vulnerability&quot; > SECURITY.md</code>, <code>git add</code>, <code>git commit</code> y <code>git push</code>."
+    solucion={['echo "Reporta los fallos de seguridad en privado con Report a vulnerability, no en un issue" > SECURITY.md', 'git add SECURITY.md', 'git commit -m "Agrega la política de seguridad"', 'git push']}
+    explicacion="Ahora la pestaña Security and quality muestra tu política en Policy. Falta activar los reportes privados en Settings para que el botón exista."
+  />
+</Ejercicios>

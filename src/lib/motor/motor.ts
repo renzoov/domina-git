@@ -55,6 +55,8 @@ export interface PullRequest {
   /** La punta de la rama del fork, copiada aquí como hace GitHub (refs/pull/n/head) */
   cabeza?: string;
   estado: 'abierto' | 'fusionado' | 'cerrado';
+  /** Quién lo abrió, si no es la dueña del repositorio: dependabot[bot], Copilot… */
+  autor?: string;
   borrador?: boolean;
   /** Revisiones: aprobado o con cambios pedidos (la última manda) */
   revision?: 'aprobado' | 'cambios';
@@ -368,6 +370,7 @@ export function ejecutar(original: Repo, linea: string, profundidad = 0): Result
     case 'mv': return moverArchivo(repo, p[1], p[2]);
     case 'ls': return ok(repo, Object.keys(repo.trabajo).filter((n) => !n.startsWith('.')).map((n) => n.split('/')[0]).filter((n, i, a) => a.indexOf(n) === i).sort().join('  '));
     case 'mkdir': return ok(repo);
+    case 'gh': return gh(repo, p.slice(1));
     case 'git': break;
     default: return falla(repo, `${p[0]}: este visualizador solo simula git y unos pocos comandos de archivos`);
   }
@@ -572,7 +575,8 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
     if (srv.prs.some((x) => x.rama === rama && x.desde === desde && x.base === base && x.estado === 'abierto')) return falla(repo, `github: ya hay un PR abierto de ${cabecera} a ${base}`);
     const n = siguienteNumero(srv);
     const cuerpo = opcion('--cuerpo');
-    srv.prs.push({ n, titulo, rama, base, estado: 'abierto', ...(desde ? { desde, cabeza: punta } : {}), ...(cuerpo ? { cuerpo } : {}), ...(args.includes('--borrador') ? { borrador: true } : {}) });
+    const autor = opcion('--autor');
+    srv.prs.push({ n, titulo, rama, base, estado: 'abierto', ...(autor ? { autor: autor === 'luis' ? 'luis' : autor } : {}), ...(desde ? { desde, cabeza: punta } : {}), ...(cuerpo ? { cuerpo } : {}), ...(args.includes('--borrador') ? { borrador: true } : {}) });
     return ok(repo, `PR #${n} abierto: ${titulo} (${cabecera} → ${base})`);
   }
   const n = Number(args[0]);
@@ -716,11 +720,16 @@ function enGithub(repo: Repo, linea: string): Resultado {
     if (!srv) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
     const [archivo, texto] = args.filter((a, i) => !a.startsWith('-') && !['-m', '--autor', '--rama'].includes(args[i - 1]));
     const opcion = (o: string) => { const i = args.indexOf(o); return i >= 0 ? args[i + 1] : undefined; };
-    const rama = opcion('--rama') ?? (srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL);
-    const base = srv.ramas[rama];
+    const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+    const rama = opcion('--rama') ?? defecto;
+    // Como en la web («Create a new branch for this commit»): una rama que no existe nace de la rama por defecto
+    const nueva = !(rama in srv.ramas) && Boolean(srv.ramas[defecto]);
+    const base = srv.ramas[rama] ?? srv.ramas[defecto];
     if (!base || !archivo || texto === undefined) return falla(repo, 'github: uso: github: edit <url> <archivo> "<texto>" -m "<mensaje>"');
+    if (nueva) registrarRama(srv, rama);
     const mensaje = opcion('-m') ?? `Update ${archivo}`;
-    srv.config['user.name'] = opcion('--autor') === 'luis' ? LUIS.nombre : repo.config['user.name'] ?? AUTOR.nombre;
+    const autor = opcion('--autor');
+    srv.config['user.name'] = autor === 'luis' ? LUIS.nombre : autor ?? repo.config['user.name'] ?? AUTOR.nombre;
     srv.contador = Math.max(srv.contador, repo.contador, repo.luis?.contador ?? 0);
     srv.ramas[rama] = nuevoCommit(srv, [base], mensaje, { ...srv.commits[base].arbol, [archivo]: texto.endsWith('\n') ? texto.slice(0, -1) : texto });
     cerrarPorPalabras(srv, rama, base, srv.ramas[rama]);
@@ -824,10 +833,35 @@ function enGithub(repo: Repo, linea: string): Resultado {
       const antes = anterior && srv.tags[anterior.tag] ? ancestros(srv, srv.tags[anterior.tag].id) : new Set<string>();
       const ahora = ancestros(srv, srv.tags[tag].id);
       notas = (srv.prs ?? []).filter((p) => p.estado === 'fusionado' && p.fusion && ahora.has(p.fusion) && !antes.has(p.fusion))
-        .map((p) => `${p.titulo} by @${duenoDe(p.desde ?? b.clave)} in #${p.n}`);
+        .map((p) => `${p.titulo} by @${p.autor ?? duenoDe(p.desde ?? b.clave)} in #${p.n}`);
     }
     srv.releases.push({ tag, titulo: titulo ?? tag, ...(args.includes('--prerelease') ? { prerelease: true } : {}), ...(notas ? { notas } : {}) });
     return ok(repo, `Release publicada: ${titulo ?? tag} (${tag})${creada}${notas ? `, con notas de ${notas.length} PR` : ''}`);
+  }
+  if (accion === 'dependabot') {
+    // github: dependabot <url> <paquete> <versión-nueva>: Dependabot sube la versión en package.json y abre un PR
+    const b = url ? buscarServidor(repo, url) : null;
+    if (!b) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
+    const [paquete, version] = args;
+    if (!paquete || !version) return falla(repo, 'github: uso: github: dependabot <url> <paquete> <versión>');
+    const srv = b.srv;
+    const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+    const punta = srv.ramas[defecto];
+    const pkg = punta ? srv.commits[punta].arbol['package.json'] : undefined;
+    const literal = paquete.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+    const m = pkg && new RegExp(`"${literal}":\\s*"([~^]?)([^"]+)"`).exec(pkg);
+    if (!pkg || !m) return falla(repo, `github: Dependabot no encuentra ${paquete} en package.json`);
+    const rama = `dependabot/npm_and_yarn/${paquete}-${version}`;
+    if (rama in srv.ramas) return falla(repo, `github: Dependabot ya tiene la rama ${rama}`);
+    srv.contador = Math.max(srv.contador, repo.contador, repo.luis?.contador ?? 0);
+    srv.config['user.name'] = 'dependabot[bot]';
+    const titulo = `Bump ${paquete} from ${m[2]} to ${version}`;
+    srv.ramas[rama] = nuevoCommit(srv, [punta!], titulo, { ...srv.commits[punta!].arbol, 'package.json': pkg.replace(m[0], m[0].replace(`"${m[1]}${m[2]}"`, `"${m[1]}${version}"`)) });
+    registrarRama(srv, rama);
+    srv.prs ??= [];
+    const n = siguienteNumero(srv);
+    srv.prs.push({ n, titulo, rama, base: defecto, estado: 'abierto', autor: 'dependabot[bot]' });
+    return ok(repo, `Dependabot abrió el PR #${n}: ${titulo}`);
   }
   if (accion === 'fork') {
     // github: fork <url> [--dueno ana] [--todas-las-ramas]: copia el repositorio a la cuenta de esa persona
@@ -886,6 +920,226 @@ function enGithub(repo: Repo, linea: string): Resultado {
     return ok(repo, `Repositorio renombrado: ${nueva}`);
   }
   return falla(repo, `github: acción desconocida «${accion ?? ''}»`);
+}
+
+// ---------- GitHub CLI (gh) ----------
+//
+// Un subconjunto de gh que traduce cada orden a lo que ya simulan «github: …» y git. Trabaja sobre el
+// repositorio de origin, como gh, y responde con su formato (en inglés, como lo verás).
+//   gh auth status · gh repo create|clone|view · gh browse
+//   gh issue create|list|view|close|reopen|develop · gh pr create|list|view|checkout|review|merge
+//   gh release create|list
+
+const comillas = (t: string) => `"${t.replace(/"/g, "'")}"`;
+
+function gh(repo: Repo, args: string[]): Resultado {
+  const [grupo, accion, ...resto] = args;
+  const opcion = (...os: string[]): string | undefined => {
+    for (const o of os) {
+      const i = resto.indexOf(o);
+      if (i >= 0) return resto[i + 1];
+      const igual = resto.find((a) => a.startsWith(`${o}=`));
+      if (igual) return igual.slice(o.length + 1);
+    }
+    return undefined;
+  };
+  const tiene = (...os: string[]) => os.some((o) => resto.includes(o) || resto.some((a) => a.startsWith(`${o}=`)));
+  const conValor = ['--title', '-t', '--body', '-b', '--base', '-B', '--label', '-l', '--reason', '-r', '--name', '-n', '--source', '-s', '--remote', '--description', '-d'];
+  const sueltos = resto.filter((a, i) => !a.startsWith('-') && !conValor.includes(resto[i - 1]));
+  /** Ejecuta varias líneas seguidas; se detiene en la primera que falla */
+  const correr = (r: Repo, lineas: string[]): Resultado => {
+    let res: Resultado = ok(r);
+    const salidas: string[] = [];
+    for (const l of lineas) {
+      res = ejecutar(res.repo, l);
+      if (res.salida) salidas.push(res.salida);
+      if (res.error) return { ...res, salida: salidas.join('\n') };
+    }
+    return { ...res, salida: salidas.join('\n') };
+  };
+
+  if (!grupo) return falla(repo, 'Work seamlessly with GitHub from the command line.\n\nUSAGE\n  gh <command> <subcommand> [flags]');
+  if (grupo === 'auth') return accion === 'status'
+    ? ok(repo, 'github.com\n  ✓ Logged in to github.com account ana (keyring)\n  - Active account: true\n  - Git operations protocol: https')
+    : falla(repo, `gh auth ${accion ?? ''}: en este visualizador ya iniciaste sesión como ana`);
+
+  if (grupo === 'repo' && accion === 'create') {
+    const nombre = sueltos[0];
+    if (!nombre) return falla(repo, 'X name argument required when not running interactively');
+    const completo = nombre.includes('/') ? nombre : `ana/${nombre}`;
+    const url = `https://github.com/${completo}.git`;
+    const lineas = [`github: new ${url}`];
+    const salida = [`✓ Created repository ${completo} on github.com`, `  https://github.com/${completo}`];
+    if (tiene('--source', '-s')) {
+      if (commitDeHead(repo) === null && tiene('--push')) return falla(repo, 'X current directory has no commits to push');
+      const remoto = opcion('--remote') ?? 'origin';
+      if (repo.remotos?.[remoto]) return falla(repo, `X Unable to add remote "${remoto}": ya existe`);
+      lineas.push(`git remote add ${remoto} ${url}`);
+      salida.push(`✓ Added remote ${url}`);
+      if (tiene('--push')) {
+        if (repo.head.tipo !== 'rama') return falla(repo, 'X no estás en una rama');
+        lineas.push(`git push -u ${remoto} ${repo.head.rama}`);
+        salida.push(`✓ Pushed commits to ${url}`);
+      }
+    }
+    const r = correr(repo, lineas);
+    return r.error ? r : ok(r.repo, salida.join('\n'));
+  }
+  if (grupo === 'repo' && accion === 'clone') {
+    const nombre = sueltos[0];
+    if (!nombre) return falla(repo, 'cannot clone: repository argument required');
+    return ejecutar(repo, `git clone https://github.com/${nombre.includes('/') ? nombre : `ana/${nombre}`}.git ${sueltos[1] ?? ''}`);
+  }
+
+  // Lo demás trabaja sobre el repositorio de origin
+  const url = repo.remotos?.origin ?? Object.values(repo.remotos ?? {})[0];
+  if (!url) return falla(repo, 'no git remotes found');
+  const b = buscarServidor(repo, url);
+  if (!b) return falla(repo, `GraphQL: Could not resolve to a Repository with the name '${claveUrl(url).replace(/^https:\/\/github\.com\//, '')}'.`);
+  const nombre = b.clave.replace(/^https:\/\/github\.com\//, '');
+  const web = b.clave;
+  const srv = b.srv;
+  const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+  const actual = repo.head.tipo === 'rama' ? repo.head.rama : null;
+
+  if (grupo === 'browse' || (grupo === 'repo' && accion === 'view' && tiene('--web', '-w'))) return ok(repo, `Opening ${web.replace(/^https:\/\//, '')} in your browser.`);
+  if (grupo === 'repo' && accion === 'view') {
+    const readme = srv.ramas[defecto] ? srv.commits[srv.ramas[defecto]].arbol['README.md'] : undefined;
+    return ok(repo, `${nombre}\n${readme ? `\n${readme}` : '\nThis repository does not have a README'}\n\nView this repository on GitHub: ${web}`);
+  }
+
+  if (grupo === 'issue') {
+    const issues = srv.issues ?? [];
+    if (accion === 'create') {
+      const titulo = opcion('--title', '-t');
+      if (!titulo) return falla(repo, 'must provide `--title` and `--body` when not running interactively');
+      const etiquetas = opcion('--label', '-l');
+      const r = ejecutar(repo, `github: issue ${url} ${comillas(titulo)}${etiquetas ? ` --etiqueta ${etiquetas}` : ''}`);
+      if (r.error) return r;
+      const n = r.repo.servidor![b.clave].issues!.at(-1)!.n;
+      return ok(r.repo, `\nCreating issue in ${nombre}\n\n${web}/issues/${n}`);
+    }
+    if (accion === 'list') {
+      const abiertos = issues.filter((i) => i.estado === 'abierto');
+      if (!abiertos.length) return ok(repo, `no open issues in ${nombre}`);
+      return ok(repo, `\nShowing ${abiertos.length} of ${abiertos.length} open issues in ${nombre}\n\n${abiertos.map((i) => `#${i.n}  ${i.titulo}${i.etiquetas?.length ? `  ${i.etiquetas.join(', ')}` : ''}`).join('\n')}`);
+    }
+    const n = Number(String(sueltos[0] ?? '').replace(/^#/, ''));
+    const issue = issues.find((i) => i.n === n);
+    if (!issue) return falla(repo, `GraphQL: Could not resolve to an issue or pull request with the number of ${sueltos[0] ?? ''}.`);
+    if (accion === 'view') return ok(repo, `${issue.titulo} ${nombre}#${n}\n${issue.estado === 'abierto' ? 'Open' : 'Closed'}${issue.etiquetas?.length ? `\nLabels: ${issue.etiquetas.join(', ')}` : ''}\n\nView this issue on GitHub: ${web}/issues/${n}`);
+    if (accion === 'close') {
+      if (issue.estado === 'cerrado') return ok(repo, `! Issue ${nombre}#${n} (${issue.titulo}) is already closed`);
+      const motivo = opcion('--reason', '-r');
+      const r = ejecutar(repo, `github: close ${url} ${n}${motivo === 'not planned' ? ' --motivo no-planificado' : ''}`);
+      return r.error ? r : ok(r.repo, `✓ Closed issue ${nombre}#${n} (${issue.titulo})`);
+    }
+    if (accion === 'reopen') {
+      const r = ejecutar(repo, `github: reopen ${url} ${n}`);
+      return r.error ? r : ok(r.repo, `✓ Reopened issue ${nombre}#${n} (${issue.titulo})`);
+    }
+    if (accion === 'develop') {
+      const r = ejecutar(repo, `github: branch ${url} ${n}`);
+      if (r.error) return r;
+      const rama = /: (\S+)$/.exec(r.salida)![1];
+      let salida = `${web.replace(/^https:\/\//, '')}/tree/${rama}`;
+      if (!tiene('--checkout', '-c')) return ok(r.repo, salida);
+      const r2 = correr(r.repo, ['git fetch origin', `git switch ${rama}`]);
+      if (r2.error) return r2;
+      return ok(r2.repo, `${salida}\n${r2.salida}`.trim());
+    }
+    return falla(repo, `gh issue ${accion ?? ''}: subcomando aún no simulado en este visualizador`);
+  }
+
+  if (grupo === 'pr') {
+    const prs = srv.prs ?? [];
+    if (accion === 'create') {
+      if (!actual) return falla(repo, 'could not determine the current branch');
+      const base = opcion('--base', '-B') ?? defecto;
+      if (actual === base) return falla(repo, `must be on a branch named differently than "${base}"`);
+      // Si GitHub no tiene la rama, o no tiene tus últimos commits, gh pediría subirlos: sin terminal interactiva, se niega
+      if (!srv.ramas[actual] || !ancestros(srv, srv.ramas[actual]).has(repo.ramas[actual])) return falla(repo, 'aborted: you must first push the current branch to a remote, or use the --head flag');
+      let titulo = opcion('--title', '-t');
+      if (!titulo && tiene('--fill', '-f')) titulo = repo.commits[repo.ramas[actual]].mensaje.split('\n')[0];
+      if (!titulo) return falla(repo, 'must provide `--title` and `--body` (or `--fill`) when not running interactively');
+      const cuerpo = opcion('--body', '-b');
+      const r = ejecutar(repo, `github: pr ${url} ${actual} ${comillas(titulo)} --base ${base}${cuerpo ? ` --cuerpo ${comillas(cuerpo)}` : ''}${tiene('--draft', '-d') ? ' --borrador' : ''}`);
+      if (r.error) return falla(repo, r.salida.replace(/^github: /, ''));
+      const n = r.repo.servidor![b.clave].prs!.at(-1)!.n;
+      return ok(r.repo, `\nCreating ${tiene('--draft', '-d') ? 'draft ' : ''}pull request for ${actual} into ${base} in ${nombre}\n\n${web}/pull/${n}`);
+    }
+    if (accion === 'list') {
+      const abiertos = prs.filter((x) => x.estado === 'abierto');
+      if (!abiertos.length) return ok(repo, `no open pull requests in ${nombre}`);
+      return ok(repo, `\nShowing ${abiertos.length} of ${abiertos.length} open pull requests in ${nombre}\n\n${abiertos.map((x) => `#${x.n}  ${x.titulo}  ${x.desde ? `${duenoDe(x.desde)}:` : ''}${x.rama}${x.borrador ? '  (draft)' : ''}`).join('\n')}`);
+    }
+    // Sin número: el PR abierto de la rama actual
+    const n = sueltos[0] ? Number(String(sueltos[0]).replace(/^#/, '')) : prs.find((x) => x.rama === actual && x.estado === 'abierto' && !x.desde)?.n;
+    const pr = prs.find((x) => x.n === n);
+    if (!pr) return falla(repo, sueltos[0] ? `GraphQL: Could not resolve to a PullRequest with the number of ${sueltos[0]}.` : `no pull requests found for branch "${actual ?? ''}"`);
+    const estado = { abierto: pr.borrador ? 'Draft' : 'Open', fusionado: 'Merged', cerrado: 'Closed' }[pr.estado];
+    if (accion === 'view') return ok(repo, `${pr.titulo} ${nombre}#${pr.n}\n${estado} • ${pr.autor ?? duenoDe(pr.desde ?? b.clave)} wants to merge into ${pr.base} from ${pr.rama}${pr.revision ? `\nReviews: ${pr.revision === 'aprobado' ? 'Approved' : 'Changes requested'}` : ''}${pr.cuerpo ? `\n\n  ${pr.cuerpo}` : ''}\n\nView this pull request on GitHub: ${web}/pull/${pr.n}`);
+    if (accion === 'checkout') {
+      const lineas = pr.desde || !srv.ramas[pr.rama]
+        ? [`git fetch origin pull/${pr.n}/head:${pr.rama}`, `git switch ${pr.rama}`]
+        : pr.rama in repo.ramas ? ['git fetch origin', `git switch ${pr.rama}`, `git merge --ff-only origin/${pr.rama}`] : ['git fetch origin', `git switch ${pr.rama}`];
+      return correr(repo, lineas);
+    }
+    if (accion === 'review') {
+      const veredicto = tiene('--approve', '-a') ? '--aprobar' : tiene('--request-changes', '-r') ? '--cambios' : null;
+      if (!veredicto) return falla(repo, 'did not understand desired review action: use --approve, --request-changes or --comment');
+      const r = ejecutar(repo, `github: review ${url} ${pr.n} ${veredicto}`);
+      return r.error ? r : ok(r.repo, veredicto === '--aprobar' ? `✓ Approved pull request ${nombre}#${pr.n}` : `+ Requested changes to pull request ${nombre}#${pr.n}`);
+    }
+    if (accion === 'ready') {
+      const r = ejecutar(repo, `github: ready ${url} ${pr.n}`);
+      return r.error ? r : ok(r.repo, `✓ Pull request ${nombre}#${pr.n} is marked as "ready for review"`);
+    }
+    if (accion === 'close') {
+      const r = ejecutar(repo, `github: close ${url} ${pr.n}`);
+      return r.error ? r : ok(r.repo, `✓ Closed pull request ${nombre}#${pr.n} (${pr.titulo})`);
+    }
+    if (accion === 'merge') {
+      const metodo = tiene('--squash', '-s') ? 'squash' : tiene('--rebase', '-r') ? 'rebase' : tiene('--merge', '-m') ? 'merge' : null;
+      if (!metodo) return falla(repo, '--merge, --rebase, or --squash required when not running interactively');
+      const borrar = tiene('--delete-branch', '-d');
+      const r = ejecutar(repo, `github: merge ${url} ${pr.n}${metodo === 'merge' ? '' : ` --${metodo}`}${borrar ? ' --borrar-rama' : ''}`);
+      if (r.error) return falla(repo, `X Pull request ${nombre}#${pr.n} is not mergeable: ${r.salida.replace(/^github: /, '')}`);
+      const verbo = { merge: 'Merged', squash: 'Squashed and merged', rebase: 'Rebased and merged' }[metodo];
+      const salida = [`✓ ${verbo} pull request ${nombre}#${pr.n} (${pr.titulo})`];
+      let res = r;
+      if (borrar && !pr.desde && pr.rama in r.repo.ramas) {
+        // Como gh: si estás en la rama del PR, vuelve a la base y la trae al día; luego borra la rama local
+        const lineas = actual === pr.rama ? [`git switch ${pr.base}`, 'git fetch origin', `git merge --ff-only origin/${pr.base}`] : [];
+        const r2 = correr(r.repo, [...lineas, `git branch -D ${pr.rama}`]);
+        if (r2.error) return r2;
+        res = r2;
+        salida.push(actual === pr.rama ? `✓ Deleted local branch ${pr.rama} and switched to branch ${pr.base}` : `✓ Deleted local branch ${pr.rama}`);
+      }
+      if (borrar && !pr.desde) salida.push(`✓ Deleted remote branch ${pr.rama}`);
+      return ok(res.repo, salida.join('\n'));
+    }
+    return falla(repo, `gh pr ${accion ?? ''}: subcomando aún no simulado en este visualizador`);
+  }
+
+  if (grupo === 'release') {
+    if (accion === 'list') {
+      const rel = [...(srv.releases ?? [])].reverse();
+      if (!rel.length) return ok(repo, 'no releases found');
+      const latest = rel.find((x) => !x.prerelease)?.tag;
+      return ok(repo, `TITLE  TYPE  TAG NAME\n${rel.map((x) => `${x.titulo}  ${x.tag === latest ? 'Latest' : x.prerelease ? 'Pre-release' : ''}  ${x.tag}`).join('\n')}`);
+    }
+    if (accion === 'create') {
+      const tag = sueltos[0];
+      if (!tag) return falla(repo, 'could not create: no tag name provided');
+      if (repo.tags?.[tag] && !srv.tags[tag]) return falla(repo, `tag ${tag} exists locally but has not been pushed to ${nombre}, please push it before continuing`);
+      const titulo = opcion('--title', '-t') ?? tag;
+      const r = ejecutar(repo, `github: release ${url} ${tag} ${comillas(titulo)}${tiene('--generate-notes') ? ' --notas' : ''}${tiene('--prerelease', '-p') ? ' --prerelease' : ''}`);
+      return r.error ? r : ok(r.repo, `${web}/releases/tag/${tag}`);
+    }
+    return falla(repo, `gh release ${accion ?? ''}: subcomando aún no simulado en este visualizador`);
+  }
+  return falla(repo, `gh ${grupo}${accion ? ` ${accion}` : ''}: comando aún no simulado en este visualizador`);
 }
 
 function clone(repo: Repo, args: string[]): Resultado {
@@ -1078,6 +1332,13 @@ function push(repo: Repo, args: string[]): Resultado {
         continue;
       }
     }
+    const fuga = secretoNuevo(repo, srv, local);
+    if (fuga) {
+      lineas.push(` ! [remote rejected] ${origen} -> ${destino} (push declined due to repository rule violations)`);
+      rechazos.push('regla');
+      remotoAvisa.push(`remote: error: GH013: Repository rule violations found for refs/heads/${destino}.`, 'remote:', 'remote: - GITHUB PUSH PROTECTION', 'remote:     Resolve the following violations before pushing again', 'remote:', 'remote:     - Push cannot contain secrets', 'remote:', `remote:      —— ${fuga.tipo} ——`, 'remote:        locations:', `remote:          - commit: ${fuga.commit}`, `remote:            path: ${fuga.archivo}:${fuga.linea}`, 'remote:');
+      continue;
+    }
     copiarHistoria(repo, srv, local);
     if (!(destino in srv.ramas)) registrarRama(srv, destino);
     srv.ramas[destino] = local;
@@ -1112,6 +1373,37 @@ function push(repo: Repo, args: string[]): Resultado {
     return falla(repo, salida.concat(despues).join('\n'));
   }
   return ok(repo, salida.concat(despues).join('\n'));
+}
+
+/** Secretos que reconoce el secret scanning simulado (los de verdad son cientos de patrones) */
+const SECRETOS: [string, RegExp][] = [
+  ['GitHub Personal Access Token', /ghp_[A-Za-z0-9]{36}/],
+  ['Stripe API Key', /sk_live_[A-Za-z0-9]{24,}/],
+  ['Amazon AWS Access Key ID', /AKIA[0-9A-Z]{16}/],
+];
+
+/** Qué secreto es, si el texto tiene uno */
+export function secretoEn(texto: string): string | null {
+  return SECRETOS.find(([, re]) => re.test(texto))?.[0] ?? null;
+}
+
+/**
+ * Push protection: el primer secreto que agrega alguno de los commits que GitHub todavía no tiene.
+ * Mira cada commit, no solo el último: borrar la clave en un commit nuevo no basta.
+ */
+function secretoNuevo(repo: Repo, srv: Repo, punta: string): { tipo: string; commit: string; archivo: string; linea: number } | null {
+  const nuevos = [...ancestros(repo, punta)].filter((id) => !(id in srv.commits)).sort((a, b) => repo.commits[a].orden - repo.commits[b].orden);
+  for (const id of nuevos) {
+    const c = repo.commits[id];
+    const antes = c.padres[0] ? repo.commits[c.padres[0]].arbol : {};
+    for (const [archivo, texto] of Object.entries(c.arbol)) {
+      if (antes[archivo] === texto) continue;
+      const lineas = texto.split('\n');
+      const i = lineas.findIndex((l) => secretoEn(l) && !(antes[archivo] ?? '').split('\n').includes(l));
+      if (i >= 0) return { tipo: secretoEn(lineas[i])!, commit: id, archivo, linea: i + 1 };
+    }
+  }
+  return null;
 }
 
 function fetch(repo: Repo, args: string[]): Resultado {

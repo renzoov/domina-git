@@ -1,6 +1,6 @@
 # domina-git
 
-**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene la **línea Git** completa (de tu primera terminal a cómo funciona Git por dentro) y seis secciones de la **línea GitHub**: remotos, push, pull, qué hacer cuando GitHub rechaza tu push, un recorrido por las pestañas de tu repositorio, issues, pull requests, cómo colaborar en repositorios ajenos con forks, y cómo organizar el trabajo con Projects, hitos y releases. El resto de GitHub y GitHub Actions vienen después.
+**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene completas la **línea Git** (de tu primera terminal a cómo funciona Git por dentro) y la **línea GitHub**: remotos, push, pull, qué hacer cuando GitHub rechaza tu push, un recorrido por las pestañas de tu repositorio, issues, pull requests, cómo colaborar en repositorios ajenos con forks, cómo organizar el trabajo con Projects, hitos y releases, la seguridad de tu repositorio (Dependabot, secret scanning, code scanning) y GitHub a fondo: `gh`, Pages, agentes de IA y estrategias de ramas. GitHub Actions viene después.
 
 **👉 [domina-git.pages.dev](https://domina-git.pages.dev)**
 
@@ -8,13 +8,13 @@
 
 | | |
 |---|---|
-| **14 secciones** | las 8 de la línea Git y 6 de la línea GitHub |
-| **86 lecciones** | 46 de Git y 40 de GitHub |
-| **14 retos** | un «Fin de línea» al cerrar cada sección |
-| **355 ejercicios** | 220 de opciones, 86 de escribir el comando y 49 misiones en un repositorio vivo |
-| **70 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
+| **16 secciones** | las 8 de la línea Git y las 8 de la línea GitHub |
+| **95 lecciones** | 46 de Git y 49 de GitHub |
+| **16 retos** | un «Fin de línea» al cerrar cada sección |
+| **400 ejercicios** | 250 de opciones, 93 de escribir el comando y 57 misiones en un repositorio vivo |
+| **75 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
 | **7 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
-| **92 términos** | en un glosario enlazado desde las lecciones |
+| **107 términos** | en un glosario enlazado desde las lecciones |
 
 ## Qué lo hace distinto
 
@@ -26,7 +26,7 @@ Cada comando importante trae un visualizador. A la izquierda, el grafo de commit
 
 Con GitHub de por medio, el andén es **doble**: arriba, el repositorio de GitHub; abajo, tu computadora. Un mismo commit cae en la misma columna en los dos pisos, así que lo que GitHub tiene y tú no se ve como un hueco. `origin/main` es un cartel punteado (la foto que tu repositorio guarda de GitHub), y lo que hace Luis, el compañero de equipo de la línea GitHub, aparece en la terminal con su propio prompt, `luis $`.
 
-Los andenes no son dibujos hechos a mano. Detrás hay un **motor de Git simulado** (`src/lib/motor/`), escrito en TypeScript: entiende `init`, `add`, `commit`, `switch`, `merge` con conflictos, `rebase -i`, `cherry-pick`, `reset`, `revert`, `reflog`, `stash`, `tag`, `blame`, `grep`, `bisect`, `cat-file`, alias, y los remotos: `clone`, `remote`, `push` (con sus rechazos y `--force-with-lease`), `fetch --prune` y `pull` en sus tres modos. Cada paso del andén es el estado real del motor después de ejecutar el comando.
+Los andenes no son dibujos hechos a mano. Detrás hay un **motor de Git simulado** (`src/lib/motor/`), escrito en TypeScript: entiende `init`, `add`, `commit`, `switch`, `merge` con conflictos, `rebase -i`, `cherry-pick`, `reset`, `revert`, `reflog`, `stash`, `tag`, `blame`, `grep`, `bisect`, `cat-file`, alias, y los remotos: `clone`, `remote`, `push` (con sus rechazos y `--force-with-lease`), `fetch --prune` y `pull` en sus tres modos. También simula la parte de GitHub que hace falta: issues, pull requests, rulesets, forks, releases, Dependabot, *push protection* (que rechaza un push con una clave) y un `gh` que entiende `repo create`, `issue`, `pr` y `release`. Cada paso del andén es el estado real del motor después de ejecutar el comando.
 
 ### Misiones en un repositorio vivo
 
@@ -75,8 +75,10 @@ El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](http
 | 11 | Pull requests | GitHub Flow · Abrir un buen PR · Revisar código · Merge, squash o rebase en GitHub · Proteger ramas con rulesets · Conflictos dentro de un PR · PR apilados |
 | 12 | Colaborar en repos ajenos | Colaborador invitado o fork · En el repo de un amigo · En código abierto: antes de empezar · Fork, clone y el remoto upstream · Tu primer PR a un proyecto ajeno · Responder a la revisión · Mantener tu fork y tu PR al día · Normas de cortesía · Del otro lado: recibir PR |
 | 13 | Organizar el trabajo | Projects: tablero, tabla y roadmap · Campos, vistas y automatizaciones · Milestones · Releases y changelog |
+| 14 | Seguridad y calidad | La pestaña «Security and quality» · Dependabot · Secret scanning y push protection · Code scanning · SECURITY.md y reportes privados |
+| 15 | GitHub a fondo | GitHub CLI (gh) · GitHub Pages · Agents: delegar tareas a la IA · Estrategias de ramas |
 
-Las secciones 14 y 15 (seguridad y GitHub a fondo) aparecen en el temario como «próximamente». Para la primera subida hay un [recetario inicial](https://domina-git.pages.dev/escenarios/recetario-inicial.zip) para descargar: un repositorio con cinco commits y sin remoto.
+Para la primera subida hay un [recetario inicial](https://domina-git.pages.dev/escenarios/recetario-inicial.zip) para descargar: un repositorio con cinco commits y sin remoto.
 
 El bloque Git es 100 % local: los remotos abren el bloque GitHub. Los comandos son los modernos (`git switch` y `git restore`), y los ejemplos usan bash, con pestañas por sistema operativo solo donde algo cambia, como la instalación y la configuración.
 

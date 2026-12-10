@@ -1,0 +1,94 @@
+---
+titulo: 'Fin de línea: GitHub a fondo'
+bloque: github
+seccion: a-fondo
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 15 y de la línea GitHub: publicar un repositorio y su primera versión solo con gh, revisar y fusionar el PR de un compañero desde la terminal, y elegir entre Pages, agentes y estrategias de ramas.'
+intro: 'Llegaste al final de la sección 15, y de la línea GitHub. Unas preguntas sobre lo último que viste y dos misiones hechas solo con <code>git</code> y <code>gh</code>: llevar el recetario de tu computadora a su primera release, y revisar el PR de Luis sin abrir el navegador.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const URL = 'https://github.com/ana/recetario.git';
+
+## Lo que pone a prueba
+
+- Hacer en la terminal, con `gh`, lo que antes hacías en la web.
+- Revisar el trabajo de otra persona (o de un agente) antes de fusionarlo.
+- Elegir dónde publicar y cómo organizar las ramas.
+
+Para repasar: [GitHub CLI](/github/a-fondo/github-cli), [GitHub Pages](/github/a-fondo/github-pages), [Agents](/github/a-fondo/agents) y [Estrategias de ramas](/github/a-fondo/estrategias-de-ramas).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-fondo-pages"
+    pregunta="Publicaste el recetario con Pages desde <code>main</code>, en la raíz. ¿Qué tienes que hacer para que se vea una receta nueva?"
+    opciones={['Confirmarla y hacer <code>git push</code> a <code>main</code>', 'Volver a pulsar Save en Settings → Pages', 'Crear una release', 'Nada: Pages lee tu computadora']}
+    correcta={0}
+    explicacion="Cada push a la rama publicada dispara un despliegue nuevo."
+  />
+  <Opciones
+    id="reto-fondo-estrategia"
+    pregunta="Tu equipo de tres personas publica un sitio web varias veces por semana. ¿Qué estrategia de ramas conviene?"
+    opciones={['GitHub Flow: ramas cortas y PR a <code>main</code>', 'Git Flow, con <code>develop</code> y ramas <code>release/</code>', 'Una rama por persona que nunca se fusiona', 'Todos en <code>main</code>, sin PR ni pruebas']}
+    correcta={0}
+    explicacion="Una sola rama permanente, y todo pasa por un PR."
+  />
+  <Opciones
+    id="reto-fondo-agente"
+    pregunta="Un agente abrió un PR prolijo, con buena descripción y los checks en verde. ¿Qué te falta antes de fusionar?"
+    opciones={['Leer el cambio en Files changed y entenderlo', 'Nada: los checks pasaron', 'Pedirle al agente que lo apruebe', 'Convertirlo en borrador']}
+    correcta={0}
+    explicacion="Fusionar es aprobar: la responsabilidad es de quien fusiona."
+  />
+  <EscribeComando
+    id="reto-fondo-checkout"
+    enunciado="Trae a tu computadora la rama del PR #12 para probarlo, con <code>gh</code>."
+    respuestas={['gh pr checkout 12', 'gh co 12']}
+    pista="<code>gh pr</code> y la acción que cambia de rama."
+    explicacion="Funciona igual si el PR viene de un fork."
+  />
+  <Mision
+    id="reto-fondo-mision-publicar"
+    titulo="De tu disco a la versión 1.0"
+    enunciado="<p>El recetario tiene dos commits, solo en tu computadora. Con <code>gh</code>, crea el repositorio público <code>recetario</code> en GitHub, súbelo como <code>origin</code> y publica la release <code>v1.0</code> con notas generadas.</p>"
+    preparacion={[
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"',
+    ]}
+    objetivos={[
+      { que: '<code>origin</code> apunta a <code>github.com/ana/recetario</code>', comprobar: { tipo: 'remoto', nombre: 'origin', url: URL } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'GitHub tiene la etiqueta <code>v1.0</code> en el commit del ceviche', comprobar: { tipo: 'tag-github', nombre: 'v1.0', mensaje: 'ceviche' } },
+    ]}
+    pista="<code>gh repo create recetario --public --source=. --push</code> y <code>gh release create v1.0 --generate-notes</code>."
+    solucion={['gh repo create recetario --public --source=. --push', 'gh release create v1.0 --generate-notes']}
+    explicacion="Dos líneas para lo que en la sección 8 eran varios pasos en la web y en la terminal."
+  />
+  <Mision
+    id="reto-fondo-mision-revisar"
+    titulo="El PR de Luis"
+    enunciado="<p>Luis abrió el PR #1 con la receta de suspiro. <code>main</code> tiene un ruleset que exige una aprobación. Con <code>gh</code>: tráelo para probarlo, apruébalo, fusiónalo con <b>squash</b> borrando la rama, y termina en tu <code>main</code> al día.</p>"
+    preparacion={[
+      `github: new ${URL}`,
+      'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+      `git remote add origin ${URL}`, 'git push -u origin main',
+      `luis: git clone ${URL}`, 'luis: git switch -c postres', 'luis: echo "Suspiro limeño" > suspiro.html', 'luis: git add .', 'luis: git commit -m "Añade el suspiro limeño"', 'luis: git push -u origin postres',
+      `github: pr ${URL} postres "Añade el suspiro limeño" --autor luis`,
+      `github: protect ${URL} main --aprobaciones 1`,
+    ]}
+    objetivos={[
+      { que: 'El PR #1 está fusionado con squash', comprobar: { tipo: 'pr', numero: 1, estado: 'fusionado', metodo: 'squash' } },
+      { que: 'La receta de suspiro está en tu <code>main</code>', comprobar: { tipo: 'archivo', nombre: 'suspiro.html', donde: 'commit', rama: 'main' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'No te quedó la rama <code>postres</code>', comprobar: { tipo: 'rama', nombre: 'postres', existe: false } },
+    ]}
+    pista="<code>gh pr checkout 1</code>, <code>gh pr review 1 --approve</code> y <code>gh pr merge 1 --squash --delete-branch</code>."
+    solucion={['gh pr checkout 1', 'gh pr review 1 --approve', 'gh pr merge 1 --squash --delete-branch']}
+    explicacion="Sin la aprobación, el ruleset frena el merge. Con esto termina la línea GitHub: lo que sigue es automatizarlo con GitHub Actions."
+  />
+</Ejercicios>

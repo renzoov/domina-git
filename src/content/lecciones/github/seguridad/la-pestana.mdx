@@ -1,0 +1,94 @@
+---
+titulo: 'La pestaña «Security and quality»'
+bloque: github
+seccion: seguridad
+tema: la-pestana
+minutos: 8
+resumen: 'Qué reúne la pestaña Security and quality de un repositorio: la política de seguridad, los avisos, las alertas de Dependabot, de secret scanning y de code scanning, y los hallazgos de calidad. Qué es gratis en un repositorio público y qué se paga en uno privado.'
+intro: 'Hasta ahora, GitHub guardaba tu código y te ayudaba a trabajar en equipo. También puede <b>vigilarlo</b>: avisarte si una librería que usas tiene un fallo conocido, si subiste una contraseña por error o si tu código tiene un patrón peligroso. Todo eso se ve en una pestaña: <b>Security and quality</b>.'
+sintomas:
+  - sintoma: 'No veo la pestaña Security and quality en un repositorio ajeno'
+    solucion: 'Las alertas solo las ven quienes administran el repositorio. Si no tienes ese permiso, la pestaña muestra solo lo público: la política de seguridad (<code>SECURITY.md</code>), los avisos publicados y, si está activado, el botón para reportar una vulnerabilidad en privado.'
+---
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Dónde está
+
+Es una pestaña más del repositorio. Hasta 2026 se llamaba solo **Security**; ahora que también muestra hallazgos de calidad del código, se llama **Security and quality**. El número junto a su nombre cuenta las alertas abiertas.
+
+<PantallaWeb
+  url="github.com/ana/recetario/security"
+  repo={{ nombre: 'ana / recetario', visibilidad: 'Public' }}
+  pestanas={['Code', 'Issues', 'Pull requests', 'Actions', 'Projects', 'Wiki', 'Security and quality', 'Insights', 'Settings']}
+  activa="Security and quality"
+  titulo="El menú de la izquierda"
+  campos={[
+    { etiqueta: 'Overview', tipo: 'fila', nota: 'El resumen: qué está activado y cuántas alertas hay de cada tipo.' },
+    { etiqueta: 'Policy', tipo: 'fila', nota: 'La política de seguridad: el archivo <code>SECURITY.md</code>. Dice cómo reportar un fallo de seguridad. Lección 5.' },
+    { etiqueta: 'Advisories', tipo: 'fila', nota: 'Los avisos de seguridad del proyecto: borradores privados y avisos publicados. Lección 5.' },
+    { etiqueta: 'Dependabot', tipo: 'fila', nota: 'Librerías que usas y que tienen fallos conocidos. Lección 2.', clave: true },
+    { etiqueta: 'Code scanning', tipo: 'fila', nota: 'Problemas que un analizador encontró en tu propio código. Lección 4.' },
+    { etiqueta: 'Secret scanning', tipo: 'fila', nota: 'Contraseñas, tokens y claves que llegaron al repositorio. Lección 3.', clave: true },
+    { etiqueta: 'Code quality', tipo: 'fila', nota: 'Hallazgos de mantenibilidad y fiabilidad, como código duplicado o difícil de leer. Es lo más nuevo de la pestaña.' },
+  ]}
+  pie="Los nombres del menú cambian con el tiempo; la idea se mantiene: cada herramienta tiene su lista de alertas."
+/>
+
+## Tres preguntas, tres herramientas
+
+Casi todo lo que hay en la pestaña responde a una de estas preguntas:
+
+| Pregunta | Herramienta | Qué mira |
+| --- | --- | --- |
+| ¿Alguna **librería que uso** tiene un fallo conocido? | **Dependabot** | Los archivos de dependencias (`package.json`, `requirements.txt`…) contra una base de datos pública de vulnerabilidades. |
+| ¿Subí una **clave** por error? | **Secret scanning** | Cada archivo y cada commit, buscando formatos de claves conocidos. Con *push protection*, lo frena antes de que llegue. |
+| ¿Mi **propio código** tiene un patrón peligroso? | **Code scanning** | El código fuente, con un analizador (CodeQL) que corre en GitHub Actions. |
+
+Ninguna arregla el problema sola, pero las tres te avisan antes que nadie más, y Dependabot incluso te propone el arreglo como un pull request.
+
+## Dónde se activa
+
+En **Settings → Advanced Security**. Cada herramienta tiene su interruptor: el grafo de dependencias, las alertas de Dependabot, las actualizaciones de seguridad, secret scanning, push protection, code scanning y los reportes privados de vulnerabilidades.
+
+## Qué es gratis
+
+| Herramienta | Repositorio público | Repositorio privado |
+| --- | --- | --- |
+| Dependabot (alertas y actualizaciones) | Gratis | Gratis |
+| Secret scanning y push protection | Gratis | De pago (*Secret Protection*) |
+| Code scanning con CodeQL | Gratis | De pago (*Code Security*) |
+
+En un repositorio público, todo esto viene incluido. En uno privado de una organización, las dos últimas filas se contratan aparte. Para aprender y para tus proyectos públicos, no necesitas pagar nada.
+
+<Nota titulo="Las alertas no son públicas">
+
+Que un repositorio sea público no significa que sus alertas lo sean. Solo quienes lo administran ven la lista de vulnerabilidades: si no fuera así, la pestaña le diría a cualquiera por dónde atacar.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="seg-pestana-cual"
+    pregunta="Quieres saber si alguna librería de tu proyecto tiene un fallo de seguridad conocido. ¿Qué herramienta lo vigila?"
+    opciones={['Dependabot', 'Secret scanning', 'Code scanning', 'Insights']}
+    correcta={0}
+    explicacion="Dependabot compara tus dependencias con la base de datos de vulnerabilidades conocidas."
+  />
+  <Opciones
+    id="seg-pestana-codigo"
+    pregunta="¿Qué herramienta revisa <b>tu propio código</b> buscando patrones peligrosos?"
+    opciones={['Code scanning', 'Dependabot', 'Secret scanning', 'Rulesets']}
+    correcta={0}
+    explicacion="Code scanning analiza el código fuente; Dependabot mira las librerías de otros."
+  />
+  <Opciones
+    id="seg-pestana-quien"
+    pregunta="Tu repositorio es público. ¿Quién puede ver sus alertas de Dependabot?"
+    opciones={['Solo quienes lo administran', 'Cualquier persona', 'Nadie: solo llegan por correo', 'Solo quien hizo el último commit']}
+    correcta={0}
+    explicacion="Las alertas no se publican: dirían a cualquiera por dónde atacar."
+  />
+</Ejercicios>

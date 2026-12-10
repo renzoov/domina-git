@@ -1,0 +1,118 @@
+---
+titulo: 'Agents: delegar tareas a la IA'
+bloque: github
+seccion: a-fondo
+tema: agents
+minutos: 12
+resumen: 'Cómo funciona un agente de código en GitHub: le asignas un issue, trabaja en su propia rama dentro de GitHub Actions y entrega un pull request en borrador que revisas como el de cualquier persona. Qué delegar, qué no, y cómo revisar su trabajo.'
+intro: 'Un <b>agente de código</b> es un asistente de IA que no solo sugiere: hace la tarea. En GitHub, le asignas un issue como se lo asignarías a Luis, y te devuelve un <b>pull request</b>. Nada llega a <code>main</code> sin que tú lo revises y lo fusiones: es GitHub Flow, con un compañero que no es una persona.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El agente trabaja como un colaborador más: su propia rama (<code>copilot/…</code>), sus commits a su nombre y un PR. Tú haces lo mismo que con Luis: revisar, pedir cambios, aprobar y fusionar.'
+sintomas:
+  - sintoma: 'Comenté en el issue y el agente no hizo caso'
+    solucion: 'Una vez que abrió su PR, el agente lee los comentarios <b>del PR</b>, no los del issue. Escribe ahí, mencionándolo (<code>@copilot …</code>), o deja una revisión con <b>Request changes</b>.'
+  - sintoma: 'Los checks del PR del agente no corren'
+    solucion: 'Por seguridad, los workflows de GitHub Actions no corren solos en los PR de un agente: revisa el cambio y pulsa <b>Approve and run workflows</b>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+export const URL = 'https://github.com/ana/recetario.git';
+
+<Visualizador
+  id="viz-agente"
+  preparacion={[
+    `github: new ${URL}`,
+    'git init', 'echo "Recetario: ver ceviche.htm" > index.html', 'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+    `git remote add origin ${URL}`, 'git push -u origin main',
+    `github: issue ${URL} "El enlace al ceviche está roto" --etiqueta bug`,
+  ]}
+  inicio="El issue #1 dice que el enlace al ceviche está roto. Es un arreglo chico y claro: lo asignas a Copilot."
+  pasos={[
+    { cmd: `github: edit ${URL} index.html "Recetario: ver ceviche.html" -m "Fix broken link to ceviche recipe" --rama copilot/fix-ceviche-link --autor Copilot`, texto: 'En el issue, <b>Assignees → Copilot</b>. El agente arranca en un entorno de GitHub Actions, crea su rama <code>copilot/fix-ceviche-link</code> y hace un commit a su nombre.' },
+    { cmd: `github: pr ${URL} copilot/fix-ceviche-link "Fix broken link to ceviche recipe" --borrador --cuerpo "Fixes #1" --autor Copilot`, texto: 'Abre un PR en <b>borrador</b>, vinculado al issue, con un resumen de lo que hizo.' },
+    { cmd: `github: ready ${URL} 2`, texto: 'Cuando termina, te pide revisión. Desde aquí, es un PR como cualquier otro.' },
+    { cmd: `github: review ${URL} 2 --cambios`, texto: 'Lo revisas y pides un cambio en un comentario del PR: «<code>@copilot</code> agrega también el enlace a la causa».' },
+    { cmd: `github: edit ${URL} index.html "Recetario: ver ceviche.html y causa.html" -m "Add link to causa recipe" --rama copilot/fix-ceviche-link --autor Copilot`, texto: 'El agente lee el comentario y responde con un commit nuevo en su rama.' },
+    { cmd: `github: review ${URL} 2 --aprobar`, texto: 'Revisas otra vez: ahora sí, apruebas.' },
+    { cmd: `github: merge ${URL} 2 --squash --borrar-rama`, texto: 'Fusionas con squash. El issue #1 se cierra por el <i>Fixes #1</i> del PR.' },
+    { cmd: 'git pull', texto: 'Y lo traes a tu computadora. El commit quedó a nombre de Copilot: la historia dice quién escribió cada cosa.' },
+  ]}
+/>
+
+## Cómo se le asigna una tarea
+
+<PantallaWeb
+  url="github.com/ana/recetario/issues/1"
+  titulo="El enlace al ceviche está roto"
+  campos={[
+    { etiqueta: 'Assignees', valor: 'Copilot', nota: 'Se elige como a una persona. Al asignarlo, aparece 👀 en el issue: empezó.', clave: true },
+    { etiqueta: 'Optional prompt', tipo: 'texto', nota: 'Instrucciones extra: qué archivos tocar, qué no hacer, cómo probarlo.' },
+    { etiqueta: 'Base branch', valor: 'main', nota: 'Desde qué rama trabaja.' },
+  ]}
+  pie="También se le puede encargar una tarea desde la pestaña <b>Agents</b> del repositorio, desde el chat de Copilot o con <code>gh agent-task create</code>. Según tu plan, puedes elegir otros agentes además de Copilot."
+/>
+
+Mientras trabaja, la sesión se ve en vivo: qué archivos lee, qué comandos corre, qué decide. Abre la sesión desde el PR (**View session**) o desde la pestaña Agents.
+
+## Qué delegar y qué no
+
+Un agente rinde con tareas **chicas, claras y comprobables**, como las que le darías a alguien nuevo en el equipo:
+
+| Delegar | No delegar (todavía) |
+| --- | --- |
+| Un error con pasos para reproducirlo | «Mejora el sitio» |
+| Agregar pruebas a un archivo | Decisiones de diseño o de arquitectura |
+| Actualizar textos, enlaces o documentación | Cambios de seguridad delicados (autenticación, permisos) |
+| Un cambio repetitivo en muchos archivos | Algo que ni tú sabrías cómo comprobar |
+
+Por eso la lección «Qué es un issue y cómo escribir uno bueno» (sección 10) importa más que nunca: un issue claro es un buen encargo, para una persona o para un agente.
+
+## Las reglas del juego
+
+- **Trabaja en su rama, nunca en `main`.** Solo puede empujar a ramas `copilot/…`; las protecciones de tus rulesets se aplican igual.
+- **Su PR no se fusiona solo.** Alguien con permiso tiene que revisarlo y fusionarlo. Si tu ruleset exige aprobaciones, la tuya no cuenta para un PR que pediste tú: hace falta otra persona.
+- **Los workflows esperan tu permiso**: los checks de GitHub Actions no corren hasta que pulses **Approve and run workflows**.
+- **Usa minutos de Actions** y solicitudes de tu plan de Copilot: cada tarea tiene un costo.
+
+<ConIA titulo="Revisa como si lo hubiera escrito alguien que acaba de llegar">
+
+El PR de un agente suele verse prolijo, con buen título y buena descripción. Eso no dice nada de si el cambio es correcto. Míralo en **Files changed** línea por línea, pruébalo con <code>gh pr checkout</code> y pregúntate: ¿hace lo que pedía el issue, y solo eso? ¿Tocó archivos que no tenía por qué tocar? ¿Agregó una dependencia nueva? Si no entiendes una línea, pide que la explique o que la cambie. Fusionar es firmar: la responsabilidad es tuya, no del agente.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="fondo-agente-donde"
+    pregunta="Le asignaste un issue a Copilot. ¿Dónde aparece su trabajo?"
+    opciones={['En un pull request desde su propia rama, que tú revisas', 'Directamente en <code>main</code>', 'En tu computadora, sin commits', 'En un fork del repositorio']}
+    correcta={0}
+    explicacion="Nada llega a <code>main</code> sin pasar por un PR que alguien fusiona."
+  />
+  <Opciones
+    id="fondo-agente-comentario"
+    pregunta="El agente ya abrió su PR y quieres que cambie algo. ¿Dónde se lo pides?"
+    opciones={['En un comentario del PR, mencionándolo, o con una revisión Request changes', 'En un comentario del issue', 'Cerrando el PR y abriendo otro issue', 'Editando su rama a mano siempre']}
+    correcta={0}
+    explicacion="Una vez que hay PR, el agente atiende los comentarios del PR."
+  />
+  <Opciones
+    id="fondo-agente-tarea"
+    pregunta="¿Cuál de estos issues es mejor encargo para un agente?"
+    opciones={['«El botón Imprimir de causa.html no hace nada: al pulsarlo, debería abrir el diálogo de impresión»', '«Rediseña el recetario para que se vea moderno»', '«Decide si migramos a otro framework»', '«Arregla lo que esté mal»']}
+    correcta={0}
+    explicacion="Chico, claro y comprobable: sabes cuándo está hecho."
+  />
+  <Opciones
+    id="fondo-agente-responsable"
+    pregunta="Fusionaste el PR de un agente sin leerlo y rompió el sitio. ¿De quién es la responsabilidad?"
+    opciones={['Tuya: fusionar es aprobar el cambio', 'Del agente', 'De GitHub', 'De nadie: fue automático']}
+    correcta={0}
+    explicacion="El agente propone; quien fusiona decide."
+  />
+</Ejercicios>

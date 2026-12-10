@@ -1,0 +1,117 @@
+---
+titulo: 'Estrategias de ramas'
+bloque: github
+seccion: a-fondo
+tema: estrategias-de-ramas
+minutos: 12
+resumen: 'Tres formas de organizar las ramas de un equipo: GitHub Flow (una rama por cambio y PR a main), trunk-based development (ramas de horas e integración continua, con feature flags) y Git Flow (develop, release y hotfix), que hoy se usa poco. Cómo elegir.'
+intro: 'Git te deja crear todas las ramas que quieras, pero no dice cuáles ni para qué. Una <b>estrategia de ramas</b> es el acuerdo del equipo sobre eso: de dónde salen las ramas, cuánto viven y a dónde vuelven. Ya usas una desde la sección 11: GitHub Flow. Aquí la comparas con las otras dos que vas a encontrar.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Esto es <b>Git Flow</b>: cuenta las ramas de larga vida (<code>main</code> y <code>develop</code>) y los commits de fusión que hacen falta para publicar una sola función. Compáralo con GitHub Flow: una rama y un PR.'
+comandos:
+  - comando: git merge --no-ff <rama>
+    que: 'Fusiona siempre con un commit de fusión, aunque se pueda avanzar directo: deja marcado dónde empezó y terminó la rama.'
+    antidoto: '<code>git reset --hard ORIG_HEAD</code>'
+sintomas:
+  - sintoma: 'Las ramas viven semanas y cada fusión es un mar de conflictos'
+    solucion: 'Cuanto más vive una rama, más se aleja de <code>main</code>. Haz ramas más chicas, intégralas antes (aunque la función no esté terminada, escondida tras un <i>feature flag</i>) y trae <code>main</code> a tu rama a menudo.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+<Visualizador
+  id="viz-git-flow"
+  preparacion={['git init', 'echo "Recetario" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"', 'git switch -c develop']}
+  inicio="Git Flow: main solo tiene versiones publicadas y el trabajo diario va en develop."
+  pasos={[
+    { cmd: 'git switch -c feature/postres', texto: 'Cada función nueva sale de <code>develop</code>, en una rama <code>feature/…</code>.' },
+    { cmd: 'echo "Recetario con postres" > index.html', texto: 'Trabajas en ella…' },
+    { cmd: 'git commit -am "Añade la sección de postres"', texto: '…y confirmas.' },
+    { cmd: 'git switch develop', texto: 'Terminada, vuelve a <code>develop</code>…' },
+    { cmd: 'git merge --no-ff feature/postres', texto: '…siempre con un commit de fusión (<code>--no-ff</code>), para que se vea dónde estuvo la rama.' },
+    { cmd: 'git switch -c release/1.0', texto: 'Para publicar, sale una rama <code>release/1.0</code> desde <code>develop</code>: ahí solo se preparan los últimos detalles.' },
+    { cmd: 'echo "Recetario con postres · v1.0" > index.html', texto: 'Por ejemplo, el número de versión.' },
+    { cmd: 'git commit -am "Prepara la versión 1.0"', texto: 'Confirmas.' },
+    { cmd: 'git switch main', texto: 'La release va a <code>main</code>…' },
+    { cmd: 'git merge --no-ff release/1.0', texto: '…con otro commit de fusión…' },
+    { cmd: 'git tag -a v1.0 -m "Versión 1.0"', texto: '…y una etiqueta.' },
+    { cmd: 'git switch develop', texto: 'Y también vuelve a <code>develop</code>, para no perder los cambios de la release.' },
+    { cmd: 'git merge release/1.0', texto: 'Dos ramas permanentes, tres ramas temporales y tres fusiones para una sola función. Ese es el costo de Git Flow.' },
+  ]}
+/>
+
+## GitHub Flow
+
+Lo que usas desde la sección 11:
+
+1. `main` siempre funciona y se puede publicar.
+2. Cada cambio en una rama corta que sale de `main`.
+3. Un PR, una revisión, y a `main`.
+4. Lo que llega a `main` se publica.
+
+Una sola rama permanente. Es lo más simple y lo que mejor encaja con GitHub: issues, PR, rulesets, Actions. **Es la que te recomiendo** para tus proyectos y para equipos chicos.
+
+## Trunk-based development
+
+Lleva GitHub Flow al extremo: todos integran en `main` (el *trunk*, el tronco) **al menos una vez al día**. Las ramas, si las hay, duran horas, no días.
+
+- Para integrar algo que todavía no está terminado, se esconde detrás de un ***feature flag***: un interruptor en el código (`if (mostrarPostres) …`) que lo deja apagado hasta que esté listo.
+- Exige **integración continua**: pruebas automáticas en cada cambio. Si `main` se rompe, arreglarlo es lo primero.
+- A cambio, casi no hay conflictos: nadie se aleja de `main` lo suficiente como para chocar.
+
+Es lo que usan muchos equipos grandes que publican varias veces al día. Lo vas a poder hacer con lo que aprendas en la línea Actions.
+
+## Git Flow
+
+El del andén. Fue muy popular desde 2010: `main` con versiones publicadas, `develop` para el trabajo diario, y ramas `feature/`, `release/` y `hotfix/` (para arreglos urgentes que salen de `main`).
+
+Tiene sentido cuando hay **versiones que conviven**: una aplicación instalable con la 2.x en manos de unos y la 3.x en manos de otros. Para un sitio web o un servicio que se publica seguido, es más ceremonia que ayuda. Su propio autor agregó en 2020 una nota recomendando algo más simple para esos casos.
+
+## Cómo elegir
+
+| Si… | Usa |
+| --- | --- |
+| Es tu proyecto, o un equipo chico | GitHub Flow |
+| Publican muchas veces al día y tienen buenas pruebas automáticas | Trunk-based |
+| Mantienen varias versiones publicadas a la vez | Git Flow (o una variante con ramas `release/` desde `main`) |
+
+<Nota titulo="Lo que importa es el acuerdo">
+
+Cualquier estrategia funciona peor si cada persona hace lo suyo. Escríbela en el `CONTRIBUTING.md` y hazla cumplir con rulesets: qué ramas se protegen, si se exige PR y qué método de fusión se permite.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="fondo-ramas-permanentes"
+    pregunta="¿Cuántas ramas permanentes tiene GitHub Flow?"
+    opciones={['Una: <code>main</code>', 'Dos: <code>main</code> y <code>develop</code>', 'Una por persona', 'Ninguna']}
+    correcta={0}
+    explicacion="Todas las demás son ramas cortas que vuelven a <code>main</code> con un PR."
+  />
+  <Opciones
+    id="fondo-ramas-flag"
+    pregunta="En trunk-based, ¿cómo integras hoy en <code>main</code> una función que necesita una semana más de trabajo?"
+    opciones={['Escondida detrás de un feature flag apagado', 'No se puede: esperas una semana', 'En una rama <code>develop</code>', 'Con un fork']}
+    correcta={0}
+    explicacion="El código llega a <code>main</code>, pero nadie lo ve hasta que enciendas el interruptor."
+  />
+  <Opciones
+    id="fondo-ramas-gitflow"
+    pregunta="¿En qué caso Git Flow tiene más sentido?"
+    opciones={['Una aplicación instalable con varias versiones mantenidas a la vez', 'Un sitio personal que publicas cada semana', 'Un servicio web que se despliega varias veces al día', 'Un repositorio de apuntes']}
+    correcta={0}
+    explicacion="Sus ramas <code>release/</code> y <code>hotfix/</code> sirven para cuidar versiones que conviven."
+  />
+  <EscribeComando
+    id="fondo-ramas-no-ff"
+    enunciado="Estás en <code>develop</code>. Fusiona <code>feature/fotos</code> con un commit de fusión, aunque se pueda avanzar directo."
+    respuestas={['git merge --no-ff feature/fotos']}
+    pista="<code>git merge</code> con la opción que prohíbe el fast-forward."
+    explicacion="Es lo que hace un PR fusionado con Create a merge commit."
+  />
+</Ejercicios>

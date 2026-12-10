@@ -1,0 +1,141 @@
+---
+titulo: 'Dependabot'
+bloque: github
+seccion: seguridad
+tema: dependabot
+minutos: 12
+resumen: 'Qué hace Dependabot: alertas cuando una dependencia tiene una vulnerabilidad conocida, pull requests que la actualizan solos (security updates) y actualizaciones periódicas configuradas con .github/dependabot.yml (version updates).'
+intro: 'Casi ningún proyecto se escribe desde cero: usa <b>dependencias</b>, librerías de otras personas. Si una de ellas tiene un fallo de seguridad, tu proyecto también lo tiene, aunque tu código sea perfecto. <b>Dependabot</b> vigila esas dependencias, te avisa y, si quieres, te deja listo el pull request que las actualiza.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El commit y el PR no son tuyos: los hace <b>dependabot[bot]</b> en una rama propia. Tú decides si se fusiona, como con cualquier PR.'
+comandos:
+  - comando: gh pr list --author app/dependabot
+    que: 'Lista los PR abiertos de Dependabot.'
+sintomas:
+  - sintoma: 'Dependabot abre demasiados PR'
+    solucion: 'En <code>.github/dependabot.yml</code>, baja la frecuencia (<code>interval: "monthly"</code>), limita cuántos abre a la vez (<code>open-pull-requests-limit</code>) o agrúpalos en uno solo con <code>groups</code>.'
+  - sintoma: 'El PR de Dependabot tiene conflictos'
+    solucion: 'No lo arregles a mano: comenta <code>@dependabot rebase</code> en el PR y Dependabot lo rehace sobre la rama base actual.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const conDependencias = [
+  'github: new https://github.com/ana/recetario.git',
+  'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+  `echo '{ "devDependencies": { "html-validate": "^8.0.0" } }' > package.json`, 'git add .', 'git commit -m "Agrega html-validate para revisar el HTML"',
+  'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+];
+
+<Visualizador
+  id="viz-dependabot"
+  preparacion={conDependencias}
+  inicio="El recetario usa html-validate para revisar su HTML, en la versión 8.0.0. Salió una versión nueva que corrige un fallo."
+  pasos={[
+    { cmd: 'github: dependabot https://github.com/ana/recetario.git html-validate 8.18.2', texto: 'Dependabot crea una rama propia, <code>dependabot/npm_and_yarn/…</code>, con un commit que cambia la versión en <code>package.json</code>, y abre el PR. Lo firma <b>dependabot[bot]</b>.' },
+    { cmd: 'github: merge https://github.com/ana/recetario.git 1 --squash --borrar-rama', texto: 'Revisas el PR (las notas de la versión, si las pruebas pasan) y lo fusionas. La rama de Dependabot se borra.' },
+    { cmd: 'git pull', texto: 'Y traes la actualización a tu computadora, como cualquier cambio que se hizo en GitHub.' },
+  ]}
+/>
+
+## Tres funciones con el mismo nombre
+
+| Función | Qué hace | Cuándo actúa |
+| --- | --- | --- |
+| **Dependabot alerts** | Te avisa: «esta dependencia tiene una vulnerabilidad conocida», con su gravedad y la versión que la corrige. | Cuando se publica una vulnerabilidad que afecta a una versión que usas. |
+| **Dependabot security updates** | Abre un PR que sube esa dependencia a la versión corregida. | Junto con la alerta, si hay una versión que la corrige. |
+| **Dependabot version updates** | Abre PR para mantener todas las dependencias al día, tengan fallos o no. | Con la frecuencia que configures en `.github/dependabot.yml`. |
+
+Para saber qué usas, GitHub lee tus archivos de dependencias (`package.json` y `package-lock.json` en JavaScript, `requirements.txt` en Python, etcétera) y arma el **grafo de dependencias**: **Insights → Dependency graph**. Las vulnerabilidades salen de la **GitHub Advisory Database**, una base de datos pública.
+
+## Activarlo
+
+En **Settings → Advanced Security**:
+
+<PantallaWeb
+  url="github.com/ana/recetario/settings/security_analysis"
+  titulo="Advanced Security"
+  campos={[
+    { etiqueta: 'Dependency graph', tipo: 'casilla', marcado: true, nota: 'En los repositorios públicos ya viene activado. Las alertas lo necesitan.' },
+    { etiqueta: 'Dependabot alerts', tipo: 'casilla', marcado: true, nota: 'Las alertas, en la pestaña Security and quality y por correo.', clave: true },
+    { etiqueta: 'Dependabot security updates', tipo: 'casilla', marcado: true, nota: 'Los PR que corrigen las alertas.', clave: true },
+    { etiqueta: 'Grouped security updates', tipo: 'casilla', nota: 'Un solo PR con varias correcciones, en vez de uno por dependencia.' },
+    { etiqueta: 'Dependabot version updates', tipo: 'fila', nota: 'El botón <b>Enable</b> crea el archivo <code>.github/dependabot.yml</code> para que lo completes.' },
+  ]}
+/>
+
+## .github/dependabot.yml
+
+Las *version updates* se configuran con un archivo en el repositorio. Este revisa una vez por semana las dependencias de npm de la raíz:
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+```
+
+- `package-ecosystem`: el gestor de paquetes. `npm`, `pip`, `bundler`, `maven`… y `github-actions`, que mantiene al día las acciones de tus workflows (lo verás en la línea Actions).
+- `directory`: dónde está el archivo de dependencias.
+- `schedule.interval`: `daily`, `weekly` o `monthly`.
+
+## Los PR de Dependabot
+
+Son PR normales: los revisas y los fusionas como cualquier otro. Antes de fusionar, mira:
+
+- **Si es una versión mayor** (de `8.x` a `9.0`): puede romper algo. Lee las notas de la versión; el PR las trae.
+- **Si las pruebas pasan**: con la integración continua (línea Actions), cada PR de Dependabot se prueba solo.
+
+Puedes darle órdenes comentando en el PR: `@dependabot rebase` (ponlo al día), `@dependabot recreate` (rehazlo desde cero) o `@dependabot ignore this major version` (no me propongas la 9).
+
+<Nota titulo="No dejes que se acumulen" tipo="cuidado">
+
+Un PR de Dependabot sin fusionar es una puerta abierta con aviso. Si son demasiados, configura grupos (`groups` en `dependabot.yml`) para recibir uno solo por semana, en vez de apagarlo.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="seg-dep-cual"
+    pregunta="Quieres que Dependabot te proponga cada semana las versiones nuevas de tus dependencias, aunque no tengan fallos. ¿Qué función es?"
+    opciones={['Dependabot version updates, con <code>.github/dependabot.yml</code>', 'Dependabot alerts', 'Secret scanning', 'Dependabot security updates']}
+    correcta={0}
+    explicacion="Las security updates solo actúan cuando hay una vulnerabilidad; las version updates, con la frecuencia que configures."
+  />
+  <Opciones
+    id="seg-dep-mayor"
+    pregunta="Dependabot propone subir una librería de <code>4.2.1</code> a <code>5.0.0</code>. ¿Qué haces antes de fusionar?"
+    opciones={['Leer las notas de la versión y comprobar que las pruebas pasen: una versión mayor puede romper algo', 'Fusionar sin mirar: es un bot', 'Cerrar el PR: las versiones mayores nunca se aceptan', 'Pedirle a Dependabot que suba a 4.2.2']}
+    correcta={0}
+    explicacion="Es un PR como cualquier otro: lo revisas antes de fusionar."
+  />
+  <EscribeComando
+    id="seg-dep-rebase"
+    enunciado="El PR de Dependabot quedó con conflictos porque <code>main</code> avanzó. ¿Qué comentario escribes en el PR para que lo rehaga sobre la rama base?"
+    respuestas={['@dependabot rebase']}
+    pista="Mencionas al bot y le dices qué hacer, en inglés."
+    explicacion="Dependabot lee los comentarios que lo mencionan."
+  />
+  <Mision
+    id="seg-dep-mision"
+    titulo="Acepta la actualización"
+    enunciado="<p>Dependabot abrió el PR #1, que sube <code>html-validate</code> a la <code>8.18.2</code>. Ya lo revisaste. Fusiónalo desde la terminal con <code>gh</code>, con <b>squash</b> y borrando su rama, y deja tu <code>main</code> al día.</p>"
+    preparacion={[...conDependencias, 'github: dependabot https://github.com/ana/recetario.git html-validate 8.18.2']}
+    objetivos={[
+      { que: 'El PR #1 está fusionado con squash', comprobar: { tipo: 'pr', numero: 1, estado: 'fusionado', metodo: 'squash' } },
+      { que: 'Tu <code>package.json</code> usa la 8.18.2', comprobar: { tipo: 'archivo', nombre: 'package.json', donde: 'commit', rama: 'main', contiene: '8.18.2' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="<code>gh pr merge 1 --squash --delete-branch</code> y después <code>git pull</code>."
+    solucion={['gh pr merge 1 --squash --delete-branch', 'git pull']}
+    explicacion="El commit del squash queda a nombre de dependabot[bot]: así se ve en la historia quién propuso cada actualización."
+  />
+</Ejercicios>

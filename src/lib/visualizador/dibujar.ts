@@ -346,7 +346,7 @@ function dibujarPrs(srv: Repo): string {
       : p.estado === 'cerrado' ? 'cerrado'
       : [p.borrador ? 'borrador' : 'abierto', p.revision === 'aprobado' ? 'aprobado' : p.revision === 'cambios' ? 'cambios pedidos' : '', conflictos.length ? `conflicto en ${conflictos.join(', ')}` : ''].filter(Boolean).join(' · ');
     const cabecera = p.desde ? `${p.desde.replace(/^https?:\/\/[^/]+\//, '').split('/')[0]}:${p.rama}` : p.rama;
-    return `<li class="gh-issue gh-pr es-${clase}${conflictos.length ? ' con-conflicto' : ''}"><span class="gh-i-marca" aria-hidden="true"></span><span class="gh-i-texto"><span class="gh-i-n">#${p.n}</span> <span class="gh-i-titulo">${esc(p.titulo)}</span> <span class="gh-pr-ramas">${esc(cabecera)} → ${esc(p.base)}</span></span><span class="gh-i-estado">${esc(estado)}</span></li>`;
+    return `<li class="gh-issue gh-pr es-${clase}${conflictos.length ? ' con-conflicto' : ''}"><span class="gh-i-marca" aria-hidden="true"></span><span class="gh-i-texto"><span class="gh-i-n">#${p.n}</span> <span class="gh-i-titulo">${esc(p.titulo)}</span> <span class="gh-pr-ramas">${esc(cabecera)} → ${esc(p.base)}${p.autor && p.autor !== 'luis' ? ` · de ${esc(p.autor)}` : ''}</span></span><span class="gh-i-estado">${esc(estado)}</span></li>`;
   };
   const reglas = Object.entries(srv.reglas ?? {}).map(([r, x]) => `<p class="gh-regla">Ruleset en <b>${esc(r)}</b>: solo por pull request${x.aprobaciones ? `, con ${x.aprobaciones} aprobación` : ''}</p>`).join('');
   return `<div class="gh-issues"><p class="gh-issues-titulo">Pull requests</p><ul>${prs.map(fila).join('')}</ul>${reglas}</div>`;

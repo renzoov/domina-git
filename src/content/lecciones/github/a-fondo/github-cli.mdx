@@ -1,0 +1,152 @@
+---
+titulo: 'GitHub CLI (gh)'
+bloque: github
+seccion: a-fondo
+tema: github-cli
+minutos: 14
+resumen: 'GitHub CLI reunido en una lección: cómo piensa gh (trabaja sobre el repositorio de origin), crear un repositorio y subirlo con gh repo create, el ciclo completo de issue, rama, PR y merge sin salir de la terminal, gh api y los alias de gh.'
+intro: 'Desde la sección 8 vienes usando <code>gh</code> de a poco: para iniciar sesión, abrir un PR, revisarlo. Aquí se junta todo. <code>gh</code> es la web de GitHub en tu terminal: lo que antes era cambiar de ventana y buscar un botón, ahora es una línea al lado de tus comandos de Git.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Ninguna línea empieza con <code>github.com</code>: todo pasa desde tu terminal. Mira cómo <code>gh</code> mueve las dos partes a la vez: GitHub (el issue, el PR, la rama remota) y tu computadora (la rama local).'
+comandos:
+  - comando: gh repo create <nombre> --public --source=. --push
+    que: 'Crea el repositorio en GitHub, lo agrega como <code>origin</code> y sube tu rama.'
+  - comando: gh issue create --title "…" --body "…"
+    que: 'Abre un issue en el repositorio de <code>origin</code>.'
+  - comando: gh issue develop <n> --checkout
+    que: 'Crea en GitHub una rama vinculada al issue y te cambia a ella.'
+  - comando: gh pr merge <n> --squash --delete-branch
+    que: 'Fusiona el PR con squash, borra su rama en GitHub y en tu computadora y, si estabas en ella, te lleva a la rama base al día.'
+  - comando: gh api repos/{owner}/{repo}
+    que: 'Llama a la API de GitHub con tu sesión, para lo que no tiene comando propio.'
+  - comando: gh alias set <alias> '<comando>'
+    que: 'Crea un atajo de <code>gh</code>, como los alias de Git.'
+    antidoto: '<code>gh alias delete &lt;alias&gt;</code>'
+sintomas:
+  - sintoma: '<code>gh pr create</code> responde «you must first push the current branch»'
+    solucion: 'GitHub no tiene tus últimos commits. Súbelos con <code>git push -u origin &lt;rama&gt;</code> y vuelve a crear el PR. (En una terminal interactiva, <code>gh</code> te ofrece subirla.)'
+  - sintoma: '<code>gh</code> trabaja sobre el repositorio equivocado'
+    solucion: '<code>gh</code> usa el remoto de la carpeta donde estás. Con <code>upstream</code> y <code>origin</code>, elige uno con <code>gh repo set-default</code>, o pasa <code>--repo dueño/repo</code> en cada comando.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+export const local = [
+  'git init', 'echo "Recetario de la familia" > index.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+];
+
+<Visualizador
+  id="viz-gh"
+  preparacion={local}
+  inicio="El recetario solo existe en tu computadora. Vas a llevarlo hasta un PR fusionado sin abrir el navegador."
+  pasos={[
+    { cmd: 'gh repo create recetario --public --source=. --push', texto: 'Una línea hace lo de la sección 8: crea el repositorio en GitHub, agrega <code>origin</code> y sube <code>main</code> con su upstream.' },
+    { cmd: 'gh issue create --title "Falta la receta de causa" --body "La causa limeña no está"', texto: 'Abres el issue #1.' },
+    { cmd: 'gh issue develop 1 --checkout', texto: 'Creas la rama del issue en GitHub y te cambias a ella: la versión en terminal de <b>Development → Create a branch</b>.' },
+    { cmd: 'echo "Causa limeña" > causa.html', texto: 'Escribes la receta…' },
+    { cmd: 'git add .', texto: '…la preparas…' },
+    { cmd: 'git commit -m "Añade la receta de causa"', texto: '…y la confirmas. Esto sigue siendo Git: <code>gh</code> no reemplaza a <code>git</code>, lo acompaña.' },
+    { cmd: 'git push', texto: 'La subes.' },
+    { cmd: 'gh pr create --fill --body "Closes #1"', texto: 'Abres el PR. <code>--fill</code> toma el título del commit; el cuerpo cierra el issue al fusionar.' },
+    { cmd: 'gh pr merge --squash --delete-branch', texto: 'Sin número, <code>gh</code> usa el PR de tu rama actual. Fusiona con squash, borra la rama en GitHub y en tu computadora, y te deja en <code>main</code> al día. El issue #1 se cierra.' },
+  ]}
+/>
+
+## Cómo piensa gh
+
+- **Trabaja sobre el repositorio de la carpeta donde estás**: mira el remoto (`origin`, o el que elijas con `gh repo set-default`) para saber de qué repositorio hablas. Fuera de un repositorio, o para otro, usa `--repo dueño/repo`.
+- **Usa los mismos números** que la web: `gh pr view 4` es el PR #4.
+- **No reemplaza a Git**: commits, ramas y pushes siguen siendo cosa de `git`. `gh` hace lo que en la web es un botón: issues, PR, releases, repositorios.
+- **Pregunta lo que le falta**: sin `--title`, `gh issue create` te lo pide. En un script o en una misión, pásale todo con opciones.
+- **Cualquier cosa se abre en el navegador** con `--web`: `gh pr view --web`, `gh issue list --web`, o `gh browse` para el repositorio.
+
+## Los comandos de todos los días
+
+| Para | Comando |
+| --- | --- |
+| Ver el estado de lo tuyo | `gh status` |
+| Issues | `gh issue list`, `gh issue view 4`, `gh issue create`, `gh issue close 4` |
+| Pull requests | `gh pr list`, `gh pr create`, `gh pr checkout 7`, `gh pr diff 7`, `gh pr review 7 --approve`, `gh pr merge 7 --squash` |
+| Los checks de un PR | `gh pr checks 7` |
+| Repositorios | `gh repo create`, `gh repo clone ana/recetario`, `gh repo fork --clone`, `gh repo view` |
+| Releases | `gh release create v1.0 --generate-notes`, `gh release list` |
+
+## Lo que no tiene comando: gh api
+
+`gh api` llama a la API de GitHub con tu sesión ya iniciada. `{owner}` y `{repo}` se reemplazan por los del repositorio donde estás:
+
+<Terminal codigo={`
+$ gh api repos/{owner}/{repo} --jq .stargazers_count
+12
+$ gh api repos/{owner}/{repo}/contributors --jq '.[].login'
+ana
+luis
+`} />
+
+`--jq` filtra la respuesta, que es JSON. Casi todos los comandos de listar también aceptan `--json` y `--jq`: `gh pr list --json number,title`.
+
+## Alias
+
+Como los alias de Git (sección 6), pero para `gh`:
+
+<Terminal codigo={`
+$ gh alias set mios 'pr list --author @me'
+- Adding alias for mios: pr list --author @me
+✓ Added alias.
+$ gh mios
+`} />
+
+<Nota titulo="Extensiones">
+
+`gh` se puede ampliar con extensiones que escribe la comunidad: `gh extension browse` las lista y `gh extension install dueño/gh-nombre` instala una. Como cualquier código ajeno que corre con tu sesión, instala solo las que conozcas.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="fondo-gh-repo"
+    pregunta="Estás en la carpeta de tu clon de un fork, con <code>origin</code> (tu fork) y <code>upstream</code> (el original). ¿Cómo eliges sobre cuál trabaja <code>gh</code>?"
+    opciones={['Con <code>gh repo set-default</code>, o con <code>--repo dueño/repo</code> en cada comando', 'Con <code>git remote rename</code>', 'No se puede: <code>gh</code> siempre usa <code>origin</code>', 'Con <code>gh auth login</code>']}
+    correcta={0}
+    explicacion="<code>gh</code> pregunta la primera vez y recuerda la respuesta; <code>set-default</code> la cambia."
+  />
+  <Opciones
+    id="fondo-gh-merge"
+    pregunta="Estás en la rama de tu PR y escribes <code>gh pr merge --squash --delete-branch</code>. ¿Dónde quedas?"
+    opciones={['En la rama base, al día, y sin la rama del PR', 'En la rama del PR, que ya no existe en GitHub', 'En HEAD desacoplado', 'En la misma rama: <code>gh</code> no toca tu repositorio local']}
+    correcta={0}
+    explicacion="Con <code>--delete-branch</code>, <code>gh</code> borra también la rama local, y para eso te cambia antes a la base."
+  />
+  <EscribeComando
+    id="fondo-gh-escribe-develop"
+    enunciado="Crea en GitHub la rama vinculada al issue #9 y cámbiate a ella, en un solo comando."
+    respuestas={['gh issue develop 9 --checkout', 'gh issue develop 9 -c', 'gh issue develop --checkout 9', 'gh issue develop -c 9']}
+    pista="<code>gh issue</code>, la acción de desarrollo, el número y la opción para cambiarte."
+    explicacion="La rama queda enlazada en la sección Development del issue."
+  />
+  <Mision
+    id="fondo-gh-mision"
+    titulo="Sin abrir el navegador"
+    enunciado="<p>El recetario ya está en GitHub y tiene el issue #1: «Falta la receta de ceviche». Resuélvelo solo con <code>git</code> y <code>gh</code>: una rama vinculada al issue, un commit con <code>ceviche.html</code>, un PR que lo cierre y la fusión con <b>squash</b>, borrando la rama.</p>"
+    preparacion={[...local,
+      'gh repo create recetario --public --source=. --push',
+      'gh issue create --title "Falta la receta de ceviche" --body "No está el ceviche"',
+    ]}
+    objetivos={[
+      { que: 'El issue #1 está cerrado', comprobar: { tipo: 'issue', numero: 1, estado: 'cerrado' } },
+      { que: 'Un PR está fusionado con squash', comprobar: { tipo: 'pr', numero: 2, estado: 'fusionado', metodo: 'squash' } },
+      { que: '<code>ceviche.html</code> está en tu <code>main</code>, al día con GitHub', comprobar: { tipo: 'archivo', nombre: 'ceviche.html', donde: 'commit', rama: 'main' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+      { que: 'Ya no tienes la rama del issue', comprobar: { tipo: 'rama', nombre: '1-falta-la-receta-de-ceviche', existe: false } },
+    ]}
+    pista="<code>gh issue develop 1 --checkout</code>, la receta y su commit, <code>git push</code>, <code>gh pr create --fill --body &quot;Closes #1&quot;</code> y <code>gh pr merge --squash --delete-branch</code>."
+    solucion={['gh issue develop 1 --checkout', 'echo "Ceviche" > ceviche.html', 'git add .', 'git commit -m "Añade la receta de ceviche"', 'git push', 'gh pr create --fill --body "Closes #1"', 'gh pr merge --squash --delete-branch']}
+    explicacion="Siete líneas, sin cambiar de ventana. La web sigue siendo mejor para leer y revisar; la terminal, para lo que repites a diario."
+  />
+</Ejercicios>

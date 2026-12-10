@@ -1,0 +1,95 @@
+---
+titulo: 'Code scanning'
+bloque: github
+seccion: seguridad
+tema: code-scanning
+minutos: 10
+resumen: 'Qué es code scanning: CodeQL analiza tu código con GitHub Actions en cada push y cada PR, y marca patrones peligrosos como alertas. Cómo activarlo con la configuración por defecto, cómo leer una alerta y qué hacer con ella.'
+intro: 'Dependabot vigila el código de otros; <b>code scanning</b> vigila el tuyo. Un analizador lee tu código buscando patrones que suelen terminar en un fallo de seguridad (meter texto del usuario en la página sin limpiarlo, armar una consulta a la base de datos pegando cadenas…) y te los marca, idealmente antes de fusionar.'
+sintomas:
+  - sintoma: 'Code scanning marcó algo que no es un problema'
+    solucion: 'Ciérrala con <b>Dismiss alert</b> y el motivo que corresponda: <i>False positive</i>, <i>Used in tests</i> o <i>Won’t fix</i>, con un comentario. Queda registrado quién la descartó y por qué.'
+  - sintoma: 'Activé code scanning y no aparece nada'
+    solucion: 'El primer análisis corre en GitHub Actions y tarda unos minutos. Míralo en la pestaña <b>Actions</b>. Si tu repositorio no tiene ningún lenguaje que CodeQL entienda (solo HTML y CSS, por ejemplo), no hay nada que analizar.'
+---
+import Nota from '../../../../components/Nota.astro';
+import ConIA from '../../../../components/ConIA.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Un ejemplo
+
+El recetario crece: ahora tiene un buscador escrito en JavaScript, que muestra lo que la persona buscó.
+
+```js
+const busqueda = new URLSearchParams(location.search).get('q');
+document.querySelector('#resultado').innerHTML = `Resultados para ${busqueda}`;
+```
+
+Funciona. Pero si alguien comparte un enlace con `?q=<img src=x onerror=alert(1)>`, el navegador de quien lo abra ejecuta ese código. Es un fallo clásico: *cross-site scripting* (XSS). Code scanning lo encuentra y abre una alerta:
+
+<PantallaWeb
+  url="github.com/ana/recetario/security/code-scanning/1"
+  titulo="Client-side cross-site scripting"
+  campos={[
+    { etiqueta: 'Severity', valor: 'High', nota: 'La gravedad: Critical, High, Medium o Low.' },
+    { etiqueta: 'buscar.js:2', tipo: 'fila', nota: 'El archivo y la línea, con el código marcado y el camino que siguió el dato: de <code>location.search</code> a <code>innerHTML</code>.', clave: true },
+    { etiqueta: 'Show more', tipo: 'fila', nota: 'Por qué es un problema, un ejemplo y cómo corregirlo.' },
+    { etiqueta: 'Generate fix', tipo: 'fila', nota: '<b>Copilot Autofix</b> propone un arreglo como sugerencia, que puedes revisar y convertir en un PR.' },
+    { etiqueta: 'Dismiss alert', tipo: 'fila', nota: 'Descartarla, con un motivo: <i>False positive</i>, <i>Used in tests</i> o <i>Won’t fix</i>.' },
+  ]}
+  pie="El arreglo aquí es usar <code>textContent</code> en vez de <code>innerHTML</code>: el texto se muestra como texto, nunca como HTML."
+/>
+
+## Cómo funciona
+
+- El analizador más usado es **CodeQL**, de GitHub. Entiende JavaScript y TypeScript, Python, Java, C#, Go, Ruby, C y C++, Swift, Kotlin, y más.
+- Corre en **GitHub Actions**: en cada push a la rama por defecto, en cada PR y una vez por semana. Por eso vas a ver un workflow nuevo en la pestaña Actions.
+- Cada problema es una **alerta** en **Security and quality → Code scanning**. Cuando un commit lo corrige, la alerta se cierra sola.
+- En un PR, las alertas nuevas aparecen como un **check** y como comentarios en las líneas del cambio. Así se detectan antes de que lleguen a `main`.
+
+## Activarlo
+
+En **Settings → Advanced Security → Code scanning → CodeQL analysis → Set up**, eliges:
+
+- **Default**: GitHub detecta tus lenguajes y lo configura solo. Es lo recomendable para empezar.
+- **Advanced**: crea un archivo de workflow (`.github/workflows/codeql.yml`) que puedes editar. Tiene sentido cuando ya sepas GitHub Actions.
+
+Con un ruleset (sección 11) puedes exigir que el check de code scanning pase antes de fusionar: así ningún PR con una alerta grave llega a `main`.
+
+<Nota titulo="Un analizador no reemplaza una revisión">
+
+Code scanning encuentra patrones conocidos, y a veces se equivoca en las dos direcciones: marca cosas que no son problemas y deja pasar otras que sí lo son. Es una ayuda para quien revisa, no un sello de «código seguro».
+
+</Nota>
+
+<ConIA titulo="Autofix también se revisa">
+
+Que un arreglo lo proponga una IA no lo vuelve correcto. Antes de aceptarlo, lee el cambio como cualquier otro PR: ¿corrige el problema sin romper lo que hacía el código? ¿Entiendes cada línea? Si no la entiendes, no la fusiones todavía.
+
+</ConIA>
+
+<Ejercicios>
+  <Opciones
+    id="seg-code-donde"
+    pregunta="¿Dónde corre el análisis de CodeQL?"
+    opciones={['En GitHub Actions, en cada push y cada PR', 'En tu computadora, al hacer commit', 'En el navegador de quien visita la página', 'Solo cuando alguien lo pide por correo']}
+    correcta={0}
+    explicacion="Por eso aparece un workflow nuevo en la pestaña Actions."
+  />
+  <Opciones
+    id="seg-code-falso"
+    pregunta="Code scanning marcó un archivo de pruebas que a propósito usa datos peligrosos. ¿Qué haces?"
+    opciones={['<b>Dismiss alert</b> con el motivo <i>Used in tests</i> y un comentario', 'Borrar el archivo de pruebas', 'Apagar code scanning', 'Ignorarla para siempre sin cerrarla']}
+    correcta={0}
+    explicacion="Queda registrado por qué se descartó, y la lista de alertas sigue siendo útil."
+  />
+  <Opciones
+    id="seg-code-pr"
+    pregunta="¿Cuándo conviene enterarse de una alerta de code scanning?"
+    opciones={['En el PR, antes de fusionar', 'Cuando un usuario reporta el fallo', 'En la release', 'Nunca: las alertas son solo informativas']}
+    correcta={0}
+    explicacion="En el PR, la alerta aparece como un check y como comentario en la línea del cambio."
+  />
+</Ejercicios>

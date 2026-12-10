@@ -2,7 +2,7 @@
 
 Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al día al terminar la línea Git. El temario completo está en [`temario.html`](temario.html) (ábrelo en el navegador).
 
-**Estado:** la línea Git (secciones 0 a 7) está completa y publicada en [domina-git.pages.dev](https://domina-git.pages.dev). GitHub y GitHub Actions aparecen como «pronto».
+**Estado:** las líneas Git (secciones 0 a 7) y GitHub (8 a 15) están completas y publicadas en [domina-git.pages.dev](https://domina-git.pages.dev). GitHub Actions aparece como «pronto».
 
 ## Producto
 
@@ -41,7 +41,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 ## Visualizador y motor
 
 - El visualizador se llama **andén** y avanza paso a paso. No hay una terminal libre estilo «Rayos X»: la única terminal simulada es la de las misiones, que tiene un objetivo.
-- Lo mueve un **motor de Git en TypeScript puro** (`src/lib/motor/`, sin DOM y con pruebas): la lección lista comandos y el motor calcula el estado de cada paso. Si un comando falla en el motor, la compilación falla. El motor solo implementa lo que el temario necesita; hoy cubre las secciones 0 a 8 (con conflictos, `rebase -i`, `reflog`, `stash`, tags, `blame`, `grep`, `bisect`, alias, los objetos por dentro y los remotos).
+- Lo mueve un **motor de Git en TypeScript puro** (`src/lib/motor/`, sin DOM y con pruebas): la lección lista comandos y el motor calcula el estado de cada paso. Si un comando falla en el motor, la compilación falla. El motor solo implementa lo que el temario necesita; hoy cubre las secciones 0 a 15 (con conflictos, `rebase -i`, `reflog`, `stash`, tags, `blame`, `grep`, `bisect`, alias, los objetos por dentro, los remotos y lo que hace falta de GitHub: issues, PR, rulesets, forks, releases, Dependabot, push protection y `gh`).
 - Estado mostrado: el grafo de commits, las ramas, HEAD, las etiquetas, el stash y la bisección, y las tres áreas (trabajo, staging y repositorio) con el contenido de los archivos simplificado. Con remotos:
   - **Andén doble**: GitHub arriba (su grafo, sin HEAD) y tu computadora abajo, con las columnas alineadas: un mismo commit cae en la misma columna en los dos pisos. Se apilan también en el celular, con la misma escala.
   - Las ramas de seguimiento (`origin/main`) son carteles punteados; los commits traídos con `fetch` que ninguna rama tuya alcanza van en una fila propia, discontinua.
@@ -77,7 +77,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 - Astro 7, componentes `.astro` y TypeScript vanilla, sin framework (la misma pila que domina-js). El Markdown y el MDX los procesa Sätteri (el procesador de Astro 7): sus plugins se escriben con su API de hast, no como plugins de rehype.
 - Cloudflare Pages en `domina-git.pages.dev`, conectado al repositorio: cada `git push` a `main` publica. `build.format: 'file'` y `trailingSlash: 'never'`; la URL canónica va sin `.html`.
 - Al compartir: `public/og.jpg` (1200×630, fuente en [`identidad/og.html`](identidad/og.html)) con etiquetas Open Graph y de X, y `apple-touch-icon.png`.
-- Accesibilidad: las 109 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 8 de diciembre de 2026.
+- Accesibilidad: las 120 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 10 de diciembre de 2026.
 
 ## Identidad visual
 
@@ -93,7 +93,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 1. ✔ Recorrido vertical interno: el motor, el visualizador y la lección "Crear y cambiar de rama" con sus ejercicios.
 2. ✔ El bloque Git completo, con toda la infraestructura y al menos un escenario por sección.
 3. ✔ Lanzamiento, con GitHub y Actions como "próximamente".
-4. El bloque GitHub (secciones 8 a 15), sección por sección. La línea se abrió con la sección 8; ya están de la 8 a la 13, y las demás se ven en el temario como «próximamente».
+4. ✔ El bloque GitHub (secciones 8 a 15), sección por sección.
    - En la web de GitHub: pasos numerados con los nombres exactos de los botones (en inglés) y, solo donde hace falta, un esquema propio de la pantalla (`PantallaWeb`), nunca capturas, porque GitHub cambia de aspecto a menudo.
    - Autenticación: `gh auth login` por HTTPS como camino principal, SSH como alternativa completa y Git Credential Manager como nota para Windows.
    - `git pull`: recomendamos `pull.rebase true`, `rebase.autoStash true` y `fetch.prune true`, y se explican los tres modos.
@@ -104,4 +104,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
   - Forks y permisos: `github: fork` (con `--dueno`), `sync` (Sync fork) e `invite` (colaborador). Los repositorios de Ana admiten a Ana y a Luis; los de cualquier otra cuenta, solo a su dueño y a sus colaboradores: si no, el push responde 403. Un PR puede venir de un fork (`github: pr <url> luis:rama`): GitHub guarda su punta en el original, el andén la dibuja como `pull/n` y se actualiza con cada push al fork; `git fetch origin pull/n/head:<rama>` la trae. Con un fork, la banda de GitHub muestra el original arriba y el fork abajo. `git merge --ff-only` se niega si no puede avanzar directo.
   - Hitos y releases: `github: milestone` (con `--fecha` y `--cerrar`), `hito` y `--hito` al abrir un issue; el andén muestra la barra de progreso del hito. `github: release <url> <tag> "título" [--notas] [--prerelease]` crea la etiqueta si no existe y arma las notas con los PR fusionados desde la release anterior. Objetivo de misión `tag-github`.
   - Projects no se simula en el motor: se explica con el esquema `Tablero` (dentro de `PantallaWeb`).
+  - Seguridad: **push protection** en cada push a GitHub (simulado como en un repositorio público, siempre activo). Si alguno de los commits que se suben agrega un secreto (un token `ghp_…`, una clave `AKIA…` o `sk_live_…`), el push se rechaza con `GH013` y la ubicación. Mira todos los commits, no solo el último: borrar la clave en un commit nuevo no alcanza. En el código fuente de las lecciones, los tokens de ejemplo se arman en dos partes para que el archivo no contenga uno completo. `github: dependabot <url> <paquete> <versión>` crea la rama `dependabot/npm_and_yarn/…`, el commit de `dependabot[bot]` en `package.json` y el PR. Code scanning, Pages y los agentes no se simulan: se explican con `PantallaWeb`.
+  - Los PR guardan su autor si no es la dueña (`--autor`), y el andén lo muestra («de Copilot»). `github: edit --rama` en una rama que no existe la crea desde la rama por defecto, como el botón de la web; `--autor` acepta cualquier nombre.
+  - **GitHub CLI simulado** (`gh`): traduce cada orden a las acciones `github: …` y a comandos de Git, sobre el repositorio de `origin`, y responde con el formato de `gh`. Entiende `auth status`, `repo create` (con `--source=.` y `--push`), `repo clone`, `repo view`, `browse`, `issue create|list|view|close|reopen|develop`, `pr create|list|view|checkout|review|ready|close|merge` (con `--delete-branch`, que vuelve a la base al día y borra la rama local) y `release create|list`. Sin terminal interactiva, como en un script: `pr create` exige la rama subida, y `pr merge`, el método de fusión.
 5. El bloque GitHub Actions (secciones 16 a 21) y el proyecto continuo.

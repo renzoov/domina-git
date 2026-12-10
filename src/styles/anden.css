@@ -48,8 +48,10 @@
 .a-sin-seguimiento .a-marca, .a-i-nuevo .a-marca { background: rgba(69, 192, 138, .2); color: #8FE0BC; }
 .a-modificado .a-marca, .a-i-modificado .a-marca { background: rgba(245, 165, 36, .2); color: var(--codigo); }
 .a-eliminado .a-marca, .a-i-eliminado .a-marca { background: rgba(242, 95, 92, .2); color: #FFA9A7; }
-.a-ignorado { opacity: .55; }
-.a-ignorado .a-marca { background: var(--borde); color: var(--tenue); }
+/* Ignorado: apagado con borde punteado y texto tenue, no con opacidad, para que la marca se siga leyendo */
+.area .a-ignorado { border-style: dashed; }
+.a-ignorado .a-nombre { color: var(--tenue); }
+.a-ignorado .a-marca { background: var(--borde); color: var(--cuerpo); }
 .a-conflicto { border-color: var(--head) !important; }
 .a-conflicto .a-marca { background: rgba(242, 95, 92, .25); color: #FFA9A7; }
 .a-fusion { margin: 0 0 6px; font-size: 12px; color: #FFA9A7; }

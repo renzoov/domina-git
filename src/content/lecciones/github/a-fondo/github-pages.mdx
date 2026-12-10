@@ -1,0 +1,105 @@
+---
+titulo: 'GitHub Pages'
+bloque: github
+seccion: a-fondo
+tema: github-pages
+minutos: 10
+resumen: 'Cómo publicar un sitio estático gratis con GitHub Pages: publicar desde una rama (la raíz o /docs), la dirección usuario.github.io/repositorio, el sitio personal, un dominio propio y cuándo conviene publicar con GitHub Actions.'
+intro: 'El recetario es HTML y CSS: no necesita un servidor que ejecute nada, solo alguien que entregue los archivos. <b>GitHub Pages</b> hace justamente eso: toma los archivos de una rama de tu repositorio y los publica en una dirección web. Cada <code>git push</code> actualiza el sitio.'
+comandos:
+  - comando: gh browse --settings
+    que: 'Abre los Settings del repositorio en el navegador (Pages está en el menú de la izquierda).'
+sintomas:
+  - sintoma: 'Mi sitio de GitHub Pages muestra 404'
+    solucion: 'Revisa que la carpeta elegida en <b>Settings → Pages</b> tenga un <code>index.html</code> (con ese nombre, en minúsculas), que la rama sea la correcta y que el último despliegue haya terminado: míralo en la pestaña <b>Actions</b>. Tras el primer despliegue, puede tardar unos minutos.'
+  - sintoma: 'Hice push y el sitio sigue igual'
+    solucion: 'El despliegue tarda un poco: míralo en la pestaña Actions (<i>pages build and deployment</i>). Si terminó, recarga sin caché (Ctrl+Shift+R o Cmd+Shift+R).'
+  - sintoma: 'En Pages, los estilos o las imágenes no cargan'
+    solucion: 'El sitio vive en <code>/recetario/</code>, no en la raíz del dominio. Una ruta como <code>/estilos.css</code> busca en <code>ana.github.io/estilos.css</code>. Usa rutas relativas: <code>estilos.css</code> o <code>./estilos.css</code>.'
+---
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+
+## Publicar desde una rama
+
+En el repositorio, **Settings → Pages**:
+
+<PantallaWeb
+  url="github.com/ana/recetario/settings/pages"
+  titulo="GitHub Pages"
+  campos={[
+    { etiqueta: 'Source', valor: 'Deploy from a branch', nota: 'La otra opción, <b>GitHub Actions</b>, publica lo que produzca un workflow. La verás en la línea Actions.', clave: true },
+    { etiqueta: 'Branch', valor: 'main', nota: 'La rama que se publica. Cada push a esta rama actualiza el sitio.', clave: true },
+    { etiqueta: 'Folder', valor: '/ (root)', nota: 'La raíz del repositorio o la carpeta <code>/docs</code>. Tiene que tener un <code>index.html</code>.' },
+    { etiqueta: 'Custom domain', tipo: 'texto', nota: 'Un dominio propio, como <code>recetario.com</code>. Opcional.' },
+    { etiqueta: 'Enforce HTTPS', tipo: 'casilla', marcado: true, nota: 'Déjalo marcado.' },
+  ]}
+  boton="Save"
+  pie="Arriba aparece la dirección del sitio y el botón <b>Visit site</b> cuando termina el primer despliegue."
+/>
+
+Tras unos minutos, el recetario está en:
+
+```text
+https://ana.github.io/recetario/
+```
+
+La dirección siempre es `usuario.github.io/repositorio`. Cada despliegue se ve en la pestaña **Actions** como *pages build and deployment*, y en el panel derecho del repositorio, en **Deployments**.
+
+## ¿Raíz o /docs?
+
+- **`/ (root)`**: el repositorio *es* el sitio. Lo más simple para un sitio como el recetario.
+- **`/docs`**: el sitio vive en una carpeta, y el resto del repositorio es otra cosa. Típico para la documentación de una librería: el código en la raíz, la documentación en `docs/`.
+
+Si tu sitio necesita compilarse (Astro, Vite, React…), los archivos publicables salen de un paso de *build*: ahí conviene **Source: GitHub Actions**, que compila y publica en cada push.
+
+## Tu sitio personal
+
+Un repositorio llamado exactamente `usuario.github.io` (para Ana, `ana.github.io`) es especial: se publica en la raíz, `https://ana.github.io/`. Es el lugar típico para un portafolio. Cada cuenta tiene uno solo; los demás repositorios cuelgan de él como `ana.github.io/recetario/`.
+
+## Lo que hay que saber
+
+- **Es para sitios estáticos**: HTML, CSS, JavaScript e imágenes. No ejecuta PHP, ni Node, ni una base de datos.
+- **Es público**: aunque el repositorio sea privado (en los planes que lo permiten), el sitio lo ve cualquiera. No publiques nada que no quieras mostrar.
+- **Es gratis** en los repositorios públicos, con límites generosos para un sitio personal (alrededor de 1 GB). No es para un sitio comercial de mucho tráfico.
+- **Jekyll**: por tradición, Pages procesa los archivos con Jekyll, que ignora las carpetas que empiezan con `_`. Si tu sitio tiene una (`_astro/`, por ejemplo), agrega un archivo vacío llamado `.nojekyll` en la raíz.
+
+<Nota titulo="Un dominio propio">
+
+En **Custom domain** escribes tu dominio, y en el proveedor del dominio creas los registros DNS que GitHub indica. GitHub agrega un archivo `CNAME` al repositorio: no lo borres. Verifica el dominio en los Settings de tu cuenta (**Pages → Verified domains**) para que nadie más pueda usarlo con su repositorio.
+
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="fondo-pages-url"
+    pregunta="Luis publica con Pages su repositorio <code>cocina</code>. ¿En qué dirección queda?"
+    opciones={['<code>https://luis.github.io/cocina/</code>', '<code>https://github.com/luis/cocina</code>', '<code>https://cocina.github.io/</code>', '<code>https://pages.github.com/luis/cocina</code>']}
+    correcta={0}
+    explicacion="Siempre <code>usuario.github.io/repositorio</code>, salvo el repositorio <code>usuario.github.io</code>, que va en la raíz."
+  />
+  <Opciones
+    id="fondo-pages-404"
+    pregunta="Elegiste publicar <code>main</code> desde <code>/docs</code>, pero tu <code>index.html</code> está en la raíz. ¿Qué ves?"
+    opciones={['Un 404: Pages busca el <code>index.html</code> dentro de <code>docs/</code>', 'El sitio, sin problemas', 'El README del repositorio', 'La lista de archivos del repositorio']}
+    correcta={0}
+    explicacion="Mueve el sitio a <code>docs/</code> (<code>git mv</code>) o publica desde la raíz."
+  />
+  <Opciones
+    id="fondo-pages-node"
+    pregunta="¿Cuál de estos proyectos <b>no</b> puede vivir en GitHub Pages tal cual?"
+    opciones={['Una tienda con un servidor en Node y una base de datos', 'Un portafolio en HTML y CSS', 'La documentación de una librería', 'Un sitio hecho con Astro, compilado con GitHub Actions']}
+    correcta={0}
+    explicacion="Pages solo entrega archivos: no ejecuta un servidor."
+  />
+  <EscribeComando
+    id="fondo-pages-nojekyll"
+    enunciado="Tu sitio tiene una carpeta <code>_astro/</code> que Pages no publica. Crea el archivo vacío que desactiva Jekyll."
+    respuestas={['touch .nojekyll']}
+    pista="<code>touch</code> y el nombre del archivo, que empieza con un punto."
+    explicacion="Después, <code>git add .nojekyll</code>, commit y push."
+  />
+</Ejercicios>

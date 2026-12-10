@@ -1,0 +1,92 @@
+---
+titulo: 'Fin de línea: Seguridad y calidad'
+bloque: github
+seccion: seguridad
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 14: elegir la herramienta de seguridad justa, sacar un secreto de commits sin publicar y traer una actualización de Dependabot sin ensuciar la historia.'
+intro: 'Llegaste al final de la sección 14. Unas preguntas sobre las herramientas de seguridad de GitHub y dos misiones: un token escondido dos commits atrás y un PR de Dependabot que se fusionó mientras trabajabas.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+
+{/* El token se arma en dos partes para que el archivo fuente no contenga uno completo */}
+export const TOKEN = 'ghp_' + 'Z9y8X7w6V5u4T3s2R1q0P9o8N7m6L5k4J3i2';
+
+export const base = [
+  'github: new https://github.com/ana/recetario.git',
+  'git init', 'echo "Recetario de la familia" > index.html',
+  `echo '{ "devDependencies": { "html-validate": "^8.0.0" } }' > package.json`, 'git add .', 'git commit -m "Primera versión del recetario"',
+  'git remote add origin https://github.com/ana/recetario.git', 'git push -u origin main',
+];
+
+## Lo que pone a prueba
+
+- Saber qué herramienta responde a cada pregunta de seguridad.
+- Sacar un secreto de la historia antes de publicarla.
+- Integrar lo que hizo un bot sin perder tu trabajo.
+
+Para repasar: [La pestaña](/github/seguridad/la-pestana), [Dependabot](/github/seguridad/dependabot), [Secret scanning](/github/seguridad/secret-scanning), [Code scanning](/github/seguridad/code-scanning) y [SECURITY.md](/github/seguridad/security-md).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-seg-herramienta"
+    pregunta="Un push tuyo se rechazó con <code>GH013</code> y <i>Push cannot contain secrets</i>. ¿Qué herramienta lo frenó?"
+    opciones={['Push protection, de secret scanning', 'Dependabot', 'Code scanning', 'Un ruleset que exige PR']}
+    correcta={0}
+    explicacion="El mismo código GH013 aparece con los rulesets, pero el motivo es otro: aquí dice <i>GITHUB PUSH PROTECTION</i>."
+  />
+  <Opciones
+    id="reto-seg-reporte"
+    pregunta="Alguien encontró un fallo de seguridad en tu recetario y quiere avisarte sin que se entere nadie más. ¿Qué tienes que haber activado?"
+    opciones={['Private vulnerability reporting', 'Dependabot alerts', 'Discussions', 'Code scanning']}
+    correcta={0}
+    explicacion="Con eso aparece el botón Report a vulnerability, y el reporte llega como un advisory en borrador."
+  />
+  <EscribeComando
+    id="reto-seg-reset"
+    enunciado="El token está en el penúltimo de tus dos commits sin subir. Deshaz esos dos commits <b>sin tocar los archivos</b>, para volver a confirmarlos sin el token."
+    respuestas={['git reset --soft HEAD~2']}
+    pista="<code>git reset</code> en el modo que deja todo preparado, dos commits atrás."
+    explicacion="Los cambios quedan en el staging: arreglas el archivo y confirmas de nuevo."
+  />
+  <Mision
+    id="reto-seg-mision-token"
+    titulo="El token escondido"
+    enunciado="<p>Tienes dos commits sin subir: uno que conecta con la API (con tu token escrito en <code>config.js</code>) y, encima, la receta de ají de gallina. El push se rechaza. Haz que <code>config.js</code> lea el token de <code>process.env.GITHUB_TOKEN</code> y sube la receta y la conexión, sin el token en ningún commit.</p>"
+    preparacion={[...base,
+      `echo "const token = '${TOKEN}'" > config.js`, 'git add .', 'git commit -m "Conecta con la API de recetas"',
+      'echo "Ají de gallina" > aji.html', 'git add .', 'git commit -m "Añade el ají de gallina"',
+    ]}
+    objetivos={[
+      { que: '<code>config.js</code> lee el token de <code>process.env</code>, sin el token escrito', comprobar: { tipo: 'archivo', nombre: 'config.js', donde: 'commit', rama: 'main', contiene: 'process.env', noContiene: 'ghp_' } },
+      { que: 'La receta de ají está en <code>main</code>', comprobar: { tipo: 'archivo', nombre: 'aji.html', donde: 'commit', rama: 'main' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="<code>git reset --soft HEAD~2</code>, cambia <code>config.js</code>, <code>git add .</code>, un commit nuevo y <code>git push</code>. También sirve <code>git rebase -i</code>."
+    solucion={['git reset --soft HEAD~2', 'echo "const token = process.env.GITHUB_TOKEN" > config.js', 'git add .', 'git commit -m "Conecta con la API y añade el ají de gallina"', 'git push']}
+    explicacion="Arreglarlo con un tercer commit encima no pasa: push protection revisa todos los commits que subes, y el primero sigue con el token."
+  />
+  <Mision
+    id="reto-seg-mision-dependabot"
+    titulo="Mientras trabajabas"
+    enunciado="<p>Escribiste la receta de suspiro limeño y la confirmaste. Mientras tanto, en GitHub, alguien fusionó el PR de Dependabot que sube <code>html-validate</code>. Sube tu receta con una historia <b>lineal</b>: sin commits de fusión.</p>"
+    preparacion={[...base,
+      'github: dependabot https://github.com/ana/recetario.git html-validate 8.18.2',
+      'github: merge https://github.com/ana/recetario.git 1 --squash --borrar-rama',
+      'echo "Suspiro limeño" > suspiro.html', 'git add .', 'git commit -m "Añade el suspiro limeño"',
+    ]}
+    objetivos={[
+      { que: 'Tu <code>main</code> tiene la actualización de Dependabot', comprobar: { tipo: 'archivo', nombre: 'package.json', donde: 'commit', rama: 'main', contiene: '8.18.2' } },
+      { que: 'Y tu receta', comprobar: { tipo: 'archivo', nombre: 'suspiro.html', donde: 'commit', rama: 'main' } },
+      { que: 'La historia de <code>main</code> es lineal', comprobar: { tipo: 'lineal', rama: 'main' } },
+      { que: 'Tu <code>main</code> está igual que el de GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista="El push se rechazará: trae lo nuevo con <code>git pull --rebase</code> y vuelve a subir."
+    solucion={['git pull --rebase', 'git push']}
+    explicacion="Dependabot es un compañero más: sus commits llegan a GitHub como los de Luis, y se integran igual."
+  />
+</Ejercicios>
