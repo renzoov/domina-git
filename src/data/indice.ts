@@ -14,7 +14,7 @@ export interface EntradaIndice {
 }
 
 /** Los ejercicios se declaran en el MDX: <Opciones id="…">, <EscribeComando id="…">, <Mision id="…"> */
-const EJERCICIO = /<(?:Opciones|EscribeComando|Mision)\b[^>]*?\bid="([^"]+)"/g;
+const EJERCICIO = /<(?:Opciones|EscribeComando|Mision|MisionWorkflow)\b[^>]*?\bid="([^"]+)"/g;
 
 export async function indiceDe(slugBloque: 'git' | 'github' | 'actions'): Promise<EntradaIndice[]> {
   const b = bloque(slugBloque)!;

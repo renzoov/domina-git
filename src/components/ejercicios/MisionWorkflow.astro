@@ -1,0 +1,131 @@
+---
+// «Misión con editor»: el alumno escribe un workflow de GitHub Actions en un editor, lo sube con
+// «Hacer push» y ve en el andén cómo corre. Los errores del YAML se avisan mientras escribe, con su
+// línea. Al compilar se comprueba que la solución propuesta cumple todos los objetivos.
+import { ejecutar, repoVacio, type Repo } from '../../lib/motor/motor';
+import { subirArchivo } from '../../lib/motor/editor';
+import { evaluar, type Objetivo } from '../../lib/motor/objetivos';
+import { leerWorkflow } from '../../lib/motor/actions';
+import { dibujarGithub, repoDeGithub } from '../../lib/visualizador/dibujar';
+import '../../styles/anden.css';
+import '../../styles/mision.css';
+
+interface Props {
+  id: string;
+  titulo: string;
+  enunciado: string;
+  /** Comandos que arman el punto de partida (con el repositorio ya en GitHub) */
+  preparacion: string[];
+  /** Ruta del workflow, por ejemplo .github/workflows/revisar.yml */
+  archivo: string;
+  /** Lo que el editor muestra al empezar */
+  inicio: string;
+  /** Mensaje de commit propuesto */
+  mensaje: string;
+  objetivos: Objetivo[];
+  pista: string;
+  /** El workflow que resuelve la misión: se sube al compilar para comprobarla */
+  solucion: string;
+  explicacion: string;
+}
+const { id, titulo, enunciado, preparacion, archivo, inicio, mensaje, objetivos, pista, solucion, explicacion } = Astro.props;
+
+
+let inicial: Repo = repoVacio();
+for (const linea of preparacion) {
+  const r = ejecutar(inicial, linea);
+  if (r.error) throw new Error(`Misión «${id}»: falló la preparación «${linea}»: ${r.salida}`);
+  inicial = r.repo;
+}
+if (!repoDeGithub(inicial)) throw new Error(`Misión «${id}»: la preparación tiene que dejar el repositorio en GitHub`);
+const problemas = leerWorkflow(solucion, archivo).problemas;
+if (problemas.length) throw new Error(`Misión «${id}»: la solución tiene errores: línea ${problemas[0].linea}: ${problemas[0].mensaje}`);
+const final = subirArchivo(inicial, archivo, solucion, mensaje);
+if (final.error) throw new Error(`Misión «${id}»: falló el push de la solución: ${final.salida}`);
+const alFinal = evaluar(final.repo, objetivos);
+if (alFinal.some((ok) => !ok)) throw new Error(`Misión «${id}»: la solución no cumple «${objetivos[alFinal.indexOf(false)].que}»`);
+if (evaluar(subirArchivo(inicial, archivo, inicio, mensaje).repo, objetivos).every(Boolean)) throw new Error(`Misión «${id}»: el workflow inicial ya la cumple`);
+
+const datos = JSON.stringify({ inicial, archivo, objetivos: objetivos.map((o) => o.comprobar) }).replace(/</g, '\\u003c');
+const urlGh = repoDeGithub(inicial)!.url.replace(/^https?:\/\//, '');
+const lineas = inicio.split('\n').length;
+---
+<section class="ejercicio mision mision-wf" id={`ej-${id}`} data-ejercicio={id} data-tipo="mision-workflow">
+  <p class="ej-tipo">Misión · con editor</p>
+  <p class="ej-pregunta">{titulo}</p>
+  <div class="m-enunciado" set:html={enunciado} />
+
+  <ul class="m-objetivos" aria-label="Objetivos" data-objetivos>
+    {objetivos.map((o) => (
+      <li><span class="m-check" aria-hidden="true"></span><span set:html={o.que} /><span class="solo-lector" data-estado> (pendiente)</span></li>
+    ))}
+  </ul>
+
+  <div class="wf-editor">
+    <p class="wf-archivo"><span aria-hidden="true">📄</span> <span>{archivo}</span></p>
+    <div class="wf-marco">
+      <pre class="wf-numeros" aria-hidden="true" data-numeros>{Array.from({ length: lineas }, (_, i) => i + 1).join('\n')}</pre>
+      <textarea id={`wf-${id}`} class="wf-texto" data-texto spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" rows={lineas + 1}
+        aria-label={`Contenido de ${archivo}`} aria-describedby={`wf-${id}-ayuda wf-${id}-problemas`}>{inicio}</textarea>
+    </div>
+    <p class="wf-ayuda" id={`wf-${id}-ayuda`}>Tab agrega dos espacios. Para salir del editor con el teclado, pulsa Esc y luego Tab.</p>
+    <div class="wf-problemas" id={`wf-${id}-problemas`} data-problemas aria-live="polite"></div>
+    <form class="wf-push" data-push>
+      <label for={`wf-${id}-msj`}>Mensaje del commit</label>
+      <input id={`wf-${id}-msj`} name="mensaje" value={mensaje} autocomplete="off" required />
+      <button type="submit" class="ej-comprobar">Hacer push</button>
+    </form>
+    <pre class="m-salida wf-salida" data-salida aria-live="polite" hidden></pre>
+  </div>
+
+  <div class="viz m-anden es-doble wf-anden">
+    <div class="v-github">
+      <p class="gh-barra"><span class="gh-titulo">GitHub</span> <span class="gh-url">{urlGh}</span></p>
+      <div class="v-grafo gh-grafo" data-github tabindex="0" role="region" aria-label="GitHub: commits y ejecuciones de Actions" set:html={dibujarGithub(inicial)} />
+    </div>
+  </div>
+
+  <div class="m-acciones">
+    <button type="button" class="ej-pista-btn" data-reiniciar>Empezar de nuevo</button>
+    <button type="button" class="ej-pista-btn" data-pista-btn>Ver una pista</button>
+    <button type="button" class="ej-pista-btn" data-solucion-btn>Ver una solución</button>
+  </div>
+  <p class="ej-pista" data-pista hidden set:html={pista} />
+  <div class="m-solucion" data-solucion hidden>
+    <p>Una forma de resolverla (hay otras):</p>
+    <pre>{solucion}</pre>
+  </div>
+  <div class="ej-resultado" data-resultado aria-live="polite" hidden>
+    <p class="ej-veredicto" data-veredicto></p>
+    <p data-explicacion set:html={explicacion} />
+  </div>
+  <script type="application/json" data-mision set:html={datos} />
+</section>
+
+<script>
+  import { iniciarMisionesWorkflow } from '../../scripts/mision-workflow';
+  iniciarMisionesWorkflow();
+</script>
+
+<style is:global>
+  .wf-editor { margin: 14px 0 0; border: 2px solid var(--borde); border-radius: 10px; background: var(--hondo); overflow: hidden; }
+  .wf-archivo { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--borde); font: 400 13px var(--mono); color: var(--cuerpo); }
+  .wf-marco { display: flex; max-height: 420px; overflow: auto; }
+  .wf-marco:focus-within { box-shadow: inset 0 0 0 2px var(--main); }
+  .wf-numeros { margin: 0; padding: 10px 8px 10px 10px; min-width: 2.6em; text-align: right; color: var(--tenue); background: var(--fondo); border-right: 1px solid var(--borde); font: 400 13px/1.6 var(--mono); user-select: none; flex: none; height: max-content; min-height: 100%; }
+  .wf-numeros .es-mal { color: #FFA9A7; background: rgba(242, 95, 92, .18); display: inline-block; width: 100%; }
+  .wf-texto { flex: 1; min-width: 0; margin: 0; padding: 10px 12px; border: 0; outline: none; resize: none; background: transparent; color: var(--codigo); font: 400 13px/1.6 var(--mono); tab-size: 2; overflow-x: auto; overflow-y: hidden; white-space: pre; }
+  .wf-ayuda { margin: 0; padding: 4px 12px; font-size: 12px; color: var(--tenue); border-top: 1px solid var(--borde); }
+  .wf-problemas:empty { display: none; }
+  .wf-problemas { padding: 8px 12px; border-top: 1px solid rgba(242, 95, 92, .4); background: rgba(242, 95, 92, .08); font-size: 13px; color: #FFA9A7; }
+  .wf-problemas p { margin: 0 0 4px; }
+  .wf-problemas b { font-family: var(--mono); font-weight: 600; }
+  .wf-problemas.es-ok { border-top-color: rgba(69, 192, 138, .4); background: rgba(69, 192, 138, .08); color: #8FE0BC; }
+  .wf-push { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 12px; border-top: 1px solid var(--borde); }
+  .wf-push label { font-size: 13px; color: var(--cuerpo); }
+  .wf-push input { flex: 1 1 14em; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--borde-2); border-radius: 6px; background: var(--fondo); color: var(--texto); font: 400 14px var(--mono); }
+  .wf-push input:focus { outline: 2px solid var(--main); outline-offset: 1px; }
+  .wf-salida { margin: 0; padding: 8px 12px; border-top: 1px solid var(--borde); font-size: 12px; font-family: var(--mono); }
+  .wf-anden .v-github { border-bottom: 0; }
+  .wf-anden .gh-grafo { min-height: 120px; }
+</style>

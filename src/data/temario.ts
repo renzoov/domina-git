@@ -151,7 +151,13 @@ export const BLOQUES: Bloque[] = [
   {
     slug: 'actions', titulo: 'Actions', color: '#45C08A', disponible: false,
     recorrido: 'de tu primer workflow a publicar tu proyecto solo', secciones: [
-      { n: 16, slug: 'fundamentos', titulo: 'Fundamentos de Actions', lecciones: [] },
+      { n: 16, slug: 'fundamentos', titulo: 'Fundamentos de Actions', lecciones: [
+        { slug: 'que-es-ci-cd', titulo: 'Qué son CI/CD y GitHub Actions' },
+        { slug: 'anatomia', titulo: 'Anatomía de un workflow' },
+        { slug: 'tu-primer-workflow', titulo: 'Tu primer workflow' },
+        { slug: 'marketplace', titulo: 'Acciones del Marketplace (fijadas por SHA)' },
+        { slug: 'logs', titulo: 'Leer logs y depurar' },
+      ] },
       { n: 17, slug: 'disparadores', titulo: 'Disparadores y control', lecciones: [] },
       { n: 18, slug: 'datos-y-secretos', titulo: 'Datos y secretos', lecciones: [] },
       { n: 19, slug: 'integracion-continua', titulo: 'Integración continua', lecciones: [] },

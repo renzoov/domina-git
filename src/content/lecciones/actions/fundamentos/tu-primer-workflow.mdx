@@ -1,0 +1,219 @@
+---
+titulo: 'Tu primer workflow'
+bloque: actions
+seccion: fundamentos
+tema: tu-primer-workflow
+minutos: 14
+resumen: 'Escribe un workflow de GitHub Actions que revisa el HTML del recetario en cada push: dónde va el archivo, qué significa cada línea, cómo se ve una ejecución que falla y cómo un job espera a otro con needs.'
+intro: 'Hasta ahora, revisar que el recetario estuviera bien dependía de que alguien se acordara. Un <b>workflow</b> lo hace solo: es un archivo en tu repositorio que le dice a GitHub «cada vez que alguien haga push, corre estos pasos». Si algo falla, el commit queda marcado con una ✗ y te enteras antes de que lo vea nadie más.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Debajo del grafo de GitHub aparece <b>Actions</b>: el evento (<code>push</code>) es el inicio de la línea y cada job es una estación. Verde si pasó, rojo si falló y gris punteado si no llegó a correr. Junto a cada commit de GitHub, una ✓ o una ✗ resume sus checks.'
+comandos:
+  - comando: gh run list
+    que: 'Las últimas ejecuciones de los workflows del repositorio, con su resultado.'
+  - comando: gh run view --log-failed
+    que: 'El log de los pasos que fallaron en la última ejecución.'
+sintomas:
+  - sintoma: 'Hice push del workflow y no corre'
+    solucion: 'Revisa que esté en <code>.github/workflows/</code> (con el punto, y <code>workflows</code> en plural) y que termine en <code>.yml</code> o <code>.yaml</code>. Revisa también <code>on</code>: si dice <code>branches: [main]</code>, un push a otra rama no lo dispara.'
+  - sintoma: 'La ejecución dice «Invalid workflow file»'
+    solucion: 'El YAML tiene un error: GitHub te dice la línea. Lo más común es la sangría (usa espacios, nunca tabulaciones) o una clave mal escrita, como <code>need</code> en lugar de <code>needs</code>.'
+  - sintoma: 'El paso dice «No files matching patterns»'
+    solucion: 'El runner empieza vacío: sin <code>actions/checkout</code>, no tiene tus archivos. Agrégalo como primer paso del job.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+
+export const URL = 'https://github.com/ana/recetario.git';
+export const base = [
+  `github: new ${URL}`,
+  'git init', 'echo "<p>Recetario</p>" > index.html', 'echo "<p>Ceviche</p>" > ceviche.html', 'git add .', 'git commit -m "Primera versión del recetario"',
+  `git remote add origin ${URL}`, 'git push -u origin main',
+];
+export const WF = `name: Revisar HTML
+on:
+  push:
+    branches: [main]
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npx html-validate *.html`;
+export const INICIO = `name: Revisar HTML
+on:
+  push:
+    branches: [main]
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Aquí va la revisión"
+`;
+export const SOLUCION = `name: Revisar HTML
+on:
+  push:
+    branches: [main]
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npx html-validate *.html
+  publicar:
+    needs: validar
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Publicando el recetario"`;
+
+<Visualizador
+  id="viz-primer-workflow"
+  preparacion={base}
+  inicio="El recetario está en GitHub. Vas a pedirle a GitHub que revise el HTML en cada push."
+  pasos={[
+    { cmd: `editor: .github/workflows/revisar.yml\n${WF}`, texto: 'En tu editor, creas <code>.github/workflows/revisar.yml</code>. GitHub busca los workflows exactamente en esa carpeta.' },
+    { cmd: 'git add .github', texto: 'Es un archivo más del repositorio: se agrega como cualquier otro.' },
+    { cmd: 'git commit -m "Revisa el HTML en cada push"', texto: 'Y se confirma.' },
+    { cmd: 'git push', texto: 'Al llegar a GitHub, el push es el <b>evento</b> que dispara el workflow. El job <code>validar</code> corre en una máquina nueva, descarga el repositorio y revisa los <code>.html</code>. Todo bien: ✓ junto al commit.' },
+    { cmd: 'echo "<p>Causa limeña" > causa.html', texto: 'Agregas la receta de causa… y olvidas cerrar el párrafo.' },
+    { cmd: 'git add causa.html', texto: 'La agregas.' },
+    { cmd: 'git commit -m "Agrega la causa limeña"', texto: 'Y la confirmas. Tu computadora no se queja: Git no revisa HTML.' },
+    { cmd: 'git push', texto: 'El workflow sí. El paso <code>npx html-validate</code> falla y el log dice dónde: <code>causa.html</code>, línea 1, <code>&lt;p&gt;</code> sin cerrar. El commit queda con una ✗.' },
+    { cmd: 'echo "<p>Causa limeña</p>" > causa.html', texto: 'Cierras el párrafo.' },
+    { cmd: 'git commit -am "Cierra el párrafo de la causa"', texto: 'Un commit con el arreglo.' },
+    { cmd: 'git push', texto: 'Una ejecución nueva, esta vez verde. La anterior queda en la lista: la historia de Actions es parte de la historia del proyecto.' },
+  ]}
+/>
+
+## Dónde vive un workflow
+
+Un workflow es un archivo YAML dentro de tu repositorio, en una carpeta con un nombre fijo:
+
+```text
+recetario/
+├── .github/
+│   └── workflows/
+│       └── revisar.yml
+├── index.html
+└── ceviche.html
+```
+
+Puedes tener varios (uno que revisa, otro que publica…), cada uno en su archivo. El nombre del archivo lo eliges tú; la carpeta, no.
+
+## Línea por línea
+
+```yaml
+name: Revisar HTML          # cómo se llama en la pestaña Actions
+on:                         # cuándo corre
+  push:
+    branches: [main]        # solo con los push a main
+
+jobs:                       # qué hace: uno o más jobs
+  validar:                  # el nombre del job (lo eliges tú)
+    runs-on: ubuntu-latest  # en qué máquina corre
+    steps:                  # sus pasos, en orden
+      - uses: actions/checkout@v5         # una acción ya hecha: trae tus archivos
+      - run: npx html-validate *.html     # un comando, como en tu terminal
+```
+
+- **`on`** es el **disparador**: el evento que hace correr el workflow. Aquí, un push a `main`.
+- Un **job** es un grupo de pasos que corre en una máquina propia, el **runner**. GitHub la crea para el job y la borra al terminar: empieza vacía cada vez.
+- Por eso el primer paso casi siempre es **`actions/checkout`**: copia los archivos de tu repositorio a esa máquina. Sin él, el runner no tiene nada que revisar.
+- Un paso es **`uses`** (una acción que alguien ya escribió) o **`run`** (comandos tuyos).
+
+<Nota tipo="cuidado" titulo="La sangría es parte del significado">
+En YAML, lo que está más adentro pertenece a lo de arriba. `runs-on` está dentro de `validar` porque tiene más espacios. Usa siempre espacios (dos por nivel), nunca tabulaciones.
+</Nota>
+
+## Cuando algo falla
+
+Si un paso termina con error, el job se detiene ahí y queda en rojo. El log del paso dice qué pasó:
+
+```text
+causa.html
+  1:1  error  Unclosed element '<p>'  close-order
+
+✖ 1 problem (1 error, 0 warnings)
+Error: Process completed with exit code 1.
+```
+
+En GitHub lo ves en la pestaña **Actions**, o con un clic en la ✗ del commit. Desde la terminal:
+
+```bash
+gh run list
+gh run view --log-failed
+```
+
+Un workflow que falla no deshace tu push: el commit está en GitHub igual. La ✗ es un aviso. En la línea de GitHub viste cómo un ruleset puede exigir que los checks pasen antes de fusionar un PR: ahí la ✗ sí frena.
+
+## Un job que espera a otro
+
+Los jobs corren a la vez, cada uno en su máquina, salvo que uno diga que **necesita** a otro:
+
+```yaml
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npx html-validate *.html
+  publicar:
+    needs: validar          # espera a validar, y solo corre si validar pasó
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Publicando el recetario"
+```
+
+Si `validar` falla, `publicar` no corre. Así no se publica un recetario roto. En la misión lo vas a ver en el andén: la estación de `publicar` queda gris, con la vía punteada.
+
+<Ejercicios>
+  <Opciones
+    id="act-primer-carpeta"
+    pregunta="¿Dónde tiene que estar un workflow para que GitHub lo encuentre?"
+    opciones={['En <code>.github/workflows/</code>, con extensión <code>.yml</code> o <code>.yaml</code>', 'En cualquier carpeta, si termina en <code>.yml</code>', 'En <code>workflows/</code>, en la raíz', 'En la configuración del repositorio, en la web']}
+    correcta={0}
+    explicacion="La carpeta es fija: <code>.github/workflows/</code>. El nombre del archivo lo eliges tú."
+  />
+  <Opciones
+    id="act-primer-checkout"
+    pregunta="El paso <code>npx html-validate *.html</code> dice «No files matching patterns». ¿Qué falta?"
+    opciones={['<code>actions/checkout</code> antes: el runner empieza vacío', 'Hacer <code>git add</code> de los <code>.html</code>', 'Cambiar <code>runs-on</code> a <code>windows-latest</code>', 'Poner el workflow en la rama <code>gh-pages</code>']}
+    correcta={0}
+    explicacion="Cada job corre en una máquina nueva. <code>actions/checkout</code> copia allí los archivos del commit."
+  />
+  <Opciones
+    id="act-primer-needs"
+    pregunta="<code>publicar</code> tiene <code>needs: validar</code> y <code>validar</code> falla. ¿Qué pasa con <code>publicar</code>?"
+    opciones={['No corre: queda como omitido', 'Corre igual, al mismo tiempo', 'Corre después, aunque validar haya fallado', 'Hace fallar el push']}
+    correcta={0}
+    explicacion="<code>needs</code> es «espera a que termine bien». Si el job que necesita falla, este se omite."
+  />
+  <MisionWorkflow
+    id="act-primer-mision"
+    titulo="Que no se publique un recetario roto"
+    enunciado="<p>En GitHub, <code>causa.html</code> tiene un párrafo sin cerrar, y nadie se dio cuenta. Completa el workflow: que el job <code>validar</code> traiga los archivos y revise el HTML, y que un job <code>publicar</code> espere a <code>validar</code>. Haz push y mira en el andén cómo el workflow atrapa el error.</p>"
+    preparacion={[...base,
+      'echo "<p>Causa limeña" > causa.html', 'git add causa.html', 'git commit -m "Agrega la causa limeña"', 'git push',
+    ]}
+    archivo=".github/workflows/revisar.yml"
+    inicio={INICIO}
+    mensaje="Revisa el HTML antes de publicar"
+    objetivos={[
+      { que: 'El workflow corre con cada push a <code>main</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/revisar.yml', evento: 'push', rama: 'main' } },
+      { que: '<code>validar</code> usa <code>actions/checkout</code> y corre <code>npx html-validate</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/revisar.yml', job: 'validar', usa: 'actions/checkout', corre: 'html-validate' } },
+      { que: '<code>publicar</code> necesita a <code>validar</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/revisar.yml', job: 'publicar', needs: 'validar' } },
+      { que: 'En la última ejecución, <code>validar</code> atrapó el error de <code>causa.html</code>', comprobar: { tipo: 'ejecucion', estado: 'falla', job: 'validar' } },
+      { que: '…y <code>publicar</code> no corrió', comprobar: { tipo: 'ejecucion', estado: 'falla', job: 'publicar', jobEstado: 'saltado' } },
+    ]}
+    pista="En <code>validar</code>, dos pasos: <code>- uses: actions/checkout@v5</code> y <code>- run: npx html-validate *.html</code>. Después, al mismo nivel que <code>validar</code>, un job <code>publicar</code> con <code>needs: validar</code>, <code>runs-on</code> y un paso <code>- run: echo …</code>."
+    solucion={SOLUCION}
+    explicacion="El workflow hizo su trabajo: falló <code>validar</code>, y por eso <code>publicar</code> no corrió. En un proyecto real, ahora arreglarías <code>causa.html</code> y harías push otra vez: los dos jobs quedarían en verde."
+  />
+</Ejercicios>

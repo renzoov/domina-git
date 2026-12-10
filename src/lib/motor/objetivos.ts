@@ -1,6 +1,7 @@
 // Objetivos de una misión: condiciones sobre el estado del repositorio simulado.
 // Son datos (no funciones) para poder escribirlos en el MDX y mandarlos al navegador.
 
+import { leerWorkflow } from './actions.ts';
 import { ancestros, buscarServidor, conflictosDePr, diferencias, arbolDeHead, cambiosPreparados, commitDeHead, estadoTrabajo, resolverCommit, type Repo } from './motor.ts';
 
 export type Comprobacion =
@@ -54,7 +55,12 @@ export type Comprobacion =
   /** GitHub tiene la etiqueta (y, si se da, en el commit con ese mensaje, o anotada) */
   | { tipo: 'tag-github'; nombre: string; mensaje?: string; anotada?: boolean }
   /** El PR #n de GitHub está en ese estado (con ese método de fusión, o con o sin conflictos, si se da) */
-  | { tipo: 'pr'; numero: number; estado: 'abierto' | 'fusionado' | 'cerrado'; metodo?: 'merge' | 'squash' | 'rebase'; conflictos?: boolean; base?: string };
+  | { tipo: 'pr'; numero: number; estado: 'abierto' | 'fusionado' | 'cerrado'; metodo?: 'merge' | 'squash' | 'rebase'; conflictos?: boolean; base?: string }
+  /** La última ejecución de GitHub Actions (de ese workflow o evento, si se da) terminó así; con `job`, ese job terminó en `jobEstado` */
+  | { tipo: 'ejecucion'; estado: 'ok' | 'falla'; workflow?: string; evento?: string; job?: string; jobEstado?: 'ok' | 'falla' | 'saltado' }
+  /** El workflow está en la rama por defecto de GitHub, es válido y (si se da) corre con ese evento en esa rama,
+   *  tiene ese job, que necesita a `needs`, usa una acción que empieza con `usa` y corre un comando que contiene `corre` */
+  | { tipo: 'workflow'; archivo: string; evento?: string; rama?: string; job?: string; needs?: string; usa?: string; corre?: string };
 
 export interface Objetivo {
   /** Lo que ve el alumno (HTML simple) */
@@ -187,6 +193,30 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
       if (c.metodo && pr.metodo !== c.metodo) return false;
       if (c.base && pr.base !== c.base) return false;
       return c.conflictos === undefined || (conflictosDePr(srv, pr).length > 0) === c.conflictos;
+    }
+    case 'ejecucion': {
+      const e = [...(github(repo)?.ejecuciones ?? [])].reverse().find((x) => (!c.workflow || x.workflow === c.workflow || x.archivo.endsWith(c.workflow)) && (!c.evento || x.evento === c.evento));
+      if (!e || e.estado !== c.estado) return false;
+      return !c.job || e.jobs.find((j) => j.id === c.job)?.estado === (c.jobEstado ?? c.estado);
+    }
+    case 'workflow': {
+      const srv = github(repo);
+      const defecto = srv?.head.tipo === 'rama' ? srv.head.rama : 'main';
+      const punta = srv?.ramas[defecto];
+      const texto = punta ? srv!.commits[punta].arbol[c.archivo] : undefined;
+      if (texto === undefined) return false;
+      const wf = leerWorkflow(texto, c.archivo).workflow;
+      if (!wf) return false;
+      if (c.evento) {
+        const d = wf.on[c.evento];
+        if (!d) return false;
+        if (c.rama && d.ramas && !d.ramas.includes(c.rama)) return false;
+      }
+      const jobs = c.job ? wf.jobs.filter((j) => j.id === c.job) : wf.jobs;
+      if (!jobs.length) return false;
+      return jobs.some((j) => (!c.needs || j.needs.includes(c.needs))
+        && (!c.usa || j.pasos.some((p) => p.uses?.startsWith(c.usa!)))
+        && (!c.corre || j.pasos.some((p) => p.run?.includes(c.corre!))));
     }
     case 'issue': {
       const i = github(repo)?.issues?.find((x) => x.n === c.numero);

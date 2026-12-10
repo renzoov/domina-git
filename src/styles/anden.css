@@ -125,8 +125,57 @@
 /* Quién escribe en la terminal: Luis o alguien en la web de GitHub */
 .v-prompt.es-luis { color: #D7C2FA; }
 .v-prompt.es-web { color: #D7C2FA; font-family: var(--pixel); font-size: 17px; }
+.v-prompt.es-editor { color: #8FE0BC; font-family: var(--pixel); font-size: 17px; }
 
 @media (max-width: 860px) {
   .v-cuerpo { grid-template-columns: 1fr; }
   .v-grafo { border-right: 0; border-bottom: 2px solid var(--borde); }
 }
+
+/* ── GitHub Actions ── */
+/* ✓ / ✗ de los checks junto a una estación del grafo de GitHub */
+.g-check circle { fill: var(--superficie); stroke-width: 2; }
+.g-check text { font: 700 11px var(--mono); }
+.g-check.es-ok circle { stroke: #45C08A; } .g-check.es-ok text { fill: #45C08A; }
+.g-check.es-falla circle { stroke: #F25F5C; } .g-check.es-falla text { fill: #F25F5C; }
+
+.gh-actions { container-type: inline-size; }
+.ac-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 4px; }
+.ac-cab b { color: var(--texto); font-weight: 600; }
+.ac-estado { font: 400 16px/1 var(--pixel); letter-spacing: .04em; padding: 3px 7px; border-radius: 4px; }
+.ac-estado.es-ok { background: rgba(69, 192, 138, .18); color: #8FE0BC; }
+.ac-estado.es-falla { background: rgba(242, 95, 92, .18); color: #FFA9A7; }
+.ac-meta-t { font-size: 12px; color: var(--tenue); }
+.ac-lineas svg { display: block; width: 100%; max-width: var(--vb); height: auto; }
+.ac-linea.es-vertical { display: none; margin: 0 auto; max-width: min(100%, var(--vb)); }
+@container (max-width: 460px) {
+  .ac-linea.es-horizontal { display: none; }
+  .ac-linea.es-vertical { display: block; }
+}
+.ac-via { stroke: #45C08A; stroke-width: 7; stroke-linecap: round; }
+.ac-via.es-muerta { stroke: var(--borde-2); stroke-dasharray: 9 8; }
+.ac-evento { fill: var(--hondo); stroke: #45C08A; stroke-width: 2; }
+.ac-evento-texto { font: 600 13px var(--mono); fill: #45C08A; }
+.ac-job circle { fill: var(--superficie); stroke-width: 5; }
+.ac-job.es-saltado circle { fill: var(--fondo); stroke-width: 3; stroke-dasharray: 4 3; }
+.ac-simbolo { font: 700 17px var(--mono); }
+.ac-nombre { font: 600 13px var(--mono); fill: var(--texto); }
+.ac-job.es-saltado .ac-nombre { fill: var(--tenue); font-weight: 400; }
+.ac-meta { font: 400 11px var(--mono); fill: var(--tenue); }
+.ac-job-titulo { margin: 6px 0 4px; font: 400 17px/1 var(--pixel); color: var(--texto); letter-spacing: .03em; }
+.ac-pasos { gap: 2px !important; }
+.ac-paso { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 2px 8px; border-radius: 6px; }
+.ac-p-i { font-weight: 700; text-align: center; }
+.ac-paso.es-ok .ac-p-i { color: #45C08A; }
+.ac-paso.es-falla { background: rgba(242, 95, 92, .1); outline: 1px solid rgba(242, 95, 92, .4); }
+.ac-paso.es-falla .ac-p-i { color: #F25F5C; }
+.ac-paso.es-saltado { color: var(--tenue); }
+.ac-p-n { min-width: 0; overflow-wrap: anywhere; }
+.ac-p-t { font-size: 11px; color: var(--tenue); }
+.ac-log { margin: 6px 0 2px; padding: 8px 10px; background: var(--hondo); border: 1px solid var(--borde); border-radius: 8px; font: 400 12px/1.5 var(--mono); color: var(--cuerpo); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-l-mal { color: #FFA9A7; }
+.ac-l-run { color: var(--tenue); }
+.ac-anteriores li { display: block; font-size: 12px; color: var(--cuerpo); }
+.ac-ant.es-ok > span:first-child { color: #45C08A; }
+.ac-ant.es-falla > span:first-child { color: #F25F5C; }
+.ac-ant-meta { color: var(--tenue); }
