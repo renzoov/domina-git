@@ -1,0 +1,137 @@
+---
+titulo: 'Artefactos y caché'
+bloque: actions
+seccion: datos-y-secretos
+tema: artefactos
+minutos: 12
+resumen: 'Cómo pasar archivos de un job a otro (y bajarlos después) con upload-artifact y download-artifact, y cómo acelerar las instalaciones con la caché de setup-node o actions/cache. Cuándo usar cada uno.'
+intro: 'Cada job corre en una máquina nueva y vacía. Si <code>construir</code> arma el sitio en <code>dist/</code>, el job <code>publicar</code> no lo ve: está en otra máquina. Para llevar archivos de un lado a otro están los <b>artefactos</b>. Y para no bajar las mismas dependencias en cada ejecución, la <b>caché</b>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Debajo del gráfico de la ejecución aparece el artefacto <code>sitio</code>, que sube <code>construir</code> y baja <code>publicar</code>. En la segunda ejecución, mira el log de <code>setup-node</code>: la caché ya existía.'
+comandos:
+  - comando: gh run download
+    que: 'Baja los artefactos de una ejecución a tu computadora.'
+sintomas:
+  - sintoma: 'El segundo job no encuentra los archivos del primero'
+    solucion: 'Cada job es una máquina distinta. Súbelos con <code>actions/upload-artifact</code> en el primero y bájalos con <code>actions/download-artifact</code> en el segundo, que además tiene que tener <code>needs</code> al primero.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conNpm, ARTEFACTOS, ARTEFACTOS_INICIO, ARTEFACTOS_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-artefactos"
+  preparacion={conNpm}
+  inicio="Ana quiere separar construir y publicar en dos jobs."
+  pasos={[
+    { cmd: `editor: .github/workflows/publicar.yml\n${ARTEFACTOS}`, texto: '<code>construir</code> sube <code>dist</code> como artefacto <code>sitio</code>; <code>publicar</code> lo baja. Y <code>setup-node</code> guarda en caché lo que baja npm.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Construye y publica en dos jobs"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Primera vez: no hay caché, se guarda al final. El artefacto <code>sitio</code> queda en la ejecución.' },
+    { cmd: 'echo "<p>Lomo saltado</p>" > lomo.html', texto: 'Una receta nueva…' },
+    { cmd: 'git add lomo.html', texto: '…preparada…' },
+    { cmd: 'git commit -m "Agrega el lomo saltado"', texto: '…y confirmada.' },
+    { cmd: 'git push', texto: 'Segunda vez: <code>package-lock.json</code> no cambió, así que la caché se reutiliza.' },
+    { cmd: 'gh run download', texto: 'Ana baja el artefacto a su computadora para revisarlo.' },
+  ]}
+/>
+
+## Artefactos
+
+```yaml
+  construir:
+    steps:
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sitio
+          path: dist
+
+  publicar:
+    needs: construir
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: sitio
+```
+
+- Un artefacto queda guardado con la ejecución (90 días, o menos si lo configuras con `retention-days`). Lo puedes bajar desde la página de la ejecución o con `gh run download`.
+- Sirve para pasar archivos entre jobs y para **guardar resultados**: el sitio armado, un informe de pruebas, capturas de un error.
+
+## Caché
+
+Para lo que se puede volver a bajar pero tarda (las dependencias de npm), usa la caché. Con `setup-node` es una línea:
+
+```yaml
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+```
+
+Para cualquier otra cosa, `actions/cache` con una **clave**:
+
+```yaml
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+```
+
+Si la clave existe, restaura la carpeta; si no, la guarda al terminar el job. Con `hashFiles`, la clave cambia cuando cambia el lockfile: dependencias nuevas, caché nueva.
+
+| Aspecto | Artefacto | Caché |
+| --- | --- | --- |
+| Para | Resultados: lo que quieres ver o publicar | Acelerar: lo que podrías volver a bajar |
+| Entre | Jobs de la misma ejecución, y tú | Ejecuciones distintas |
+| Si se pierde | Pierdes el resultado | Solo tarda más |
+
+<Nota titulo="Nunca guardes secrets en un artefacto">
+Cualquiera con acceso de lectura al repositorio puede bajar los artefactos. En un repositorio público, eso es todo el mundo.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-art-por-que"
+    pregunta="¿Por qué <code>publicar</code> no ve la carpeta <code>dist</code> que armó <code>construir</code>?"
+    opciones={['Cada job corre en una máquina nueva', 'Porque dist está en el .gitignore', 'Porque falta un checkout', 'Porque los jobs corren en paralelo']}
+    correcta={0}
+    explicacion="Lo que un job crea muere con su máquina, salvo que lo subas como artefacto."
+  />
+  <Opciones
+    id="act-art-cual"
+    pregunta="Las dependencias de npm, ¿artefacto o caché?"
+    opciones={['Caché: se pueden volver a bajar; solo quieres que sea más rápido', 'Artefacto: hay que guardarlas', 'Ninguno: van en el repositorio', 'Las dos']}
+    correcta={0}
+    explicacion="La caché acelera entre ejecuciones; el artefacto guarda un resultado."
+  />
+  <Opciones
+    id="act-art-clave"
+    pregunta="¿Para qué sirve <code>hashFiles('package-lock.json')</code> en la clave de la caché?"
+    opciones={['Para que la caché cambie cuando cambian las dependencias', 'Para cifrar la caché', 'Para que la caché nunca cambie', 'Para bajar el lockfile']}
+    correcta={0}
+    explicacion="Mismo lockfile, misma clave, misma caché."
+  />
+  <MisionWorkflow
+    id="act-art-mision"
+    titulo="Del job que construye al que publica"
+    enunciado="<p>El job <code>publicar</code> no encuentra el sitio que armó <code>construir</code>. Completa los dos comentarios: en <code>construir</code>, sube la carpeta <code>dist</code> como artefacto llamado <code>sitio</code>; en <code>publicar</code>, bájalo. El <code>ls</code> del final tiene que mostrar los archivos del sitio.</p>"
+    preparacion={[...conNpm, ...subirWorkflow('publicar.yml', ARTEFACTOS_INICIO)]}
+    archivo=".github/workflows/publicar.yml"
+    inicio={ARTEFACTOS_INICIO}
+    mensaje="Pasa el sitio de un job a otro"
+    objetivos={[
+      { que: '<code>construir</code> sube un artefacto', comprobar: { tipo: 'workflow', archivo: '.github/workflows/publicar.yml', job: 'construir', usa: 'actions/upload-artifact' } },
+      { que: '<code>publicar</code> lo baja', comprobar: { tipo: 'workflow', archivo: '.github/workflows/publicar.yml', job: 'publicar', usa: 'actions/download-artifact' } },
+      { que: 'La ejecución tiene el artefacto <code>sitio</code>', comprobar: { tipo: 'ejecucion', estado: 'ok', artefacto: 'sitio' } },
+      { que: 'En <code>publicar</code>, <code>ls</code> muestra <code>index.html</code>', comprobar: { tipo: 'ejecucion', job: 'publicar', log: 'index.html' } },
+    ]}
+    pista="<code>- uses: actions/upload-artifact@v4</code> con <code>with:</code> → <code>name: sitio</code> y <code>path: dist</code>. En <code>publicar</code>: <code>- uses: actions/download-artifact@v5</code> con <code>name: sitio</code>."
+    solucion={ARTEFACTOS_SOLUCION}
+    explicacion="El artefacto es el puente entre dos máquinas. Y queda guardado: puedes bajarlo con <code>gh run download</code>."
+  />
+</Ejercicios>

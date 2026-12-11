@@ -1,0 +1,129 @@
+---
+titulo: 'Matrices'
+bloque: actions
+seccion: disparadores
+tema: matrices
+minutos: 12
+resumen: 'Cómo correr el mismo job con varias combinaciones (versiones de Node, sistemas operativos) usando strategy.matrix. Cómo leer los valores con matrix, agregar o quitar combinaciones con include y exclude, y qué hace fail-fast cuando una falla.'
+intro: 'El recetario dice en su <code>package.json</code> que funciona con Node 20 o más nuevo. ¿Funciona de verdad en 20, en 22 y en 24? Podrías copiar el job tres veces, cambiando un número. Una <b>matriz</b> hace eso por ti: un job, varias combinaciones, todas a la vez.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Un solo job, <code>probar</code>, se convierte en varias estaciones, una por versión de Node, en la misma columna: corren a la vez. Mira qué pasa con las demás cuando una falla, con y sin <code>fail-fast</code>.'
+sintomas:
+  - sintoma: 'Una combinación falló y las otras aparecen canceladas'
+    solucion: 'Es <code>fail-fast</code>, que viene activado: cuando una combinación falla, GitHub cancela las que siguen corriendo. Para ver el resultado de todas, agrega <code>fail-fast: false</code> dentro de <code>strategy</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conNpm, MATRIZ, MATRIZ_SIN_FAILFAST, MATRIZ_BUENA, MATRIZ_INICIO, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-matrices"
+  preparacion={conNpm}
+  inicio="El <code>package.json</code> del recetario pide Node 20 o más (<code>engines</code>), y <code>.npmrc</code> hace que npm lo exija. Ana quiere probar varias versiones."
+  pasos={[
+    { cmd: `editor: .github/workflows/ci.yml\n${MATRIZ}`, texto: 'Una matriz con tres versiones: 18, 20 y 22. El paso <code>setup-node</code> instala la que toca con <code>${{ matrix.node }}</code>.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Prueba con tres versiones de Node"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Tres estaciones. La de Node 18 falla en <code>npm ci</code> (<i>EBADENGINE</i>: el proyecto pide 20 o más) y GitHub <b>cancela</b> las otras dos: es <code>fail-fast</code>.' },
+    { cmd: `editor: .github/workflows/ci.yml\n${MATRIZ_SIN_FAILFAST}`, texto: 'Con <code>fail-fast: false</code>, cada combinación termina por su cuenta.' },
+    { cmd: 'git commit -am "Ve el resultado de todas las versiones"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Ahora se ve todo: 18 falla, 20 y 22 pasan.' },
+    { cmd: `editor: .github/workflows/ci.yml\n${MATRIZ_BUENA}`, texto: 'Node 18 ya no tiene soporte: Ana prueba las versiones que de verdad importan.' },
+    { cmd: 'git commit -am "Prueba con Node 20, 22 y 24"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Tres en verde.' },
+  ]}
+/>
+
+## strategy.matrix
+
+```yaml
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+```
+
+`node` es un nombre que eliges tú. GitHub crea un job por cada valor, y dentro del job lo lees con `${{ matrix.node }}`. Los jobs se llaman `probar (20)`, `probar (22)` y `probar (24)`.
+
+Con dos variables, se prueban **todas las combinaciones**:
+
+```yaml
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}     # 2 × 2 = 4 jobs
+```
+
+## Agregar y quitar combinaciones
+
+```yaml
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+        exclude:
+          - os: windows-latest
+            node: 22              # esta combinación no
+        include:
+          - os: macos-latest
+            node: 24              # y esta, de más
+```
+
+## fail-fast y max-parallel
+
+- **`fail-fast`** (activado si no dices nada): si una combinación falla, se cancelan las que siguen corriendo. Ahorra minutos, pero no te deja ver si el error es de una sola versión. Con `fail-fast: false`, todas terminan.
+- **`max-parallel`**: cuántas combinaciones corren a la vez como máximo.
+
+<Nota titulo="Cada combinación cuesta minutos">
+Una matriz de 3 sistemas × 4 versiones son 12 jobs en cada push. Y los minutos en Windows y macOS cuentan más que en Linux en los repositorios privados. Prueba lo que de verdad usan tus usuarios.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-mat-cuantos"
+    pregunta="Una matriz tiene <code>os: [ubuntu-latest, windows-latest]</code> y <code>node: [20, 22, 24]</code>. ¿Cuántos jobs crea?"
+    opciones={['6', '5', '2', '3']}
+    correcta={0}
+    explicacion="Todas las combinaciones: 2 × 3."
+  />
+  <Opciones
+    id="act-mat-leer"
+    pregunta="Dentro del job, ¿cómo lees la versión de Node de la combinación actual?"
+    opciones={['<code>${{ matrix.node }}</code>', '<code>${{ strategy.node }}</code>', '<code>$NODE</code>', '<code>${{ env.matrix }}</code>']}
+    correcta={0}
+    explicacion="El contexto <code>matrix</code> tiene los valores de la combinación que está corriendo."
+  />
+  <Opciones
+    id="act-mat-failfast"
+    pregunta="Con <code>fail-fast</code> activado, la combinación de Node 20 falla. ¿Qué pasa con las otras?"
+    opciones={['GitHub cancela las que siguen corriendo', 'Siguen y terminan normalmente', 'Vuelven a empezar con Node 20', 'Todas pasan a fallar']}
+    correcta={0}
+    explicacion="Para que terminen todas, <code>fail-fast: false</code>."
+  />
+  <MisionWorkflow
+    id="act-mat-mision"
+    titulo="Tres versiones de Node"
+    enunciado="<p>El CI prueba solo con Node 22. Conviértelo en una matriz que pruebe con <b>Node 20, 22 y 24</b>, y haz push. Las tres combinaciones tienen que pasar.</p>"
+    preparacion={[...conNpm, ...subirWorkflow('ci.yml', MATRIZ_INICIO)]}
+    archivo=".github/workflows/ci.yml"
+    inicio={MATRIZ_INICIO}
+    mensaje="Prueba con Node 20, 22 y 24"
+    objetivos={[
+      { que: '<code>probar</code> tiene una matriz con la variable <code>node</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'probar', matriz: 'node' } },
+      { que: 'Corrieron tres combinaciones', comprobar: { tipo: 'ejecucion', job: 'probar', combinaciones: 3 } },
+      { que: 'Las tres pasaron, cada una con su versión de Node', comprobar: { tipo: 'ejecucion', estado: 'ok', job: 'probar', jobEstado: 'ok', log: 'node: v24' } },
+    ]}
+    pista="Debajo de <code>runs-on</code>: <code>strategy:</code> → <code>matrix:</code> → <code>node: [20, 22, 24]</code>. Y en <code>setup-node</code>, <code>node-version: ${{ matrix.node }}</code>."
+    solucion={MATRIZ_BUENA}
+    explicacion="Un job, tres combinaciones en paralelo. Si mañana sale Node 26, agregas un número."
+  />
+</Ejercicios>

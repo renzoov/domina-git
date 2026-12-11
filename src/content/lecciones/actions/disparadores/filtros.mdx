@@ -1,0 +1,139 @@
+---
+titulo: 'Filtros por rama y por ruta'
+bloque: actions
+seccion: disparadores
+tema: filtros
+minutos: 11
+resumen: 'Cómo limitar cuándo corre un workflow: branches y branches-ignore para las ramas, paths y paths-ignore para los archivos que cambiaron, tags para las etiquetas. Los comodines * y ** y las excepciones con !.'
+intro: 'Revisar el HTML cuando alguien corrige una coma del README es gastar minutos de máquina (y hacer esperar a quien lo subió). Los filtros dicen, dentro de cada evento, qué ramas y qué archivos importan.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El workflow solo mira los <code>.html</code>. Cuenta las ejecuciones de la sección Actions: el cambio en el README no agrega ninguna; la receta nueva, sí.'
+sintomas:
+  - sintoma: 'Agregué paths y ahora mi workflow nunca corre'
+    solucion: 'Los patrones son relativos a la raíz del repositorio y distinguen mayúsculas. <code>*.html</code> solo encaja con archivos de la raíz; para cualquier carpeta, usa <code>**.html</code> o <code>**/*.html</code>. Y si el patrón empieza con <code>*</code>, ponlo entre comillas.'
+  - sintoma: 'Un check obligatorio quedó «esperando» en mi PR'
+    solucion: 'Si un workflow requerido por un ruleset no corrió por sus filtros, el PR espera para siempre un check que no va a llegar. Para los checks obligatorios, no uses <code>paths</code>: decide dentro del workflow, con <code>if</code>, qué pasos saltar.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, recetario, FILTROS, FILTROS_INICIO, FILTROS_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-filtros"
+  preparacion={[...recetario, ...subirWorkflow('revisar.yml', FILTROS, 'Revisa el HTML solo si cambia')]}
+  inicio="El workflow corre con los push a <code>main</code>, pero solo si cambió algún <code>.html</code>."
+  pasos={[
+    { cmd: 'echo "# Recetario de Ana" > README.md', texto: 'Ana corrige el README.' },
+    { cmd: 'git commit -am "Mejora el README"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Push a <code>main</code>… y nada en Actions: ningún archivo cambiado encaja con <code>**.html</code>.' },
+    { cmd: 'echo "<p>Lomo saltado</p>" > lomo.html', texto: 'Ahora, una receta.' },
+    { cmd: 'git add lomo.html', texto: 'La prepara.' },
+    { cmd: 'git commit -m "Agrega el lomo saltado"', texto: 'La confirma.' },
+    { cmd: 'git push', texto: 'Cambió un <code>.html</code>: corre.' },
+  ]}
+/>
+
+## Ramas
+
+```yaml
+on:
+  push:
+    branches:
+      - main
+      - 'release/**'       # release/1.0, release/2026/12…
+  pull_request:
+    branches: [main]       # PR que apuntan a main
+```
+
+- **`branches`**: solo esas ramas. En `pull_request` es la rama **base** (a la que apunta el PR), no la tuya.
+- **`branches-ignore`**: todas menos esas. No se pueden usar las dos en el mismo evento; para excepciones, usa `!`:
+
+```yaml
+    branches:
+      - 'release/**'
+      - '!release/**-beta'   # menos las beta
+```
+
+## Rutas
+
+```yaml
+on:
+  push:
+    paths:
+      - '**.html'
+      - 'estilos/**'
+```
+
+- **`paths`**: corre si **al menos un** archivo cambiado encaja.
+- **`paths-ignore`**: no corre si **todos** los cambiados encajan. Por ejemplo, ignorar la documentación:
+
+```yaml
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+```
+
+## Los comodines
+
+| Patrón | Encaja con | No encaja con |
+| --- | --- | --- |
+| `*.html` | `index.html` | `postres/suspiro.html` |
+| `**.html` | `index.html`, `postres/suspiro.html` | `estilos.css` |
+| `docs/*` | `docs/guia.md` | `docs/api/x.md` |
+| `docs/**` | todo lo que está dentro de `docs/` | `README.md` |
+
+`*` no cruza carpetas; `**` sí. Cuando el patrón empieza con `*` o `!`, ponlo entre comillas: YAML les da otro significado a esos caracteres al principio.
+
+<Nota titulo="Etiquetas">
+Con <code>tags</code>, el workflow corre cuando subes una etiqueta: <code>tags: ['v*']</code> corre con <code>git push origin v1.3.0</code>. Es la forma típica de disparar una publicación de versión.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-fil-branches-pr"
+    pregunta="En <code>pull_request</code>, ¿a qué rama se refiere <code>branches: [main]</code>?"
+    opciones={['A la rama base: los PR que apuntan a main', 'A la rama del PR, si se llama main', 'A todas las ramas menos main', 'A la rama por defecto del fork']}
+    correcta={0}
+    explicacion="En los PR, el filtro de ramas mira hacia dónde va el PR."
+  />
+  <Opciones
+    id="act-fil-glob"
+    pregunta="¿Con qué archivo encaja <code>'*.html'</code>?"
+    opciones={['<code>index.html</code>', '<code>postres/suspiro.html</code>', 'Con los dos', 'Con ninguno']}
+    correcta={0}
+    explicacion="Un solo <code>*</code> no cruza carpetas. Para cualquier carpeta: <code>**.html</code>."
+  />
+  <Opciones
+    id="act-fil-ignore"
+    pregunta="Con <code>paths-ignore: ['**.md']</code>, un push cambia <code>README.md</code> y <code>index.html</code>. ¿Corre?"
+    opciones={['Sí: no todos los archivos cambiados son .md', 'No: uno de los cambiados es .md', 'Solo para index.html', 'Depende de la rama']}
+    correcta={0}
+    explicacion="<code>paths-ignore</code> solo evita la ejecución si <b>todos</b> los archivos cambiados encajan."
+  />
+  <MisionWorkflow
+    id="act-fil-mision"
+    titulo="Que el README no gaste minutos"
+    enunciado="<p>El workflow revisa el HTML con cada push a <code>main</code>, aunque solo cambie el README. Agrégale un filtro por ruta para que solo corra cuando cambia algún <code>.html</code>. Haz push y <b>después</b> pulsa los botones: Luis va a editar el README y a agregar una receta desde la web.</p>"
+    preparacion={[...recetario, ...subirWorkflow('revisar.yml', FILTROS_INICIO)]}
+    archivo=".github/workflows/revisar.yml"
+    inicio={FILTROS_INICIO}
+    mensaje="Revisa el HTML solo si cambia"
+    botones={[
+      { texto: 'Luis edita el README', cmd: `github: edit ${URL} README.md "# Recetario de Ana y Luis" -m "Actualiza el README" --autor luis` },
+      { texto: 'Luis agrega una receta', cmd: `github: edit ${URL} aji.html "<p>Ají de gallina</p>" -m "Agrega el ají de gallina" --autor luis` },
+    ]}
+    pulsar={['Luis edita el README', 'Luis agrega una receta']}
+    objetivos={[
+      { que: 'El push a <code>main</code> tiene un filtro por ruta', comprobar: { tipo: 'workflow', archivo: '.github/workflows/revisar.yml', evento: 'push', rama: 'main', rutas: '*' } },
+      { que: 'El cambio de Luis en el README no disparó el workflow', comprobar: { tipo: 'ejecuciones', mensaje: 'Actualiza el README', total: 0, conCommit: true } },
+      { que: 'La receta de Luis sí lo disparó, y pasó', comprobar: { tipo: 'ejecucion', mensaje: 'Agrega el ají de gallina', estado: 'ok' } },
+    ]}
+    pista="Dentro de <code>push</code>, debajo de <code>branches</code>: <code>paths:</code> y en la línea siguiente <code>- '**.html'</code>. Si ya pulsaste los botones antes del filtro, usa «Empezar de nuevo»."
+    solucion={FILTROS_SOLUCION}
+    explicacion="Con <code>paths</code>, GitHub mira qué archivos cambió el push antes de decidir. También podías usar <code>paths-ignore: ['**.md']</code>: el resultado, en este caso, es el mismo."
+  />
+</Ejercicios>

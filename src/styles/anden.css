@@ -159,6 +159,7 @@
 .ac-job circle { fill: var(--superficie); stroke-width: 5; }
 .ac-job.es-saltado circle { fill: var(--fondo); stroke-width: 3; stroke-dasharray: 4 3; }
 .ac-simbolo { font: 700 17px var(--mono); }
+.ac-nombre, .ac-meta { paint-order: stroke; stroke: var(--superficie); stroke-width: 4px; stroke-linejoin: round; }
 .ac-nombre { font: 600 13px var(--mono); fill: var(--texto); }
 .ac-job.es-saltado .ac-nombre { fill: var(--tenue); font-weight: 400; }
 .ac-meta { font: 400 11px var(--mono); fill: var(--tenue); }
@@ -179,3 +180,13 @@
 .ac-ant.es-ok > span:first-child { color: #45C08A; }
 .ac-ant.es-falla > span:first-child { color: #F25F5C; }
 .ac-ant-meta { color: var(--tenue); }
+.ac-estado.es-cancelado { background: rgba(156, 161, 170, .16); color: var(--cuerpo); }
+.ac-job.es-cancelado circle { fill: var(--fondo); stroke-width: 3; }
+.ac-job.es-cancelado .ac-nombre { fill: var(--cuerpo); font-weight: 400; }
+.ac-entradas { margin: 6px 0 2px; font-size: 12px; color: var(--cuerpo); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.ac-entradas code { font-size: 12px; }
+.ac-resumen { margin: 8px 0 2px; padding: 6px 10px; border-left: 3px solid #45C08A; background: rgba(69, 192, 138, .06); font-size: 13px; }
+.ac-resumen p { margin: 0 0 2px; color: var(--cuerpo); }
+.ac-resumen .ac-resumen-t { font: 400 15px/1 var(--pixel); color: #8FE0BC; letter-spacing: .03em; margin-bottom: 4px; }
+.ac-candado { width: 16px; text-align: center; flex: none; }
+.ac-ant.es-cancelado > span:first-child { color: var(--tenue); }

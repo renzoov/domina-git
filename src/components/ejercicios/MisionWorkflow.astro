@@ -27,8 +27,12 @@ interface Props {
   /** El workflow que resuelve la misión: se sube al compilar para comprobarla */
   solucion: string;
   explicacion: string;
+  /** Botones que imitan la web de GitHub (Run workflow, que llegue la hora de un cron…): cada uno ejecuta su comando */
+  botones?: { texto: string; cmd: string | string[] }[];
+  /** Los botones que la solución pulsa después del push, por su texto */
+  pulsar?: string[];
 }
-const { id, titulo, enunciado, preparacion, archivo, inicio, mensaje, objetivos, pista, solucion, explicacion } = Astro.props;
+const { id, titulo, enunciado, preparacion, archivo, inicio, mensaje, objetivos, pista, solucion, explicacion, botones = [], pulsar = [] } = Astro.props;
 
 
 let inicial: Repo = repoVacio();
@@ -40,13 +44,23 @@ for (const linea of preparacion) {
 if (!repoDeGithub(inicial)) throw new Error(`Misión «${id}»: la preparación tiene que dejar el repositorio en GitHub`);
 const problemas = leerWorkflow(solucion, archivo).problemas;
 if (problemas.length) throw new Error(`Misión «${id}»: la solución tiene errores: línea ${problemas[0].linea}: ${problemas[0].mensaje}`);
-const final = subirArchivo(inicial, archivo, solucion, mensaje);
-if (final.error) throw new Error(`Misión «${id}»: falló el push de la solución: ${final.salida}`);
-const alFinal = evaluar(final.repo, objetivos);
+const subida = subirArchivo(inicial, archivo, solucion, mensaje);
+if (subida.error) throw new Error(`Misión «${id}»: falló el push de la solución: ${subida.salida}`);
+let final = subida.repo;
+for (const texto of pulsar) {
+  const b = botones.find((x) => x.texto === texto);
+  if (!b) throw new Error(`Misión «${id}»: no hay un botón «${texto}»`);
+  for (const cmd of [b.cmd].flat()) {
+    const r = ejecutar(final, cmd);
+    if (r.error) throw new Error(`Misión «${id}»: falló el botón «${texto}» en «${cmd}»: ${r.salida}`);
+    final = r.repo;
+  }
+}
+const alFinal = evaluar(final, objetivos);
 if (alFinal.some((ok) => !ok)) throw new Error(`Misión «${id}»: la solución no cumple «${objetivos[alFinal.indexOf(false)].que}»`);
 if (evaluar(subirArchivo(inicial, archivo, inicio, mensaje).repo, objetivos).every(Boolean)) throw new Error(`Misión «${id}»: el workflow inicial ya la cumple`);
 
-const datos = JSON.stringify({ inicial, archivo, objetivos: objetivos.map((o) => o.comprobar) }).replace(/</g, '\\u003c');
+const datos = JSON.stringify({ inicial, archivo, objetivos: objetivos.map((o) => o.comprobar), botones: botones.map((b) => [b.cmd].flat()) }).replace(/</g, '\\u003c');
 const urlGh = repoDeGithub(inicial)!.url.replace(/^https?:\/\//, '');
 const lineas = inicio.split('\n').length;
 ---
@@ -78,6 +92,13 @@ const lineas = inicio.split('\n').length;
     <pre class="m-salida wf-salida" data-salida aria-live="polite" hidden></pre>
   </div>
 
+  {botones.length > 0 && (
+    <div class="wf-botones" role="group" aria-label="En la web de GitHub">
+      <span class="wf-botones-t">En github.com:</span>
+      {botones.map((b, i) => <button type="button" class="wf-web" data-boton={i}>{b.texto}</button>)}
+    </div>
+  )}
+
   <div class="viz m-anden es-doble wf-anden">
     <div class="v-github">
       <p class="gh-barra"><span class="gh-titulo">GitHub</span> <span class="gh-url">{urlGh}</span></p>
@@ -94,6 +115,7 @@ const lineas = inicio.split('\n').length;
   <div class="m-solucion" data-solucion hidden>
     <p>Una forma de resolverla (hay otras):</p>
     <pre>{solucion}</pre>
+    {pulsar.length > 0 && <p>Después del push: {pulsar.map((t) => `«${t}»`).join(', luego ')}.</p>}
   </div>
   <div class="ej-resultado" data-resultado aria-live="polite" hidden>
     <p class="ej-veredicto" data-veredicto></p>
@@ -126,6 +148,11 @@ const lineas = inicio.split('\n').length;
   .wf-push input { flex: 1 1 14em; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--borde-2); border-radius: 6px; background: var(--fondo); color: var(--texto); font: 400 14px var(--mono); }
   .wf-push input:focus { outline: 2px solid var(--main); outline-offset: 1px; }
   .wf-salida { margin: 0; padding: 8px 12px; border-top: 1px solid var(--borde); font-size: 12px; font-family: var(--mono); }
+  .wf-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+  .wf-botones-t { font: 400 17px/1 var(--pixel); color: #D7C2FA; letter-spacing: .03em; }
+  .wf-web { height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #3FB950; background: #238636; color: #fff; font: 600 13px var(--sans, inherit); cursor: pointer; }
+  .wf-web:hover { background: #1A7F37; }
+  .wf-web:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
   .wf-anden .v-github { border-bottom: 0; }
   .wf-anden .gh-grafo { min-height: 120px; }
 </style>

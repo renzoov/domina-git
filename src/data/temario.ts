@@ -149,7 +149,7 @@ export const BLOQUES: Bloque[] = [
     ],
   },
   {
-    slug: 'actions', titulo: 'Actions', color: '#45C08A', disponible: false,
+    slug: 'actions', titulo: 'Actions', color: '#45C08A', disponible: true,
     recorrido: 'de tu primer workflow a publicar tu proyecto solo', secciones: [
       { n: 16, slug: 'fundamentos', titulo: 'Fundamentos de Actions', lecciones: [
         { slug: 'que-es-ci-cd', titulo: 'Qué son CI/CD y GitHub Actions' },
@@ -158,8 +158,20 @@ export const BLOQUES: Bloque[] = [
         { slug: 'marketplace', titulo: 'Acciones del Marketplace (fijadas por SHA)' },
         { slug: 'logs', titulo: 'Leer logs y depurar' },
       ] },
-      { n: 17, slug: 'disparadores', titulo: 'Disparadores y control', lecciones: [] },
-      { n: 18, slug: 'datos-y-secretos', titulo: 'Datos y secretos', lecciones: [] },
+      { n: 17, slug: 'disparadores', titulo: 'Disparadores y control', lecciones: [
+        { slug: 'eventos', titulo: 'Eventos: push, pull_request, schedule y workflow_dispatch' },
+        { slug: 'filtros', titulo: 'Filtros por rama y por ruta' },
+        { slug: 'condiciones', titulo: 'Condiciones con if' },
+        { slug: 'matrices', titulo: 'Matrices' },
+        { slug: 'concurrencia', titulo: 'Concurrencia' },
+      ] },
+      { n: 18, slug: 'datos-y-secretos', titulo: 'Datos y secretos', lecciones: [
+        { slug: 'contextos', titulo: 'Contextos y variables' },
+        { slug: 'secrets', titulo: 'Secrets y variables de configuración' },
+        { slug: 'permisos', titulo: 'Permisos y GITHUB_TOKEN' },
+        { slug: 'artefactos', titulo: 'Artefactos y caché' },
+        { slug: 'salidas', titulo: 'Salidas entre pasos y jobs' },
+      ] },
       { n: 19, slug: 'integracion-continua', titulo: 'Integración continua', lecciones: [] },
       { n: 20, slug: 'despliegue-continuo', titulo: 'Despliegue continuo', lecciones: [] },
       { n: 21, slug: 'mas-alla', titulo: 'Más allá', opcional: true, lecciones: [] },

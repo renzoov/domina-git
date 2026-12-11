@@ -1,0 +1,138 @@
+---
+titulo: 'Contextos y variables'
+bloque: actions
+seccion: datos-y-secretos
+tema: contextos
+minutos: 13
+resumen: 'De dónde saca un workflow sus datos: los contextos (github, env, vars, secrets, matrix, steps, needs, inputs, runner) que se leen con ${{ }}, y las variables de entorno que se leen con $NOMBRE. Variables en tres niveles, las que pone GitHub y cómo pasar una variable al paso siguiente con $GITHUB_ENV.'
+intro: 'Un workflow necesita saber cosas: qué commit está probando, quién hizo el push, en qué rama, con qué versión de Node. Esa información llega por dos caminos que se parecen pero no son lo mismo: los <b>contextos</b>, que GitHub resuelve antes de correr, y las <b>variables de entorno</b>, que lee la terminal del runner.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Cada <code>echo</code> muestra un dato de un lugar distinto. Mira el log del último paso de la primera ejecución, y compáralo con el de la segunda, que corre en un PR: <code>github.event_name</code> y <code>github.ref_name</code> cambian.'
+sintomas:
+  - sintoma: 'Mi variable sale vacía en el log'
+    solucion: 'Revisa dónde la definiste: una variable del <code>env</code> de un paso solo existe en ese paso, y una que agregas a <code>$GITHUB_ENV</code> existe desde el paso <b>siguiente</b>. Para un dato de GitHub, usa el contexto (<code>${{ github.actor }}</code>), no una variable que no existe.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { recetario, CONTEXTOS, CONTEXTOS_INICIO, CONTEXTOS_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-contextos"
+  preparacion={recetario}
+  inicio="Un workflow que solo muestra datos: de GitHub, del workflow, del job y de un paso."
+  pasos={[
+    { cmd: `editor: .github/workflows/contextos.yml\n${CONTEXTOS}`, texto: 'Variables en tres niveles (<code>env</code> del workflow, del job y de un paso) y una que se crea en medio, con <code>$GITHUB_ENV</code>.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Muestra los contextos"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Mira el log del último paso, y abajo, los de los anteriores en la sección Actions: <code>push</code> en <code>main</code>, por <code>ana</code>.' },
+    { cmd: 'git switch -c postres', texto: 'Una rama…' },
+    { cmd: 'echo "<p>Suspiro</p>" > suspiro.html', texto: '…con una receta…' },
+    { cmd: 'git add suspiro.html', texto: '…preparada…' },
+    { cmd: 'git commit -m "Agrega el suspiro"', texto: '…y confirmada.' },
+    { cmd: 'git push -u origin postres', texto: 'Un push a <code>postres</code>.' },
+    { cmd: 'gh pr create --fill', texto: 'Y un PR. En esta ejecución, <code>github.event_name</code> es <code>pull_request</code> y <code>github.ref_name</code> es <code>1/merge</code>.' },
+  ]}
+/>
+
+## Dos maneras de leer un dato
+
+```yaml
+      - run: echo "Hola ${{ github.actor }}"   # un contexto: lo resuelve GitHub
+      - run: echo "Hola $GITHUB_ACTOR"         # una variable de entorno: la lee bash
+```
+
+- **`${{ … }}`** es una **expresión**. GitHub la reemplaza por su valor **antes** de mandar el comando al runner. Funciona en cualquier parte del workflow: en `if`, en `with`, en `name`, en `runs-on`.
+- **`$NOMBRE`** es una **variable de entorno** de la terminal. Solo existe dentro de un `run`, y la lee bash (o PowerShell en Windows, con `$env:NOMBRE`).
+
+## Los contextos
+
+| Contexto | Qué tiene | Ejemplo |
+| --- | --- | --- |
+| `github` | El evento, el repositorio, el commit, quién lo disparó | `github.sha`, `github.ref_name`, `github.actor` |
+| `env` | Las variables de `env` | `env.PLATO` |
+| `vars` | Las variables de configuración del repositorio | `vars.CIUDAD` |
+| `secrets` | Los secrets | `secrets.API_KEY` |
+| `inputs` | Las entradas de `workflow_dispatch` | `inputs.motivo` |
+| `matrix` | La combinación actual de una matriz | `matrix.node` |
+| `steps` | Los pasos anteriores del job (con `id`) | `steps.leer.outputs.numero` |
+| `needs` | Los jobs de `needs` | `needs.version.outputs.numero` |
+| `runner` | La máquina | `runner.os` |
+
+Un contexto que no existe es un error al leer el workflow: `${{ secret.API_KEY }}` (sin la s) no corre.
+
+## Variables en tres niveles
+
+```yaml
+env:                 # para todo el workflow
+  SITIO: Recetario de Ana
+jobs:
+  mostrar:
+    env:             # para este job
+      PLATO: ceviche
+    steps:
+      - env:         # solo para este paso
+          PLATO: causa
+        run: echo "$PLATO"   # causa
+```
+
+Si la misma variable está en varios niveles, **gana la más cercana**: la del paso, después la del job, después la del workflow.
+
+GitHub, además, pone sus propias variables en cada runner: `GITHUB_SHA`, `GITHUB_REF_NAME`, `GITHUB_ACTOR`, `GITHUB_REPOSITORY`, `RUNNER_OS`, `CI=true`…
+
+## Una variable para los pasos siguientes
+
+Una variable que defines con `export` en un `run` muere al terminar ese paso. Para que la vean los pasos siguientes, escríbela en el archivo `$GITHUB_ENV`:
+
+```yaml
+      - run: echo "POSTRE=suspiro" >> "$GITHUB_ENV"
+      - run: echo "De postre, $POSTRE"     # suspiro
+```
+
+<Nota tipo="cuidado" titulo="No metas datos del evento directo en un run">
+Textos que escribe otra persona (el título de un PR, el cuerpo de un issue) no van dentro de un <code>run</code> con <code>${'{{'} {'}}'}</code>: GitHub pega el texto tal cual en el comando, y un título como <code>"; rm -rf /; "</code> se ejecutaría. Pásalos por <code>env</code> y léelos como <code>"$TITULO"</code>, entre comillas.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-ctx-diferencia"
+    pregunta="¿Cuál es la diferencia entre <code>${{ github.actor }}</code> y <code>$GITHUB_ACTOR</code> en un <code>run</code>?"
+    opciones={['El primero lo reemplaza GitHub antes de correr; el segundo lo lee la terminal del runner', 'Ninguna: son el mismo texto', 'El primero solo funciona en Windows', 'El segundo solo funciona en un if']}
+    correcta={0}
+    explicacion="El resultado es el mismo, pero el camino no. Las expresiones sirven en todo el workflow; las variables, solo dentro de un run."
+  />
+  <Opciones
+    id="act-ctx-nivel"
+    pregunta="<code>PLATO</code> vale <code>ceviche</code> en el <code>env</code> del job y <code>causa</code> en el <code>env</code> de un paso. ¿Qué muestra <code>echo $PLATO</code> en ese paso?"
+    opciones={['causa', 'ceviche', 'ceviche causa', 'Nada: es un error']}
+    correcta={0}
+    explicacion="Gana la definición más cercana."
+  />
+  <Opciones
+    id="act-ctx-env"
+    pregunta="Un paso hace <code>echo &quot;COLOR=verde&quot; >> &quot;$GITHUB_ENV&quot;</code>. ¿Desde cuándo existe <code>$COLOR</code>?"
+    opciones={['Desde el paso siguiente, en el mismo job', 'Desde ese mismo paso', 'En todos los jobs del workflow', 'Solo en el próximo push']}
+    correcta={0}
+    explicacion="<code>$GITHUB_ENV</code> agrega variables para los pasos que vienen, no para el actual ni para otros jobs."
+  />
+  <MisionWorkflow
+    id="act-ctx-mision"
+    titulo="Quién publicó y qué plato"
+    enunciado="<p>Cambia el workflow para que el job <code>publicar</code>:</p><ul><li>muestre <code>Publicado por</code> + quién hizo el push + <code>en</code> + el nombre de la rama, usando el contexto <code>github</code>;</li><li>tenga una variable <code>PLATO</code> con el valor <code>ceviche</code> a nivel del job, y un paso que muestre <code>Plato del día: </code> + <code>$PLATO</code>.</li></ul>"
+    preparacion={[...recetario, ...subirWorkflow('publicar.yml', CONTEXTOS_INICIO)]}
+    archivo=".github/workflows/publicar.yml"
+    inicio={CONTEXTOS_INICIO}
+    mensaje="Muestra quién publica"
+    objetivos={[
+      { que: 'El log dice <code>Publicado por ana en main</code>', comprobar: { tipo: 'ejecucion', estado: 'ok', log: 'Publicado por ana en main' } },
+      { que: '<code>PLATO</code> está en el <code>env</code> del job', comprobar: { tipo: 'workflow', archivo: '.github/workflows/publicar.yml', contiene: 'PLATO: ceviche' } },
+      { que: 'El log dice <code>Plato del día: ceviche</code>', comprobar: { tipo: 'ejecucion', estado: 'ok', log: 'Plato del día: ceviche' } },
+    ]}
+    pista="<code>${{ github.actor }}</code> y <code>${{ github.ref_name }}</code> dentro del <code>echo</code>. Debajo de <code>runs-on</code>: <code>env:</code> y, más adentro, <code>PLATO: ceviche</code>."
+    solucion={CONTEXTOS_SOLUCION}
+    explicacion="El primer dato viene de GitHub (un contexto); el segundo, de una variable que definiste tú. Los dos terminan en el mismo log."
+  />
+</Ejercicios>

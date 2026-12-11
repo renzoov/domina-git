@@ -1,0 +1,131 @@
+---
+titulo: 'Anatomía de un workflow'
+bloque: actions
+seccion: fundamentos
+tema: anatomia
+minutos: 13
+resumen: 'Las partes de un workflow y cómo se escriben en YAML: name, on, jobs, runs-on, steps, uses y run. Cómo corren los jobs (a la vez, salvo que uno necesite a otro), qué runners hay, y las reglas de YAML que más errores causan.'
+intro: 'Un workflow es un archivo de texto con una forma fija. Una vez que reconoces sus cinco o seis claves, puedes leer casi cualquier workflow que encuentres en GitHub, aunque haga cosas que todavía no conoces.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Este workflow tiene tres jobs. <code>validar</code> y <code>contar</code> no necesitan a nadie: arrancan juntos desde el evento, como dos líneas que salen de la misma estación. <code>avisar</code> espera a los dos.'
+sintomas:
+  - sintoma: 'GitHub dice que mi workflow tiene un error en una línea que parece bien'
+    solucion: 'Mira la sangría de esa línea y de la anterior: en YAML, cuántos espacios hay al principio dice qué va dentro de qué. Usa siempre dos espacios por nivel y nunca tabulaciones. Un editor con soporte para YAML (como VS Code con la extensión de GitHub Actions) marca estos errores antes del push.'
+  - sintoma: 'Mis jobs corren en un orden distinto cada vez'
+    solucion: 'Es normal: los jobs sin <code>needs</code> corren a la vez, en máquinas distintas. Si uno tiene que esperar a otro, agrégale <code>needs: nombre-del-otro</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { recetario, subirWorkflow, ANATOMIA, ANATOMIA_ROTO, ANATOMIA_ARREGLADO } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-anatomia"
+  preparacion={recetario}
+  inicio="El recetario está en GitHub, sin workflows. Ana sube uno con tres jobs."
+  pasos={[
+    { cmd: `editor: .github/workflows/recetario.yml\n${ANATOMIA}`, texto: 'El workflow completo. Léelo de arriba abajo: nombre, cuándo corre y tres jobs.' },
+    { cmd: 'git add .github', texto: 'Lo agrega…' },
+    { cmd: 'git commit -m "Revisa el recetario en cada push"', texto: '…lo confirma…' },
+    { cmd: 'git push', texto: '…y lo sube. <code>validar</code> y <code>contar</code> salen juntos del evento <code>push</code>; <code>avisar</code> corre cuando terminan los dos.' },
+  ]}
+/>
+
+## Las claves de arriba
+
+```yaml
+name: Revisar el recetario     # el nombre en la pestaña Actions (opcional)
+
+on:                            # cuándo corre
+  push:
+    branches: [main]
+
+jobs:                          # qué hace
+  ...
+```
+
+- **`name`**: cómo aparece en la pestaña Actions. Si no lo pones, GitHub muestra la ruta del archivo.
+- **`on`**: el evento (o los eventos) que lo disparan. Lo más simple es `on: push`; con `branches` lo limitas a ciertas ramas. En la sección 17 verás todos los eventos.
+- **`jobs`**: un mapa de jobs. La clave de cada uno (`validar`, `contar`, `avisar`) es su **id**: corto, sin espacios. Para mostrar otro nombre, el job lleva su propio `name`.
+
+## Un job por dentro
+
+```yaml
+  validar:
+    name: Validar HTML           # opcional
+    runs-on: ubuntu-latest       # la máquina
+    steps:                       # los pasos, en orden
+      - name: Traer el código    # opcional: cómo se ve en el log
+        uses: actions/checkout@v5
+      - name: Revisar el HTML
+        run: npx html-validate *.html
+```
+
+- **`runs-on`**: el runner. Los más usados son `ubuntu-latest` (Linux, el más rápido y barato), `windows-latest` y `macos-latest`.
+- **`steps`**: una lista; cada paso empieza con `- `. Los pasos de un job corren **en orden** y en la **misma máquina**: lo que un paso deja en el disco, el siguiente lo ve.
+- Cada paso es **`uses`** (una acción ya escrita por alguien, con su versión después de `@`) o **`run`** (comandos de terminal).
+
+Para varios comandos en un mismo paso, usa `|` y escribe uno por línea, más adentro:
+
+```yaml
+      - run: |
+          echo "Recetas en el repositorio:"
+          ls
+```
+
+## Cómo corren los jobs
+
+Cada job corre en **su propia máquina**, nueva. Por eso:
+
+- Los jobs **sin `needs` corren a la vez**. Es más rápido, pero no comparten archivos: si `contar` necesita el código, hace su propio `actions/checkout`.
+- Con **`needs`**, un job espera a otro (o a una lista: `needs: [validar, contar]`) y solo corre si todos terminaron bien.
+
+<Nota tipo="cuidado" titulo="Las tres reglas de YAML que más fallan">
+1. **Sangría con espacios**, nunca tabulaciones. Dos por nivel es la costumbre.
+2. **Dos puntos y espacio**: `runs-on: ubuntu-latest`. Sin el espacio después de `:`, YAML no lo entiende como clave.
+3. **Las claves se escriben exacto**: `runs-on`, `steps`, `needs`. `run-on` o `step` no dan error de YAML, pero GitHub no las reconoce y el workflow no corre.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-anat-paralelo"
+    pregunta="Un workflow tiene los jobs <code>validar</code> y <code>contar</code>, ninguno con <code>needs</code>. ¿Cómo corren?"
+    opciones={['A la vez, cada uno en su máquina', 'Primero validar y después contar, en la misma máquina', 'En el orden alfabético de sus nombres', 'Solo corre el primero']}
+    correcta={0}
+    explicacion="Sin <code>needs</code>, GitHub los arranca juntos. Cada job tiene su runner."
+  />
+  <Opciones
+    id="act-anat-archivos"
+    pregunta="El paso 1 de un job crea <code>informe.txt</code>. ¿Lo ve el paso 2 del mismo job?"
+    opciones={['Sí: los pasos de un job corren en la misma máquina, en orden', 'No: cada paso tiene su propia máquina', 'Solo si el paso 2 hace actions/checkout', 'Solo si el archivo está confirmado con Git']}
+    correcta={0}
+    explicacion="Los pasos comparten la máquina del job. Los que no comparten nada son los <b>jobs</b> entre sí (en la sección 18 verás cómo pasar archivos de un job a otro)."
+  />
+  <Opciones
+    id="act-anat-uses-run"
+    pregunta="¿Cuál es la diferencia entre <code>uses</code> y <code>run</code>?"
+    opciones={['<code>uses</code> corre una acción ya escrita; <code>run</code>, comandos de terminal', '<code>uses</code> es para Linux y <code>run</code> para Windows', '<code>run</code> corre antes que <code>uses</code>', 'Son lo mismo con otro nombre']}
+    correcta={0}
+    explicacion="Un paso lleva uno de los dos, no ambos."
+  />
+  <MisionWorkflow
+    id="act-anat-mision"
+    titulo="Tres errores de escritura"
+    enunciado="<p>Luis escribió este workflow a las apuradas. GitHub no lo acepta: tiene tres errores. El editor te dice en qué línea está cada uno. Corrígelos y haz push: el workflow tiene que correr y pasar.</p>"
+    preparacion={recetario}
+    archivo=".github/workflows/recetario.yml"
+    inicio={ANATOMIA_ROTO}
+    mensaje="Corrige el workflow del recetario"
+    objetivos={[
+      { que: 'El workflow es válido y corre con cada push a <code>main</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/recetario.yml', evento: 'push', rama: 'main' } },
+      { que: '<code>avisar</code> sigue esperando a <code>validar</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/recetario.yml', job: 'avisar', needs: 'validar' } },
+      { que: 'La última ejecución pasó', comprobar: { tipo: 'ejecucion', estado: 'ok', job: 'avisar', jobEstado: 'ok' } },
+    ]}
+    pista="Las líneas 8, 9 y 14: dos claves con una letra de menos o de más, y un runner mal escrito."
+    solucion={ANATOMIA_ARREGLADO}
+    explicacion="<code>runs-on</code>, <code>steps</code> y <code>ubuntu-latest</code>. Fíjate que el último paso (<code>- run</code> a la misma altura que <code>steps:</code>) no era un error: YAML acepta las listas así, aunque la costumbre es meterlas dos espacios."
+  />
+</Ejercicios>

@@ -138,6 +138,6 @@ test('gh workflow run y gh run list/view', () => {
   assert.equal(res.error, false, res.salida);
   r = res.repo;
   assert.equal(r.servidor![CLAVE].ejecuciones![0].evento, 'workflow_dispatch');
-  assert.match(ejecutar(r, 'gh run list').salida, /✓ {2}Workflow {2}Revisar HTML {2}main {2}workflow_dispatch {2}1/);
+  assert.match(ejecutar(r, 'gh run list').salida, /✓ {2}Revisar HTML {2}Revisar HTML {2}main {2}workflow_dispatch {2}1/);
   assert.match(ejecutar(r, 'gh run view').salida, /✓ validar in \d+s/);
 });

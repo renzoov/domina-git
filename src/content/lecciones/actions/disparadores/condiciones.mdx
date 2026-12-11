@@ -1,0 +1,144 @@
+---
+titulo: 'Condiciones con if'
+bloque: actions
+seccion: disparadores
+tema: condiciones
+minutos: 13
+resumen: 'Cómo decidir dentro del workflow si un job o un paso corre: if con expresiones (github.ref, github.event_name), operadores, funciones como contains y startsWith, y las funciones de estado success(), failure() y always() para reaccionar a un error.'
+intro: 'Un mismo workflow puede correr en un push a <code>main</code>, en un PR o a mano. No siempre conviene hacer todo: publicar el sitio desde un PR que nadie revisó sería un problema. Con <code>if</code>, cada job y cada paso deciden si corren.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: '<code>publicar</code> solo corre en <code>main</code>; <code>avisar</code>, solo si las pruebas fallaron. Compara las tres ejecuciones: qué estaciones quedan en gris punteado (no corrieron) en cada una, y por qué.'
+sintomas:
+  - sintoma: 'Mi if con == nunca se cumple'
+    solucion: 'En las expresiones, los textos van entre comillas <b>simples</b>: <code>github.ref == ''refs/heads/main''</code>. Con comillas dobles es un error. Y revisa qué valor tiene realmente el contexto: agrega un paso <code>run: echo "${{ github.ref }}"</code>.'
+  - sintoma: 'Mi paso con if: failure() no corre aunque algo falló'
+    solucion: '<code>failure()</code> mira lo que pasó <b>antes</b> en el mismo job (o, en un job, los jobs de <code>needs</code>). Si el error fue en otro job sin relación, no lo ve.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conNpm, CONDICIONES, CONDICIONES_INICIO, CONDICIONES_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-condiciones"
+  preparacion={conNpm}
+  inicio="El CI tiene tres jobs: <code>probar</code>, <code>publicar</code> (solo en main) y <code>avisar</code> (solo si algo falló)."
+  pasos={[
+    { cmd: `editor: .github/workflows/ci.yml\n${CONDICIONES}`, texto: 'Dos <code>if</code>: uno mira la rama; el otro, el resultado de <code>probar</code>.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Publica solo desde main"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Push a <code>main</code>, todo bien: <code>publicar</code> corre; <code>avisar</code> no (no hubo error).' },
+    { cmd: 'git switch -c postres', texto: 'Una rama nueva…' },
+    { cmd: 'echo "<p>Suspiro limeño" > suspiro.html', texto: '…con un párrafo sin cerrar.' },
+    { cmd: 'git add suspiro.html', texto: 'Lo prepara.' },
+    { cmd: 'git commit -m "Agrega el suspiro"', texto: 'Lo confirma.' },
+    { cmd: 'git push -u origin postres', texto: 'Lo sube: corre con <code>push</code> en <code>postres</code>. <code>probar</code> falla, <code>publicar</code> no corre (necesitaba a <code>probar</code>) y <code>avisar</code> sí, por <code>failure()</code>.' },
+    { cmd: 'echo "<p>Suspiro limeño</p>" > suspiro.html', texto: 'Ana lo corrige.' },
+    { cmd: 'git commit -am "Cierra el párrafo"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Ahora <code>probar</code> pasa, pero <code>publicar</code> no corre: la rama es <code>postres</code>, no <code>main</code>.' },
+  ]}
+/>
+
+## if en un job o en un paso
+
+```yaml
+jobs:
+  publicar:
+    needs: probar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Publicando"
+      - if: github.event_name == 'workflow_dispatch'
+        run: echo "Lo pidió alguien a mano"
+```
+
+Si la condición no se cumple, el job (o el paso) **se salta**: no falla, queda gris. Un job saltado tampoco deja correr a los que lo necesitan.
+
+En un `if` puedes escribir la expresión sola o dentro de `${{ }}`: es lo mismo.
+
+## Las expresiones
+
+| Escribes | Significa |
+| --- | --- |
+| `github.ref == 'refs/heads/main'` | Es la rama `main` |
+| `github.event_name == 'pull_request'` | Lo disparó un PR |
+| `github.actor != 'dependabot[bot]'` | No lo disparó Dependabot |
+| `startsWith(github.ref, 'refs/tags/v')` | Es una etiqueta que empieza con `v` |
+| `a && b`, `a \|\| b`, `!a` | Y, o, no |
+
+Los textos van entre **comillas simples**, y la comparación con `==` no distingue mayúsculas.
+
+Las funciones sirven para preguntas más finas. Por ejemplo, para no publicar cuando el mensaje del commit lo pide:
+
+```yaml
+    if: "!contains(github.event.head_commit.message, '[skip deploy]')"
+```
+
+Si la expresión empieza con `!`, ponla entre comillas: para YAML, `!` al principio tiene otro significado.
+
+<Nota titulo="En un PR, github.ref no es tu rama">
+En un <code>pull_request</code>, <code>github.ref</code> vale <code>refs/pull/7/merge</code> (el commit de fusión de prueba). Tu rama está en <code>github.head_ref</code>, y la base en <code>github.base_ref</code>. Por eso <code>if: github.ref == 'refs/heads/main'</code> no publica desde un PR, aunque apunte a main.
+</Nota>
+
+## Reaccionar a un error
+
+Sin decir nada, cada `if` lleva escondido `success()`: solo corre si todo lo anterior salió bien. Para cambiarlo:
+
+- **`failure()`**: solo si algo anterior falló. Para avisar, o para guardar el log de un error.
+- **`always()`**: pase lo que pase. Para limpiar o para dejar un resumen.
+- **`success()`**: el normal; casi nunca hace falta escribirlo.
+
+```yaml
+      - run: npm test
+      - if: failure()
+        run: echo "Las pruebas fallaron: revisa el log de arriba"
+```
+
+<Ejercicios>
+  <Opciones
+    id="act-if-saltado"
+    pregunta="Un job tiene <code>if: github.ref == 'refs/heads/main'</code> y el push fue a <code>postres</code>. ¿Qué pasa?"
+    opciones={['El job se salta: no corre, pero no cuenta como error', 'El job falla y el workflow queda en rojo', 'Corre igual, pero sin pasos', 'El workflow no se dispara']}
+    correcta={0}
+    explicacion="Un job saltado no es un fallo. Queda gris en el gráfico."
+  />
+  <Opciones
+    id="act-if-comillas"
+    pregunta='¿Cuál de estas condiciones está bien escrita?'
+    opciones={["<code>github.event_name == 'push'</code>", '<code>github.event_name == "push"</code>', '<code>github.event_name = push</code>', '<code>github.event_name is push</code>']}
+    correcta={0}
+    explicacion="Comillas simples y doble igual."
+  />
+  <Opciones
+    id="act-if-failure"
+    pregunta="¿Qué hace un paso con <code>if: always()</code>?"
+    opciones={['Corre aunque un paso anterior haya fallado', 'Corre solo si todo salió bien', 'Corre solo en main', 'Corre en todos los eventos']}
+    correcta={0}
+    explicacion="Sin función de estado, un paso solo corre si lo anterior salió bien; <code>always()</code> lo cambia."
+  />
+  <MisionWorkflow
+    id="act-if-mision"
+    titulo="Desde un PR no se publica"
+    enunciado="<p>El CI publica en cada ejecución, también en las de los PR. Agrégale a <code>publicar</code> una condición para que solo corra en la rama <code>main</code>. Haz push (a main: tiene que publicar) y después pulsa el botón: Luis abre un PR con una receta (ahí no tiene que publicar).</p>"
+    preparacion={[...conNpm, ...subirWorkflow('ci.yml', CONDICIONES_INICIO)]}
+    archivo=".github/workflows/ci.yml"
+    inicio={CONDICIONES_INICIO}
+    mensaje="Publica solo desde main"
+    botones={[
+      { texto: 'Luis abre un PR', cmd: [`github: edit ${URL} aji.html "<p>Ají de gallina</p>" -m "Agrega el ají de gallina" --rama aji --autor luis`, `github: pr ${URL} aji "Agrega el ají de gallina" --autor luis`] },
+    ]}
+    pulsar={['Luis abre un PR']}
+    objetivos={[
+      { que: '<code>publicar</code> tiene un <code>if</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'publicar', si: 'github.' } },
+      { que: 'En el push a main, <code>publicar</code> corrió', comprobar: { tipo: 'ejecucion', evento: 'push', rama: 'main', job: 'publicar', jobEstado: 'ok' } },
+      { que: 'En el PR de Luis, <code>publicar</code> no corrió', comprobar: { tipo: 'ejecucion', evento: 'pull_request', job: 'publicar', jobEstado: 'saltado' } },
+    ]}
+    pista="Debajo de <code>needs: probar</code>, al mismo nivel: <code>if: github.ref == 'refs/heads/main'</code>."
+    solucion={CONDICIONES_SOLUCION}
+    explicacion="También funciona <code>github.event_name == 'push' &amp;&amp; github.ref_name == 'main'</code>. Lo importante: en un PR, <code>github.ref</code> es <code>refs/pull/…/merge</code>, así que no publica."
+  />
+</Ejercicios>

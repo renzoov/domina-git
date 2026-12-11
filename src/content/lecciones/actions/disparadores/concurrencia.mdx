@@ -1,0 +1,119 @@
+---
+titulo: 'Concurrencia'
+bloque: actions
+seccion: disparadores
+tema: concurrencia
+minutos: 10
+resumen: 'Qué pasa cuando dos ejecuciones del mismo workflow se pisan, y cómo evitarlo con concurrency: grupos con group, cancelar la ejecución vieja con cancel-in-progress o hacer que la nueva espere. Cuándo conviene cada una.'
+intro: 'Ana sube un cambio y, dos minutos después, otro. La primera ejecución todavía no terminó y ya arrancó la segunda. Para revisar código, la primera ya no sirve: gasta minutos de más. Para publicar el sitio es peor: si la vieja termina después que la nueva, publica una versión vieja.'
+sintomas:
+  - sintoma: 'Mis ejecuciones aparecen como «Canceled» sin que yo hiciera nada'
+    solucion: 'El workflow tiene <code>concurrency</code> con <code>cancel-in-progress: true</code>: cada push nuevo al mismo grupo cancela la ejecución anterior. Es lo esperado. Si no lo quieres para ese workflow (por ejemplo, uno que publica), usa <code>cancel-in-progress: false</code>.'
+  - sintoma: 'Una ejecución quedó «Pending» y nunca arrancó'
+    solucion: 'En un grupo de concurrencia solo puede haber una ejecución corriendo y <b>una</b> esperando. Si llega otra, la que esperaba se cancela. Revisa en la pestaña Actions qué ejecución tiene ocupado el grupo.'
+---
+import Nota from '../../../../components/Nota.astro';
+import LineaDeTiempo from '../../../../components/LineaDeTiempo.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conNpm, CONCURRENCIA_INICIO, CONCURRENCIA_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+## El problema
+
+Sin nada especial, cada push dispara su ejecución y todas corren a la vez:
+
+<LineaDeTiempo
+  titulo="Sin concurrency: tres push seguidos"
+  filas={[
+    { etiqueta: 'push 1 (9:00)', desde: 0, hasta: 6, estado: 'ok', nota: 'Termina a las 9:06 y publica la versión 1…' },
+    { etiqueta: 'push 2 (9:01)', desde: 1, hasta: 5, estado: 'ok', nota: '…pero la 2 ya había publicado a las 9:05. Ahora el sitio muestra la 1, más vieja.' },
+    { etiqueta: 'push 3 (9:02)', desde: 2, hasta: 8, estado: 'ok', nota: 'La 3 termina última: por suerte, queda la buena.' },
+  ]}
+/>
+
+## concurrency
+
+`concurrency` pone las ejecuciones en un **grupo**. Dentro de un grupo, solo una corre a la vez:
+
+```yaml
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: false
+```
+
+- **`group`**: el nombre del grupo. Con `${{ github.ref }}`, cada rama tiene el suyo: dos push a `main` se ordenan entre sí, pero no frenan a los de otra rama.
+- **`cancel-in-progress`**: qué hacer con la que está corriendo cuando llega una nueva.
+
+### cancel-in-progress: true — la nueva cancela a la vieja
+
+Ideal para **revisar** (CI): si llegó un commit nuevo, el resultado del anterior ya no le importa a nadie.
+
+<LineaDeTiempo
+  titulo="CI con cancel-in-progress: true"
+  filas={[
+    { etiqueta: 'push 1 (9:00)', desde: 0, hasta: 1, estado: 'cancelado', nota: 'Cancelada al llegar el push 2.' },
+    { etiqueta: 'push 2 (9:01)', desde: 1, hasta: 2, estado: 'cancelado', nota: 'Cancelada al llegar el push 3.' },
+    { etiqueta: 'push 3 (9:02)', desde: 2, hasta: 6, estado: 'ok', nota: 'La única que termina: la del último commit.' },
+  ]}
+/>
+
+### cancel-in-progress: false — la nueva espera
+
+Ideal para **publicar** (CD): no conviene cortar una publicación a la mitad. La nueva espera su turno; si llega una tercera, la que esperaba se descarta (ya hay una más nueva en la fila).
+
+<LineaDeTiempo
+  titulo="Publicar con cancel-in-progress: false"
+  filas={[
+    { etiqueta: 'push 1 (9:00)', desde: 0, hasta: 4, estado: 'ok', nota: 'Publica la versión 1, entera.' },
+    { etiqueta: 'push 2 (9:01)', desde: 1, hasta: 2, estado: 'cancelado', nota: 'Esperaba su turno; al llegar el push 3, se descarta.' },
+    { etiqueta: 'push 3 (9:02)', espera: 2, desde: 4, hasta: 8, estado: 'ok', nota: 'Espera a que termine la 1 y publica la 3. El sitio nunca retrocede.' },
+  ]}
+/>
+
+<Nota titulo="El grupo de CI más usado">
+Para CI, este grupo cancela lo viejo de cada rama y de cada PR sin mezclarlos: <code>group: ci-${'{{'} github.workflow {'}}'}-${'{{'} github.ref {'}}'}</code> con <code>cancel-in-progress: true</code>.
+</Nota>
+
+`concurrency` también puede ir dentro de un job, para ordenar solo ese job (por ejemplo, el de publicar) y dejar el resto en paralelo.
+
+<Ejercicios>
+  <Opciones
+    id="act-conc-ci"
+    pregunta="Para un workflow que corre las pruebas en cada push, ¿qué conviene?"
+    opciones={['<code>cancel-in-progress: true</code>: el resultado del commit viejo ya no importa', '<code>cancel-in-progress: false</code>: que esperen todas', 'Sin concurrency, siempre', 'Un grupo para todo el repositorio']}
+    correcta={0}
+    explicacion="En CI, solo importa el último commit. Cancelar lo viejo ahorra minutos."
+  />
+  <Opciones
+    id="act-conc-cd"
+    pregunta="¿Por qué un workflow que publica el sitio suele usar <code>cancel-in-progress: false</code>?"
+    opciones={['Para no cortar una publicación a la mitad', 'Porque publicar es gratis', 'Porque así corre más rápido', 'Porque true no existe en los workflows de publicación']}
+    correcta={0}
+    explicacion="Una publicación a medias puede dejar el sitio roto. Mejor que la nueva espere."
+  />
+  <Opciones
+    id="act-conc-grupo"
+    pregunta="Con <code>group: publicar-${{ github.ref }}</code>, un push a <code>main</code> y otro a <code>postres</code> llegan juntos. ¿Se frenan entre sí?"
+    opciones={['No: son grupos distintos, uno por rama', 'Sí: comparten el grupo publicar', 'Solo si son del mismo autor', 'Se cancelan los dos']}
+    correcta={0}
+    explicacion="<code>github.ref</code> cambia con la rama, así que el nombre del grupo también."
+  />
+  <MisionWorkflow
+    id="act-conc-mision"
+    titulo="Que nunca se publique una versión vieja"
+    enunciado="<p>El workflow <code>Publicar</code> arma el sitio en cada push a <code>main</code>. Agrégale <code>concurrency</code> a nivel del workflow: un grupo por rama (usa <code>github.ref</code> en el nombre) y que la ejecución nueva <b>espere</b> en lugar de cancelar la que está corriendo. Haz push.</p>"
+    preparacion={[...conNpm, ...subirWorkflow('publicar.yml', CONCURRENCIA_INICIO)]}
+    archivo=".github/workflows/publicar.yml"
+    inicio={CONCURRENCIA_INICIO}
+    mensaje="Publica de a una ejecución por rama"
+    objetivos={[
+      { que: 'Tiene <code>concurrency</code> con un grupo que usa <code>github.ref</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/publicar.yml', contiene: 'github.ref' } },
+      { que: 'La ejecución nueva espera (no cancela)', comprobar: { tipo: 'workflow', archivo: '.github/workflows/publicar.yml', contiene: 'cancel-in-progress: false' } },
+      { que: 'El workflow es válido y pasó', comprobar: { tipo: 'ejecucion', estado: 'ok', workflow: 'Publicar' } },
+    ]}
+    pista="Entre <code>on</code> y <code>jobs</code>: <code>concurrency:</code>, y debajo <code>group: publicar-${{ github.ref }}</code> y <code>cancel-in-progress: false</code>."
+    solucion={CONCURRENCIA_SOLUCION}
+    explicacion="Con este grupo, dos push seguidos a <code>main</code> publican uno detrás del otro, y el sitio nunca vuelve a una versión vieja."
+  />
+</Ejercicios>

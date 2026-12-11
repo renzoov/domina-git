@@ -1,13 +1,13 @@
 // Da vida a la misión con editor: números de línea, errores del YAML mientras escribes,
 // «Hacer push» con el motor simulado y el andén de GitHub (con Actions) en vivo.
-import type { Repo } from '../lib/motor/motor';
+import { ejecutar, type Repo } from '../lib/motor/motor';
 import { cumple, type Comprobacion } from '../lib/motor/objetivos';
 import { leerWorkflow } from '../lib/motor/actions';
 import { subirArchivo } from '../lib/motor/editor';
 import { dibujarGithub } from '../lib/visualizador/dibujar';
 import { ejercicioResuelto, marcarEjercicio } from './progreso';
 
-interface Datos { inicial: Repo; archivo: string; objetivos: Comprobacion[] }
+interface Datos { inicial: Repo; archivo: string; objetivos: Comprobacion[]; botones: string[][] }
 
 export function iniciarMisionesWorkflow() {
   document.querySelectorAll<HTMLElement>('[data-tipo="mision-workflow"]:not([data-mision-lista])').forEach(iniciar);
@@ -101,6 +101,21 @@ function iniciar(ej: HTMLElement) {
     repo = r.repo;
     pintar();
   });
+
+  ej.querySelectorAll<HTMLButtonElement>('[data-boton]').forEach((b) => b.addEventListener('click', () => {
+    const textos: string[] = [];
+    let error = false;
+    for (const cmd of datos.botones[Number(b.dataset.boton)]) {
+      const r = ejecutar(repo, cmd);
+      textos.push(r.salida.replace(/^github: /, ''));
+      if (r.error) { error = true; break; }
+      repo = r.repo;
+    }
+    salida.hidden = false;
+    salida.textContent = `${b.textContent}: ${textos.filter(Boolean).join(' · ')}`;
+    salida.classList.toggle('es-error', error);
+    pintar();
+  }));
 
   $('[data-reiniciar]').addEventListener('click', () => {
     repo = structuredClone(datos.inicial);

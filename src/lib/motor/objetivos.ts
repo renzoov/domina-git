@@ -56,11 +56,25 @@ export type Comprobacion =
   | { tipo: 'tag-github'; nombre: string; mensaje?: string; anotada?: boolean }
   /** El PR #n de GitHub está en ese estado (con ese método de fusión, o con o sin conflictos, si se da) */
   | { tipo: 'pr'; numero: number; estado: 'abierto' | 'fusionado' | 'cerrado'; metodo?: 'merge' | 'squash' | 'rebase'; conflictos?: boolean; base?: string }
-  /** La última ejecución de GitHub Actions (de ese workflow o evento, si se da) terminó así; con `job`, ese job terminó en `jobEstado` */
-  | { tipo: 'ejecucion'; estado: 'ok' | 'falla'; workflow?: string; evento?: string; job?: string; jobEstado?: 'ok' | 'falla' | 'saltado' }
+  /** La última ejecución de GitHub Actions (de ese workflow o evento, si se da) terminó así; con `job`, ese job
+   *  (todas sus combinaciones, si es una matriz) terminó en `jobEstado`. `log`: algún paso lo muestra.
+   *  `combinaciones`: cuántos jobs de ese id corrieron. `artefacto`: lo subió. `salida`: el job dejó esa salida */
+  | { tipo: 'ejecucion'; estado?: 'ok' | 'falla' | 'cancelado'; workflow?: string; evento?: string; mensaje?: string; rama?: string; job?: string; jobEstado?: 'ok' | 'falla' | 'saltado' | 'cancelado'; log?: string; sinLog?: string; combinaciones?: number; artefacto?: string; salida?: string; intento?: number }
+  /** Cuántas ejecuciones hay de ese workflow (o de todos) */
+  | { tipo: 'ejecuciones'; workflow?: string; evento?: string; mensaje?: string; total: number; /** además, que en GitHub haya un commit con ese mensaje */ conCommit?: boolean }
   /** El workflow está en la rama por defecto de GitHub, es válido y (si se da) corre con ese evento en esa rama,
-   *  tiene ese job, que necesita a `needs`, usa una acción que empieza con `usa` y corre un comando que contiene `corre` */
-  | { tipo: 'workflow'; archivo: string; evento?: string; rama?: string; job?: string; needs?: string; usa?: string; corre?: string };
+   *  tiene ese job, que necesita a `needs`, usa una acción que empieza con `usa` y corre un comando que contiene `corre`.
+   *  También: `rutas` (un patrón de paths), `cron`, `entrada` (de workflow_dispatch), `matriz` (variable de la matriz),
+   *  `permiso` («issues: write», en el workflow o en el job), `salida` (outputs del job), `si` (un if que contiene ese texto),
+   *  `contiene` / `noContiene` (texto del archivo) y `fijadoPorSha` (todas sus acciones usan un SHA) */
+  | { tipo: 'workflow'; archivo: string; evento?: string; rama?: string; job?: string; needs?: string; usa?: string; corre?: string;
+      rutas?: string; cron?: boolean; entrada?: string; matriz?: string; permiso?: string; salida?: string; si?: string;
+      contiene?: string; noContiene?: string; fijadoPorSha?: boolean }
+  /** Un secret (o una variable, con su valor si se da) existe en el repositorio de GitHub */
+  | { tipo: 'secreto'; nombre: string; existe?: boolean }
+  | { tipo: 'variable'; nombre: string; valor?: string }
+  /** En GitHub hay una release con esa etiqueta */
+  | { tipo: 'release'; tag: string };
 
 export interface Objetivo {
   /** Lo que ve el alumno (HTML simple) */
@@ -195,28 +209,63 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
       return c.conflictos === undefined || (conflictosDePr(srv, pr).length > 0) === c.conflictos;
     }
     case 'ejecucion': {
-      const e = [...(github(repo)?.ejecuciones ?? [])].reverse().find((x) => (!c.workflow || x.workflow === c.workflow || x.archivo.endsWith(c.workflow)) && (!c.evento || x.evento === c.evento));
-      if (!e || e.estado !== c.estado) return false;
-      return !c.job || e.jobs.find((j) => j.id === c.job)?.estado === (c.jobEstado ?? c.estado);
+      const srvE = github(repo);
+      const e = [...(srvE?.ejecuciones ?? [])].reverse().find((x) => (!c.workflow || x.workflow === c.workflow || x.archivo.endsWith(c.workflow)) && (!c.evento || x.evento === c.evento)
+        && (!c.mensaje || Boolean(srvE?.commits[x.commit]?.mensaje.includes(c.mensaje))) && (!c.rama || x.rama === c.rama));
+      if (!e || (c.estado && e.estado !== c.estado)) return false;
+      if (c.intento && (e.intento ?? 1) < c.intento) return false;
+      const jobs = c.job ? e.jobs.filter((j) => j.id === c.job) : e.jobs;
+      if (c.job && !jobs.length) return false;
+      if (c.jobEstado && !jobs.every((j) => j.estado === c.jobEstado)) return false;
+      if (c.job && !c.jobEstado && c.estado && c.estado !== 'cancelado' && !jobs.some((j) => j.estado === c.estado)) return false;
+      if (c.combinaciones !== undefined && jobs.length !== c.combinaciones) return false;
+      const log = jobs.flatMap((j) => j.pasos.flatMap((p) => p.log)).join('\n');
+      if (c.log && !log.includes(c.log)) return false;
+      if (c.sinLog && log.includes(c.sinLog)) return false;
+      if (c.artefacto && !e.artefactos?.some((a) => a.nombre === c.artefacto)) return false;
+      if (c.salida && !jobs.some((j) => j.salidas && c.salida! in j.salidas)) return false;
+      return true;
     }
+    case 'ejecuciones': {
+      const srvR = github(repo);
+      const runs = (srvR?.ejecuciones ?? []).filter((x) => (!c.workflow || x.workflow === c.workflow || x.archivo.endsWith(c.workflow)) && (!c.evento || x.evento === c.evento)
+        && (!c.mensaje || Boolean(srvR?.commits[x.commit]?.mensaje.includes(c.mensaje))));
+      if (c.conCommit && c.mensaje && !Object.values(srvR?.commits ?? {}).some((x) => x.mensaje.includes(c.mensaje!))) return false;
+      return runs.length === c.total;
+    }
+    case 'release': return Boolean(github(repo)?.releases?.some((r) => r.tag === c.tag));
+    case 'secreto': return (c.nombre in (github(repo)?.secretos ?? {})) === (c.existe ?? true);
+    case 'variable': { const v = github(repo)?.variables?.[c.nombre]; return v !== undefined && (c.valor === undefined || v === c.valor); }
     case 'workflow': {
       const srv = github(repo);
       const defecto = srv?.head.tipo === 'rama' ? srv.head.rama : 'main';
       const punta = srv?.ramas[defecto];
       const texto = punta ? srv!.commits[punta].arbol[c.archivo] : undefined;
       if (texto === undefined) return false;
+      if (c.contiene && !texto.includes(c.contiene)) return false;
+      if (c.noContiene && texto.includes(c.noContiene)) return false;
       const wf = leerWorkflow(texto, c.archivo).workflow;
       if (!wf) return false;
       if (c.evento) {
         const d = wf.on[c.evento];
         if (!d) return false;
         if (c.rama && d.ramas && !d.ramas.includes(c.rama)) return false;
+        // rutas: '*' acepta cualquier filtro por ruta (paths o paths-ignore)
+        if (c.rutas === '*' ? !(d.rutas?.length || d.rutasFuera?.length) : c.rutas && !(d.rutas ?? []).includes(c.rutas)) return false;
+        if (c.entrada && !(c.entrada in (d.entradas ?? {}))) return false;
       }
+      if (c.cron && !wf.on.schedule?.cron?.length) return false;
+      if (c.fijadoPorSha && wf.jobs.some((j) => j.pasos.some((p) => p.uses && !/@[0-9a-f]{40}$/.test(p.uses)))) return false;
       const jobs = c.job ? wf.jobs.filter((j) => j.id === c.job) : wf.jobs;
       if (!jobs.length) return false;
+      const [permiso, nivel] = (c.permiso ?? '').split(':').map((x) => x.trim());
       return jobs.some((j) => (!c.needs || j.needs.includes(c.needs))
         && (!c.usa || j.pasos.some((p) => p.uses?.startsWith(c.usa!)))
-        && (!c.corre || j.pasos.some((p) => p.run?.includes(c.corre!))));
+        && (!c.corre || j.pasos.some((p) => p.run?.includes(c.corre!)))
+        && (!c.matriz || Boolean(j.matriz?.ejes[c.matriz]))
+        && (!c.salida || c.salida in j.salidas)
+        && (!c.si || Boolean(j.si?.includes(c.si)) || j.pasos.some((p) => p.si?.includes(c.si!)))
+        && (!permiso || (j.permisos ?? wf.permisos ?? {})[permiso] === nivel));
     }
     case 'issue': {
       const i = github(repo)?.issues?.find((x) => x.n === c.numero);

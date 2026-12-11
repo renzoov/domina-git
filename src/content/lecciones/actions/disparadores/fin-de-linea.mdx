@@ -1,0 +1,88 @@
+---
+titulo: 'Fin de línea: Disparadores y control'
+bloque: actions
+seccion: disparadores
+tema: fin-de-linea
+reto: true
+minutos: 14
+resumen: 'Reto de la sección 17: combinar eventos, filtros e if en un mismo workflow, y armar una matriz con exclude y sin fail-fast.'
+intro: 'Llegaste al final de la sección 17. Unas preguntas y dos misiones con editor: un CI que corre solo cuando hace falta y publica solo cuando corresponde, y una matriz de sistemas y versiones.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conNpm, MATRIZ_INICIO, RETO17_INICIO, RETO17_SOLUCION, RETO17_MATRIZ_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+## Lo que pone a prueba
+
+- Elegir eventos y filtrarlos por rama y por ruta.
+- Decidir con `if` qué jobs corren en cada evento.
+- Armar una matriz y controlar qué pasa cuando una combinación falla.
+
+Para repasar: [Eventos](/actions/disparadores/eventos), [Filtros](/actions/disparadores/filtros), [Condiciones](/actions/disparadores/condiciones), [Matrices](/actions/disparadores/matrices) y [Concurrencia](/actions/disparadores/concurrencia).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-disp-schedule"
+    pregunta="Un workflow con <code>schedule</code>, ¿sobre qué rama corre?"
+    opciones={['Sobre la rama por defecto, con su último commit', 'Sobre la última rama que recibió un push', 'Sobre todas las ramas', 'Sobre la rama donde escribiste el cron']}
+    correcta={0}
+    explicacion="Por eso el cron tiene que estar en <code>main</code> (o la rama por defecto) para que corra."
+  />
+  <Opciones
+    id="reto-disp-ref-pr"
+    pregunta="En un <code>pull_request</code> hacia <code>main</code>, ¿cuánto vale <code>github.ref</code>?"
+    opciones={['<code>refs/pull/N/merge</code>', '<code>refs/heads/main</code>', 'La rama del PR', 'Nada: está vacío']}
+    correcta={0}
+    explicacion="La rama del PR está en <code>github.head_ref</code>; la base, en <code>github.base_ref</code>."
+  />
+  <Opciones
+    id="reto-disp-concurrencia"
+    pregunta="Un CI tarda 8 minutos y el equipo hace push cada 2. ¿Qué ahorra más minutos sin perder información?"
+    opciones={['<code>concurrency</code> por rama con <code>cancel-in-progress: true</code>', 'Una matriz con más versiones', '<code>fail-fast: false</code>', 'Un schedule cada hora en lugar de push']}
+    correcta={0}
+    explicacion="Solo importa el resultado del último commit de cada rama."
+  />
+  <MisionWorkflow
+    id="reto-disp-mision-ci"
+    titulo="Solo cuando hace falta"
+    enunciado="<p>El CI corre con cada push a cualquier rama y siempre publica. Cámbialo para que:</p><ul><li>corra con los push a <code>main</code>;</li><li>corra con los PR hacia <code>main</code>, pero solo si cambia algún <code>.html</code>;</li><li>se pueda correr a mano;</li><li><code>publicar</code> corra solo cuando el evento es un push.</li></ul><p>Haz push y después pulsa los botones.</p>"
+    preparacion={[...conNpm, ...subirWorkflow('ci.yml', RETO17_INICIO)]}
+    archivo=".github/workflows/ci.yml"
+    inicio={RETO17_INICIO}
+    mensaje="Corre el CI solo cuando hace falta"
+    botones={[
+      { texto: 'Luis abre un PR que cambia el README', cmd: [`github: edit ${URL} README.md "# Recetario de Ana y Luis" -m "Actualiza el README" --rama readme --autor luis`, `github: pr ${URL} readme "Actualiza el README" --autor luis`] },
+      { texto: 'Run workflow', cmd: `github: run ${URL} ci.yml` },
+    ]}
+    pulsar={['Luis abre un PR que cambia el README', 'Run workflow']}
+    objetivos={[
+      { que: 'Los push corren solo en <code>main</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', evento: 'push', rama: 'main', contiene: 'branches' } },
+      { que: 'Los PR hacia <code>main</code> tienen un filtro por ruta', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', evento: 'pull_request', rutas: '*' } },
+      { que: 'El PR de Luis (solo el README) no corrió el CI', comprobar: { tipo: 'ejecuciones', mensaje: 'Actualiza el README', total: 0, conCommit: true } },
+      { que: 'Al correrlo a mano, <code>probar</code> pasó y <code>publicar</code> no corrió', comprobar: { tipo: 'ejecucion', evento: 'workflow_dispatch', job: 'publicar', jobEstado: 'saltado' } },
+      { que: '…pero en el push a main, sí publicó', comprobar: { tipo: 'ejecucion', evento: 'push', rama: 'main', job: 'publicar', jobEstado: 'ok' } },
+    ]}
+    pista="En <code>on</code>: <code>push</code> con <code>branches: [main]</code>; <code>pull_request</code> con <code>branches: [main]</code> y <code>paths: ['**.html']</code>; y <code>workflow_dispatch:</code>. En <code>publicar</code>: <code>if: github.event_name == 'push'</code>."
+    solucion={RETO17_SOLUCION}
+    explicacion="Eventos, filtros y condiciones juntos: cada uno decide en un momento distinto. Los filtros deciden <b>si</b> corre el workflow; los <code>if</code>, <b>qué</b> jobs corren dentro."
+  />
+  <MisionWorkflow
+    id="reto-disp-mision-matriz"
+    titulo="Linux y Windows"
+    enunciado="<p>Convierte el CI en una matriz con dos variables: <code>os</code> (<code>ubuntu-latest</code> y <code>windows-latest</code>) y <code>node</code> (22 y 24). Quita la combinación de Windows con Node 22, que no usa nadie, y haz que una combinación que falle no cancele las otras. El job tiene que correr en <code>${{ matrix.os }}</code>.</p>"
+    preparacion={[...conNpm, ...subirWorkflow('ci.yml', MATRIZ_INICIO)]}
+    archivo=".github/workflows/ci.yml"
+    inicio={MATRIZ_INICIO}
+    mensaje="Prueba en Linux y Windows"
+    objetivos={[
+      { que: 'Una matriz con <code>os</code>…', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'probar', matriz: 'os' } },
+      { que: '…y con <code>node</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'probar', matriz: 'node' } },
+      { que: 'Sin <code>fail-fast</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', contiene: 'fail-fast: false' } },
+      { que: 'Corrieron tres combinaciones, en verde', comprobar: { tipo: 'ejecucion', estado: 'ok', job: 'probar', combinaciones: 3, log: 'Runner: windows-latest' } },
+    ]}
+    pista="<code>runs-on: ${{ matrix.os }}</code>; en <code>strategy</code>: <code>fail-fast: false</code> y <code>matrix</code> con <code>os</code>, <code>node</code> y un <code>exclude</code> con <code>- os: windows-latest</code> y <code>node: 22</code> debajo."
+    solucion={RETO17_MATRIZ_SOLUCION}
+    explicacion="2 × 2 = 4 combinaciones, menos una excluida: 3 jobs. Con <code>exclude</code> e <code>include</code>, la matriz prueba lo que de verdad importa."
+  />
+</Ejercicios>

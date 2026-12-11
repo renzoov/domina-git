@@ -1,0 +1,119 @@
+---
+titulo: 'Salidas entre pasos y jobs'
+bloque: actions
+seccion: datos-y-secretos
+tema: salidas
+minutos: 11
+resumen: 'Cómo pasar un dato (no un archivo) de un paso a otro con $GITHUB_OUTPUT y steps.<id>.outputs, de un job a otro con outputs y needs.<job>.outputs, y cómo dejar un resumen en la página de la ejecución con $GITHUB_STEP_SUMMARY.'
+intro: 'Los artefactos llevan archivos. Pero muchas veces solo necesitas pasar un dato: la versión del proyecto, si hubo cambios, el nombre de una etiqueta. Para eso están las <b>salidas</b> (<i>outputs</i>).'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El job <code>version</code> lee el número del <code>package.json</code> y lo deja como salida. Debajo del gráfico aparecen las salidas de cada job, y el log de <code>publicar</code> muestra el número.'
+sintomas:
+  - sintoma: 'La salida de mi job llega vacía al otro job'
+    solucion: 'Hacen falta tres cosas: el paso tiene un <code>id</code>, el job declara <code>outputs</code> con <code>${{ steps.&lt;id&gt;.outputs.&lt;nombre&gt; }}</code>, y el job que la lee tiene <code>needs</code> al primero. Si la salida contiene un secret, GitHub no la pasa.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conNpm, SALIDAS, SALIDAS_INICIO, SALIDAS_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-salidas"
+  preparacion={conNpm}
+  inicio="Ana quiere que el job que publica sepa qué versión está publicando."
+  pasos={[
+    { cmd: `editor: .github/workflows/publicar.yml\n${SALIDAS}`, texto: 'El paso <code>leer</code> escribe <code>numero=…</code> en <code>$GITHUB_OUTPUT</code>; el job lo expone en <code>outputs</code>; <code>publicar</code> lo lee de <code>needs</code>.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Publica con el número de versión"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Mira las salidas de <code>version</code> y el log de <code>publicar</code>.' },
+  ]}
+/>
+
+## De un paso a otro
+
+```yaml
+      - id: leer
+        run: echo "numero=1.2.0" >> "$GITHUB_OUTPUT"
+      - run: echo "Versión ${{ steps.leer.outputs.numero }}"
+```
+
+El paso necesita un `id`. Escribe `nombre=valor` en el archivo `$GITHUB_OUTPUT`, y los pasos siguientes lo leen con `steps.<id>.outputs.<nombre>`.
+
+Es parecido a `$GITHUB_ENV` (la lección de contextos), pero más ordenado: sabes de qué paso viene cada dato.
+
+## De un job a otro
+
+Un job tiene que declarar qué salidas expone:
+
+```yaml
+jobs:
+  version:
+    outputs:
+      numero: ${{ steps.leer.outputs.numero }}
+    steps:
+      - id: leer
+        run: echo "numero=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+  publicar:
+    needs: version
+    steps:
+      - run: echo "Publicando la versión ${{ needs.version.outputs.numero }}"
+```
+
+`$(…)` corre el comando de adentro y pone su resultado en su lugar. `node -p` imprime el valor de una expresión: aquí, el campo `version` del `package.json`.
+
+## Un resumen en la página de la ejecución
+
+Lo que escribas en `$GITHUB_STEP_SUMMARY` (en Markdown) aparece en la página de la ejecución, arriba de los logs:
+
+```yaml
+      - run: echo "### Publicada la versión 1.2.0 :rocket:" >> "$GITHUB_STEP_SUMMARY"
+```
+
+<Nota titulo="Las salidas son texto">
+Todo lo que pasa por una salida es texto. Para pasar una lista o un objeto, conviértelo a JSON con <code>toJSON()</code> y léelo del otro lado con <code>fromJSON()</code>. Así se arman, por ejemplo, matrices que dependen de un job anterior.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-sal-id"
+    pregunta="¿Qué necesita un paso para que otros lean su salida?"
+    opciones={['Un <code>id</code>', 'Un <code>name</code>', 'Un <code>if</code>', 'Un <code>env</code>']}
+    correcta={0}
+    explicacion="Se lee como <code>steps.&lt;id&gt;.outputs.&lt;nombre&gt;</code>."
+  />
+  <Opciones
+    id="act-sal-needs"
+    pregunta="El job <code>b</code> lee <code>needs.a.outputs.numero</code> pero no tiene <code>needs: a</code>. ¿Qué pasa?"
+    opciones={['Es un error: solo se pueden leer los jobs de needs', 'Funciona igual', 'Lee un número al azar', 'Espera a que a termine']}
+    correcta={0}
+    explicacion="Sin <code>needs</code>, <code>b</code> podría correr antes que <code>a</code>."
+  />
+  <Opciones
+    id="act-sal-resumen"
+    pregunta="¿Dónde aparece lo que escribes en <code>$GITHUB_STEP_SUMMARY</code>?"
+    opciones={['En la página de la ejecución, como Markdown', 'En el README', 'En un issue nuevo', 'Solo en el log crudo']}
+    correcta={0}
+    explicacion="Es la forma de dejar un informe legible sin abrir el log."
+  />
+  <MisionWorkflow
+    id="act-sal-mision"
+    titulo="¿Qué versión publico?"
+    enunciado="<p>El paso <code>leer</code> ya deja la versión en <code>$GITHUB_OUTPUT</code>, pero <code>publicar</code> muestra <code>???</code>. Haz que el job <code>version</code> exponga una salida <code>numero</code> y que <code>publicar</code> la use en su <code>echo</code>.</p>"
+    preparacion={[...conNpm, ...subirWorkflow('publicar.yml', SALIDAS_INICIO)]}
+    archivo=".github/workflows/publicar.yml"
+    inicio={SALIDAS_INICIO}
+    mensaje="Publica con el número de versión"
+    objetivos={[
+      { que: '<code>version</code> declara la salida <code>numero</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/publicar.yml', job: 'version', salida: 'numero' } },
+      { que: 'La ejecución pasó y <code>version</code> devolvió <code>numero</code>', comprobar: { tipo: 'ejecucion', estado: 'ok', salida: 'numero' } },
+      { que: '<code>publicar</code> muestra el número real', comprobar: { tipo: 'ejecucion', job: 'publicar', log: 'Publicando la versión 1.2.0' } },
+    ]}
+    pista="Debajo de <code>runs-on</code> en <code>version</code>: <code>outputs:</code> → <code>numero: ${{ steps.leer.outputs.numero }}</code>. En <code>publicar</code>: <code>${{ needs.version.outputs.numero }}</code> en lugar de <code>???</code>."
+    solucion={SALIDAS_SOLUCION}
+    explicacion="Paso → job → otro job: el dato viaja por <code>$GITHUB_OUTPUT</code>, <code>outputs</code> y <code>needs</code>."
+  />
+</Ejercicios>

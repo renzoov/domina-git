@@ -1,0 +1,66 @@
+---
+titulo: 'Fin de línea: Datos y secretos'
+bloque: actions
+seccion: datos-y-secretos
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 18: un workflow que lee la versión del proyecto, la pasa a otro job y crea una release con los permisos justos.'
+intro: 'Llegaste al final de la sección 18. Unas preguntas y una misión que junta casi todo: salidas, contextos, el token y sus permisos.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conNpm, RETO18_INICIO, RETO18_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+## Lo que pone a prueba
+
+- Leer datos de los contextos y pasarlos entre jobs.
+- Elegir entre secret, variable, artefacto y caché.
+- Darle al `GITHUB_TOKEN` solo los permisos que necesita.
+
+Para repasar: [Contextos](/actions/datos-y-secretos/contextos), [Secrets](/actions/datos-y-secretos/secrets), [Permisos](/actions/datos-y-secretos/permisos), [Artefactos](/actions/datos-y-secretos/artefactos) y [Salidas](/actions/datos-y-secretos/salidas).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-datos-donde"
+    pregunta="La contraseña de la base de datos de producción, ¿dónde va?"
+    opciones={['En un secret (mejor, de un environment de producción)', 'En una variable de configuración', 'En el <code>env</code> del workflow', 'En un artefacto']}
+    correcta={0}
+    explicacion="Da acceso a algo: es un secret. Y si solo la usa el job que publica, en el environment de ese job."
+  />
+  <Opciones
+    id="reto-datos-mascara"
+    pregunta="Un paso hace <code>echo $API_KEY | base64</code>. ¿Qué aparece en el log?"
+    opciones={['La clave en base64, sin tachar: GitHub ya no la reconoce', '<code>***</code>', 'Un error', 'Nada']}
+    correcta={0}
+    explicacion="El enmascarado busca el texto exacto del secret. Por eso un secret no se muestra nunca, ni transformado."
+  />
+  <Opciones
+    id="reto-datos-entre-jobs"
+    pregunta="Un job calcula si hubo cambios en <code>docs/</code> (sí o no) y otro decide con eso si publica. ¿Qué usas?"
+    opciones={['Una salida del job y <code>needs.&lt;job&gt;.outputs</code>', 'Un artefacto con un archivo que diga sí', 'La caché', 'Un secret']}
+    correcta={0}
+    explicacion="Para un dato corto, una salida. Los artefactos son para archivos."
+  />
+  <MisionWorkflow
+    id="reto-datos-mision"
+    titulo="Una release con su número"
+    enunciado="<p>El workflow <code>Release</code> crea siempre la release <code>v1.0.0</code>, y además falla. Arréglalo para que:</p><ul><li>el job <code>version</code> guarde la versión del <code>package.json</code> en una salida <code>numero</code> (el comando <code>node -p</code> ya está; falta escribirla en <code>$GITHUB_OUTPUT</code>);</li><li><code>publicar</code> cree la release <code>v</code> + ese número;</li><li>el token de <code>publicar</code> pueda crear releases, y gh lo reciba (<code>GH_TOKEN</code> y <code>GH_REPO</code>).</li></ul><p>Haz push y córrelo con el botón.</p>"
+    preparacion={[...conNpm, ...subirWorkflow('release.yml', RETO18_INICIO)]}
+    archivo=".github/workflows/release.yml"
+    inicio={RETO18_INICIO}
+    mensaje="Crea la release con la versión del proyecto"
+    botones={[{ texto: 'Run workflow', cmd: `github: run ${URL} release.yml` }]}
+    pulsar={['Run workflow']}
+    objetivos={[
+      { que: '<code>version</code> expone la salida <code>numero</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/release.yml', job: 'version', salida: 'numero' } },
+      { que: '<code>publicar</code> puede escribir contenido', comprobar: { tipo: 'workflow', archivo: '.github/workflows/release.yml', job: 'publicar', permiso: 'contents: write' } },
+      { que: 'La ejecución a mano pasó', comprobar: { tipo: 'ejecucion', evento: 'workflow_dispatch', estado: 'ok' } },
+      { que: 'Existe la release <code>v1.2.0</code>', comprobar: { tipo: 'release', tag: 'v1.2.0' } },
+    ]}
+    pista="En <code>version</code>: <code>outputs: numero: ${{ steps.leer.outputs.numero }}</code> y el paso con <code>id: leer</code> y <code>echo &quot;numero=$(…)&quot; &gt;&gt; &quot;$GITHUB_OUTPUT&quot;</code>. En <code>publicar</code>: <code>permissions: contents: write</code>, <code>v${{ needs.version.outputs.numero }}</code> y un <code>env</code> con <code>GH_TOKEN: ${{ github.token }}</code> y <code>GH_REPO: ${{ github.repository }}</code>."
+    solucion={RETO18_SOLUCION}
+    explicacion="Salida, needs, permisos y token: cuando cambies la versión en el <code>package.json</code>, la próxima release saldrá con el número nuevo sin tocar el workflow."
+  />
+</Ejercicios>

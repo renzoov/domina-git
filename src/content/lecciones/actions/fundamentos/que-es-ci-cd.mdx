@@ -1,0 +1,106 @@
+---
+titulo: 'Qué son CI/CD y GitHub Actions'
+bloque: actions
+seccion: fundamentos
+tema: que-es-ci-cd
+minutos: 9
+resumen: 'Qué es la integración continua (CI), qué es la entrega y el despliegue continuos (CD), y cómo GitHub Actions los hace posibles: un evento dispara un workflow, que corre jobs en máquinas de GitHub y deja una ✓ o una ✗ en cada commit.'
+intro: 'Hasta ahora, cada vez que alguien subía un cambio al recetario, la única revisión era que alguien lo mirara. Funciona con dos personas y diez recetas. Con más gente y más archivos, se escapan errores. La idea de esta línea es simple: que una máquina revise (y después publique) cada cambio, sola, en cuanto llega a GitHub.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El recetario ya tiene un workflow que revisa el HTML. Fíjate en la sección <b>Actions</b> debajo del grafo de GitHub: cada push dispara una ejecución nueva, y junto a cada commit queda una ✓ o una ✗. El error de Luis aparece en minutos, no cuando un visitante encuentra la página rota.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import { URL, recetario, subirWorkflow, REVISAR } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-ci"
+  preparacion={[...recetario, ...subirWorkflow('revisar.yml', REVISAR, 'Revisa el HTML en cada push')]}
+  inicio="El recetario ya tiene un workflow: en cada push a <code>main</code>, GitHub revisa que el HTML esté bien cerrado. Ana y Luis siguen trabajando como siempre."
+  pasos={[
+    { cmd: 'echo "<p>Lomo saltado</p>" > lomo.html', texto: 'Ana agrega una receta.' },
+    { cmd: 'git add lomo.html', texto: 'La prepara…' },
+    { cmd: 'git commit -m "Agrega el lomo saltado"', texto: '…y la confirma.' },
+    { cmd: 'git push', texto: 'Al llegar a GitHub, el push <b>dispara</b> el workflow. Una máquina de GitHub descarga el repositorio y revisa cada <code>.html</code>. Todo bien: ✓ junto al commit.' },
+    { cmd: `luis: git clone ${URL}`, texto: 'Luis trabaja en su computadora.' },
+    { cmd: 'luis: echo "<p>Ají de gallina" > aji.html', texto: 'Agrega otra receta, pero olvida cerrar el párrafo.' },
+    { cmd: 'luis: git add .', texto: 'La prepara.' },
+    { cmd: 'luis: git commit -m "Agrega el ají de gallina"', texto: 'La confirma. Git no revisa HTML: para Git es un archivo de texto más.' },
+    { cmd: 'luis: git push', texto: 'El workflow, sí. Falla y lo dice: <code>aji.html</code>, línea 1, <code>&lt;p&gt;</code> sin cerrar. El commit de Luis queda con una ✗ y a Luis le llega un aviso.' },
+    { cmd: 'luis: echo "<p>Ají de gallina</p>" > aji.html', texto: 'Luis lo corrige en un minuto.' },
+    { cmd: 'luis: git commit -am "Cierra el párrafo del ají"', texto: 'Un commit con el arreglo.' },
+    { cmd: 'luis: git push', texto: 'Y otra vez ✓. El error vivió diez minutos, no diez días.' },
+  ]}
+/>
+
+## Integración continua (CI)
+
+**Integrar** es juntar tu trabajo con el de los demás en la rama principal. La **integración continua** es hacerlo seguido (varias veces al día, en cambios chicos) y que cada integración se **verifique sola**: que el código compile, que pasen las pruebas, que el HTML sea válido.
+
+La palabra importante es *sola*. Nadie tiene que acordarse de correr las pruebas: corren en cada push y en cada pull request, siempre igual, en una máquina limpia.
+
+## Entrega y despliegue continuos (CD)
+
+- **Entrega continua** (*continuous delivery*): cada cambio que pasa la verificación queda **listo** para publicarse. Publicar es apretar un botón.
+- **Despliegue continuo** (*continuous deployment*): ni siquiera hay botón. Lo que pasa la verificación se publica solo.
+
+Este curso, por ejemplo, se publica con despliegue continuo: cada push a `main` dispara la compilación y la publicación del sitio.
+
+## GitHub Actions
+
+**GitHub Actions** es el servicio de GitHub que hace todo esto. Se arma con cuatro piezas:
+
+| Pieza | Qué es | En el recetario |
+| --- | --- | --- |
+| **Evento** | Lo que pasa en el repositorio y pone todo en marcha | Un push a `main` |
+| **Workflow** | Un archivo YAML que dice qué hacer con cada evento | `.github/workflows/revisar.yml` |
+| **Job** | Un grupo de pasos que corre en una máquina propia | `validar` |
+| **Runner** | La máquina donde corre un job: GitHub la crea y la borra | `ubuntu-latest` |
+
+Cada vez que un evento dispara un workflow queda una **ejecución** (*run*) en la pestaña **Actions** del repositorio, con el resultado de cada job y el registro (*log*) de cada paso. Junto a cada commit, una ✓ o una ✗ resume sus **checks**.
+
+<Nota titulo="¿Cuánto cuesta?">
+En los repositorios públicos, los runners estándar de GitHub son gratis. En los privados, tu plan incluye una cantidad de minutos al mes; al pasarte, se cobra por minuto. Los precios cambian: revisa la página de facturación de GitHub antes de planear algo grande.
+</Nota>
+
+## Lo que viene en esta línea
+
+1. **Fundamentos**: escribir, leer y depurar un workflow.
+2. **Disparadores y control**: cuándo corre, con qué condiciones, en paralelo.
+3. **Datos y secretos**: variables, contraseñas, permisos y archivos entre jobs.
+4. **Integración continua**: pruebas en cada PR y checks obligatorios.
+5. **Despliegue continuo**: que el recetario se publique solo.
+
+<Ejercicios>
+  <Opciones
+    id="act-ci-que-es"
+    pregunta="¿Qué describe mejor la integración continua?"
+    opciones={['Juntar el trabajo seguido, en cambios chicos, y que cada cambio se verifique solo', 'Trabajar en una rama larga y fusionarla al final del proyecto', 'Que una persona revise a mano cada commit antes de subirlo', 'Publicar el sitio cada vez que alguien hace push, sin revisar nada']}
+    correcta={0}
+    explicacion="Integrar seguido y verificar automáticamente: las dos mitades de CI."
+  />
+  <Opciones
+    id="act-ci-cd"
+    pregunta="Cada cambio que pasa las pruebas queda listo, y una persona decide cuándo publicarlo con un botón. ¿Qué es?"
+    opciones={['Entrega continua', 'Despliegue continuo', 'Integración continua, sin CD', 'Un hotfix']}
+    correcta={0}
+    explicacion="En el <b>despliegue</b> continuo no hay botón: se publica solo. En la <b>entrega</b> continua, queda listo para publicar."
+  />
+  <Opciones
+    id="act-ci-piezas"
+    pregunta="En GitHub Actions, ¿qué es un runner?"
+    opciones={['La máquina donde corre un job', 'El archivo YAML con las instrucciones', 'El evento que dispara el workflow', 'La persona que hizo el push']}
+    correcta={0}
+    explicacion="El workflow es el archivo; el evento, lo que lo dispara; el runner, la máquina que hace el trabajo."
+  />
+  <Opciones
+    id="act-ci-falla"
+    pregunta="El workflow de Luis falló. ¿Qué pasó con su commit?"
+    opciones={['Está en GitHub igual, marcado con una ✗', 'GitHub lo borró', 'Quedó en su computadora, sin subir', 'Se revirtió solo']}
+    correcta={0}
+    explicacion="Un workflow que falla avisa, pero no deshace el push. Para que una ✗ frene un PR, hace falta un ruleset (lo verás en la sección 19)."
+  />
+</Ejercicios>

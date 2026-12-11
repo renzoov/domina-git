@@ -1,0 +1,171 @@
+---
+titulo: 'Eventos: push, pull_request, schedule y workflow_dispatch'
+bloque: actions
+seccion: disparadores
+tema: eventos
+minutos: 14
+resumen: 'Los cuatro eventos que más se usan para disparar un workflow: push, pull_request (y sus tipos de actividad), schedule con la sintaxis de cron en UTC, y workflow_dispatch para correrlo a mano, con entradas. Cómo correrlo desde la web y con gh workflow run.'
+intro: 'Hasta ahora, los workflows corrían con cada push. Pero hay más momentos en los que conviene que algo pase solo: cuando alguien abre un pull request, todos los lunes a primera hora, o cuando tú lo decidas, con un botón. Todo eso se dice en <code>on</code>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Un mismo workflow, cuatro ejecuciones, cada una disparada por un evento distinto. Fíjate en la píldora del inicio de la línea: <code>push</code>, <code>pull_request</code>, <code>workflow_dispatch</code> y <code>schedule</code>.'
+comandos:
+  - comando: gh workflow run revisar.yml
+    que: 'Corre a mano un workflow que tenga workflow_dispatch, en la rama por defecto (otra, con --ref).'
+  - comando: gh workflow run revisar.yml -f motivo=prueba
+    que: 'Lo mismo, dándole un valor a una de sus entradas (inputs).'
+  - comando: gh workflow list
+    que: 'Los workflows del repositorio.'
+sintomas:
+  - sintoma: 'No aparece el botón «Run workflow»'
+    solucion: 'El workflow necesita <code>workflow_dispatch</code> en <code>on</code>, y ese cambio tiene que estar en la rama por defecto (normalmente <code>main</code>).'
+  - sintoma: 'Mi workflow con schedule no corrió a la hora exacta'
+    solucion: 'El cron está en <b>UTC</b>, no en tu hora local, y en momentos de mucha demanda GitHub puede atrasarlo unos minutos (o saltarse una ejecución). Evita las horas en punto: <code>17 11 * * 1</code> es mejor que <code>0 11 * * 1</code>.'
+  - sintoma: 'Mi workflow programado dejó de correr'
+    solucion: 'En los repositorios públicos, GitHub desactiva los workflows con schedule tras 60 días sin actividad en el repositorio. Reactívalo en la pestaña Actions, o haz cualquier commit.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, recetario, EVENTOS, EVENTOS_INICIO, EVENTOS_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-eventos"
+  preparacion={recetario}
+  inicio="Ana quiere revisar el HTML en cada push a main, en cada pull request, todos los lunes y cuando ella quiera."
+  pasos={[
+    { cmd: `editor: .github/workflows/revisar.yml\n${EVENTOS}`, texto: 'Cuatro eventos en <code>on</code>. El paso <code>echo</code> muestra cuál fue.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Revisa el HTML con cuatro eventos"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: '<b>push</b> a <code>main</code>: primera ejecución.' },
+    { cmd: 'git switch -c postres', texto: 'Una rama para los postres.' },
+    { cmd: 'echo "<p>Suspiro limeño</p>" > suspiro.html', texto: 'Una receta nueva.' },
+    { cmd: 'git add suspiro.html', texto: 'La prepara.' },
+    { cmd: 'git commit -m "Agrega el suspiro limeño"', texto: 'La confirma.' },
+    { cmd: 'git push -u origin postres', texto: 'Un push a <code>postres</code>: no hay ejecución nueva, porque <code>push</code> está limitado a <code>main</code>.' },
+    { cmd: 'gh pr create --fill', texto: 'Abre un PR: <b>pull_request</b> dispara la segunda ejecución, sobre lo que quedaría al fusionar. Su resultado aparece en el PR, en la sección de checks.' },
+    { cmd: `github: run ${URL} revisar.yml`, texto: 'En la pestaña Actions, el botón <b>Run workflow</b>: <b>workflow_dispatch</b>.' },
+    { cmd: `github: cron ${URL}`, texto: 'Y llega el lunes a las 11:00 UTC: <b>schedule</b>. Corre sobre la rama por defecto, aunque nadie haya hecho nada.' },
+    { cmd: 'gh run list', texto: 'Las cuatro ejecuciones, con su evento.' },
+  ]}
+/>
+
+## push
+
+```yaml
+on:
+  push:
+    branches: [main]      # opcional: solo estas ramas
+```
+
+Corre con cada push (también al fusionar un PR, que es un push a la rama base). Sin `branches`, corre en todas las ramas. En la próxima lección verás todos los filtros.
+
+## pull_request
+
+```yaml
+on:
+  pull_request:
+    branches: [main]      # opcional: PR que apuntan a main
+```
+
+Corre cuando se abre un PR, cuando le llegan commits nuevos y cuando se reabre. Lo que prueba no es tu rama sola, sino **el resultado de fusionarla** con la base: así detecta problemas que solo aparecen al juntar los dos lados. Su resultado sale en el PR, en la sección de *checks*.
+
+Para reaccionar a otras actividades del PR, usa `types`:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, closed]   # al abrirlo y al cerrarlo (o fusionarlo)
+```
+
+## schedule
+
+```yaml
+on:
+  schedule:
+    - cron: '17 11 * * 1'   # los lunes a las 11:17 UTC
+```
+
+Un **cron** son cinco campos: minuto, hora, día del mes, mes y día de la semana (0 es domingo). `*` significa «cualquiera».
+
+| Cron | Cuándo |
+| --- | --- |
+| `17 11 * * 1` | Los lunes a las 11:17 |
+| `0 */6 * * *` | Cada 6 horas |
+| `30 2 1 * *` | El día 1 de cada mes a las 2:30 |
+
+<Nota tipo="cuidado" titulo="La hora es UTC">
+GitHub usa la hora UTC. En Lima o Bogotá (UTC−5), las 11:00 UTC son las 6:00; en Ciudad de México (UTC−6), las 5:00. Un schedule corre en la <b>rama por defecto</b>, con el último commit.
+</Nota>
+
+## workflow_dispatch
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      motivo:
+        description: Por qué lo corres a mano
+        default: revisión
+      receta:
+        type: choice
+        options: [ceviche, causa]
+```
+
+Agrega el botón **Run workflow** en la pestaña Actions. Las **entradas** (`inputs`) aparecen como campos en ese botón, y el workflow las lee con `${{ inputs.motivo }}`. Desde la terminal:
+
+```bash
+gh workflow run revisar.yml -f motivo=prueba -f receta=causa
+```
+
+Hay muchos más eventos (`release`, `issues`, `issue_comment`, `workflow_run`…). Se escriben igual, y en la documentación de GitHub, en *Events that trigger workflows*, están todos.
+
+<Ejercicios>
+  <Opciones
+    id="act-ev-pr"
+    pregunta="Con <code>on: pull_request</code>, ¿qué prueba el workflow?"
+    opciones={['El resultado de fusionar la rama del PR con la base', 'Solo la rama base', 'Solo el último commit de la rama, sin la base', 'Nada hasta que se fusione']}
+    correcta={0}
+    explicacion="GitHub prepara un commit de fusión de prueba (<code>refs/pull/N/merge</code>) y corre el workflow sobre él."
+  />
+  <Opciones
+    id="act-ev-cron"
+    pregunta="Quieres que el workflow corra los lunes a las 6:00 de Lima (UTC−5). ¿Qué cron escribes?"
+    opciones={["<code>'0 11 * * 1'</code>", "<code>'0 6 * * 1'</code>", "<code>'6 0 * * 1'</code>", "<code>'0 11 * * 0'</code>"]}
+    correcta={0}
+    explicacion="Minuto 0, hora 11 UTC, cualquier día del mes, cualquier mes, día 1 de la semana (lunes)."
+  />
+  <EscribeComando
+    id="act-ev-escribe"
+    enunciado="Corre a mano el workflow <code>revisar.yml</code> desde la terminal."
+    respuestas={['gh workflow run revisar.yml']}
+    pista="<code>gh workflow</code> y la acción para correrlo, con el nombre del archivo."
+    explicacion="Funciona solo si el workflow tiene <code>workflow_dispatch</code>."
+  />
+  <MisionWorkflow
+    id="act-ev-mision"
+    titulo="Los lunes y cuando tú quieras"
+    enunciado="<p>El workflow revisa el HTML con cada push a <code>main</code>. Agrégale dos eventos: que corra <b>los lunes a las 11:00 UTC</b> y que se pueda correr <b>a mano</b>, con una entrada <code>motivo</code> que tenga un valor por defecto. Haz push y después pulsa los dos botones de GitHub.</p>"
+    preparacion={[...recetario, ...subirWorkflow('revisar.yml', EVENTOS_INICIO)]}
+    archivo=".github/workflows/revisar.yml"
+    inicio={EVENTOS_INICIO}
+    mensaje="Revisa también los lunes y a mano"
+    botones={[
+      { texto: 'Run workflow', cmd: `github: run ${URL} revisar.yml` },
+      { texto: 'Llega el lunes, 11:00 UTC', cmd: `github: cron ${URL} "0 11 * * 1"` },
+    ]}
+    pulsar={['Run workflow', 'Llega el lunes, 11:00 UTC']}
+    objetivos={[
+      { que: 'Tiene un <code>schedule</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/revisar.yml', cron: true } },
+      { que: 'Se puede correr a mano, con la entrada <code>motivo</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/revisar.yml', evento: 'workflow_dispatch', entrada: 'motivo' } },
+      { que: 'Corrió con <b>Run workflow</b>', comprobar: { tipo: 'ejecucion', evento: 'workflow_dispatch', estado: 'ok' } },
+      { que: 'Corrió el lunes a las 11:00 UTC', comprobar: { tipo: 'ejecucion', evento: 'schedule', estado: 'ok' } },
+    ]}
+    pista="En <code>on</code>, al mismo nivel que <code>push</code>: <code>schedule:</code> con <code>- cron: '0 11 * * 1'</code>, y <code>workflow_dispatch:</code> con <code>inputs:</code> → <code>motivo:</code> → <code>default: revisión</code>."
+    solucion={EVENTOS_SOLUCION}
+    explicacion="Tres maneras de disparar el mismo trabajo. El botón <b>Llega el lunes</b> solo funciona si el cron coincide: prueba a cambiar la hora y verás que no pasa nada."
+  />
+</Ejercicios>

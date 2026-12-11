@@ -1,0 +1,135 @@
+---
+titulo: 'Acciones del Marketplace (fijadas por SHA)'
+bloque: actions
+seccion: fundamentos
+tema: marketplace
+minutos: 12
+resumen: 'Qué es una acción, dónde encontrarlas (el Marketplace), cómo leer su documentación y pasarle datos con with, y por qué conviene fijarlas por el SHA de un commit y no por una etiqueta como @v5. Cómo mantenerlas al día con Dependabot.'
+intro: 'Casi nadie escribe desde cero cómo instalar Node o cómo publicar en GitHub Pages: para eso hay <b>acciones</b>, pasos ya escritos que se usan con <code>uses</code>. Son código de otras personas que corre con acceso a tu repositorio. Elegirlas bien, y fijar exactamente qué versión usas, es parte de la seguridad de tu proyecto.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El recetario ya tiene <code>package.json</code>. El workflow usa dos acciones: <code>checkout</code> y <code>setup-node</code>. Mira qué pasa cuando la versión no existe, y cómo queda el log cuando la acción va fijada por SHA.'
+sintomas:
+  - sintoma: 'Unable to resolve action … unable to find version'
+    solucion: 'La versión que pusiste después de <code>@</code> no existe en el repositorio de la acción. Revisa sus releases (por ejemplo github.com/actions/setup-node/releases) y copia una etiqueta o un SHA que exista.'
+  - sintoma: 'Unable to resolve action … repository not found'
+    solucion: 'El nombre de la acción está mal escrito (es <code>dueño/repositorio</code>, como <code>actions/checkout</code>) o el repositorio es privado.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conNpm, CI_NPM, CI_V9, CI_SHA, SHA_CHECKOUT, SHA_SETUP_NODE } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-marketplace"
+  preparacion={conNpm}
+  inicio="El recetario tiene <code>package.json</code>: <code>npm test</code> revisa el HTML. Ana arma un workflow que instala Node y corre las pruebas."
+  pasos={[
+    { cmd: `editor: .github/workflows/ci.yml\n${CI_NPM}`, texto: 'Dos acciones: <code>actions/checkout</code> trae el código y <code>actions/setup-node</code> instala Node 22. Después, dos <code>run</code>: instalar dependencias y probar.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Corre las pruebas en cada push"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Pasa. En el log de <code>setup-node</code> se ve qué Node instaló y con qué datos (<code>with</code>).' },
+    { cmd: `editor: .github/workflows/ci.yml\n${CI_V9}`, texto: 'Ana cree que hay una versión más nueva y escribe <code>@v9</code>.' },
+    { cmd: 'git commit -am "Sube setup-node a v9"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'No existe: <i>unable to find version v9</i>. El job se detiene en ese paso.' },
+    { cmd: `editor: .github/workflows/ci.yml\n${CI_SHA}`, texto: 'Esta vez fija cada acción por el <b>SHA</b> de su commit, con la versión en un comentario para leerla fácil.' },
+    { cmd: 'git commit -am "Fija las acciones por SHA"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Pasa otra vez. Ahora el workflow usa exactamente ese código, y nadie puede cambiarlo sin que tú cambies el SHA.' },
+  ]}
+/>
+
+## Qué es una acción
+
+Una acción es un repositorio de GitHub con un archivo `action.yml` que dice qué entradas recibe y qué hace. Se usa con `uses: dueño/repositorio@versión`:
+
+```yaml
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+```
+
+- **`with`** le pasa los datos que la acción espera. Cuáles son, lo dice su documentación (el README del repositorio): `setup-node` recibe `node-version`, `cache` y otras.
+- Las acciones de **`actions/`** las mantiene GitHub. Las demás son de empresas o de personas.
+
+Para buscarlas está el **GitHub Marketplace** (github.com/marketplace, filtro *Actions*). La insignia **Verified creator** indica que GitHub verificó la identidad de quien la publica, no que el código sea seguro.
+
+## ¿Etiqueta o SHA?
+
+Lo que va después de `@` puede ser:
+
+| Forma | Ejemplo | ¿Puede cambiar? |
+| --- | --- | --- |
+| Rama | `@main` | Sí, con cada commit. Nunca la uses. |
+| Etiqueta | `@v5` | Sí: quien mantiene la acción puede mover la etiqueta a otro commit |
+| SHA del commit | `@08c6903…` | No: un SHA apunta siempre al mismo código |
+
+Una etiqueta es cómoda, pero se puede mover. Si alguien toma el control del repositorio de una acción, puede apuntar `v5` a código malicioso, y tu workflow lo correría en el próximo push, con acceso a tus secrets. Pasó de verdad: en marzo de 2025 atacaron la acción `tj-actions/changed-files` y movieron sus etiquetas a un commit que imprimía secretos en los logs de miles de repositorios.
+
+Por eso GitHub recomienda **fijar las acciones por SHA**, sobre todo las de terceros:
+
+```yaml
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+```
+
+El comentario con la versión no lo lee GitHub: es para ti (y para Dependabot, que lo actualiza junto con el SHA).
+
+<Nota titulo="¿De dónde saco el SHA?">
+En la página de releases de la acción, junto a cada versión, aparece el commit. Ábrelo y copia el SHA completo (40 caracteres). En este curso, <code>checkout</code> v5.0.0 es <code>{SHA_CHECKOUT}</code> y <code>setup-node</code> v5.0.0 es <code>{SHA_SETUP_NODE}</code>. Fuera del curso, cópialos siempre de la release que elijas.
+</Nota>
+
+## Que Dependabot las mantenga al día
+
+Fijar por SHA tiene un costo: ya no recibes las correcciones solo. Dependabot lo resuelve. Con este archivo, cada semana abre un PR cuando una acción tiene versión nueva, con el SHA y el comentario actualizados:
+
+```yaml
+# .github/dependabot.yml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+<Ejercicios>
+  <Opciones
+    id="act-mkt-sha"
+    pregunta="¿Por qué conviene <code>@08c6903…</code> en lugar de <code>@v5</code>?"
+    opciones={['Un SHA siempre apunta al mismo código; una etiqueta se puede mover a otro commit', 'Porque las etiquetas dejan de funcionar al año', 'Porque así el workflow corre más rápido', 'Porque GitHub no acepta etiquetas en acciones de terceros']}
+    correcta={0}
+    explicacion="Es una protección contra el robo de la acción: aunque muevan la etiqueta, tu workflow sigue usando el commit que revisaste."
+  />
+  <Opciones
+    id="act-mkt-with"
+    pregunta="¿Cómo sabes qué datos acepta una acción en <code>with</code>?"
+    opciones={['En su documentación (el README o su action.yml)', 'Son siempre los mismos para todas las acciones', 'Se escriben en <code>env</code>, no en <code>with</code>', 'GitHub los adivina']}
+    correcta={0}
+    explicacion="Cada acción define sus entradas (<i>inputs</i>) en su <code>action.yml</code>."
+  />
+  <Opciones
+    id="act-mkt-verified"
+    pregunta="Una acción del Marketplace tiene la insignia <b>Verified creator</b>. ¿Qué significa?"
+    opciones={['Que GitHub verificó quién la publica', 'Que GitHub revisó su código y es segura', 'Que es gratis', 'Que la mantiene GitHub']}
+    correcta={0}
+    explicacion="Verifica la identidad, no el código. Igual conviene leerla y fijarla por SHA."
+  />
+  <MisionWorkflow
+    id="act-mkt-mision"
+    titulo="Fija las acciones"
+    enunciado={`<p>El workflow de CI usa <code>actions/checkout@v5</code> y <code>actions/setup-node@v5</code>. Fija las dos por SHA (con la versión en un comentario) y haz push. Los SHA de v5.0.0 son:</p><p><code>actions/checkout</code>: <code>${SHA_CHECKOUT}</code><br/><code>actions/setup-node</code>: <code>${SHA_SETUP_NODE}</code></p>`}
+    preparacion={[...conNpm, `editor: .github/workflows/ci.yml\n${CI_NPM}`, 'git add .github', 'git commit -m "Corre las pruebas en cada push"', 'git push']}
+    archivo=".github/workflows/ci.yml"
+    inicio={CI_NPM}
+    mensaje="Fija las acciones por SHA"
+    objetivos={[
+      { que: 'Todas las acciones del workflow van fijadas por SHA', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', fijadoPorSha: true } },
+      { que: 'El workflow sigue usando <code>checkout</code> y <code>setup-node</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', usa: 'actions/setup-node@', corre: 'npm test' } },
+      { que: 'La última ejecución pasó', comprobar: { tipo: 'ejecucion', estado: 'ok', log: 'Checking out' } },
+    ]}
+    pista="Reemplaza <code>@v5</code> por <code>@</code> y el SHA completo, y agrega <code># v5.0.0</code> al final de la línea."
+    solucion={CI_SHA}
+    explicacion="Un SHA es la versión exacta. Si el día de mañana alguien mueve la etiqueta <code>v5</code>, tu workflow no se entera: sigue usando el código que elegiste."
+  />
+</Ejercicios>

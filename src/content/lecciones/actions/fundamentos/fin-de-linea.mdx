@@ -1,0 +1,81 @@
+---
+titulo: 'Fin de línea: Fundamentos de Actions'
+bloque: actions
+seccion: fundamentos
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 16: escribir desde cero el workflow de CI del recetario, encontrar por qué un job no ve los archivos, y repasar CI/CD, acciones y logs.'
+intro: 'Terminaste los fundamentos de Actions. Unas preguntas y dos misiones con editor: escribir un workflow completo sin ayuda y arreglar uno que falla sin que el error esté en el HTML.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conNpm, RETO16_INICIO, RETO16_SOLUCION, RETO16_SIN_CHECKOUT, RETO16_CON_CHECKOUT, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+## Lo que pone a prueba
+
+- Escribir un workflow: `on`, `jobs`, `runs-on`, `steps`, `uses` y `run`.
+- Saber qué hay (y qué no) en la máquina de un job.
+- Leer el log para encontrar la causa.
+
+Para repasar: [Qué son CI/CD](/actions/fundamentos/que-es-ci-cd), [Anatomía de un workflow](/actions/fundamentos/anatomia), [Tu primer workflow](/actions/fundamentos/tu-primer-workflow), [Acciones del Marketplace](/actions/fundamentos/marketplace) y [Leer logs](/actions/fundamentos/logs).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-fund-cd"
+    pregunta="Cada push a <code>main</code> que pasa las pruebas se publica solo, sin que nadie apriete un botón. ¿Cómo se llama?"
+    opciones={['Despliegue continuo', 'Entrega continua', 'Integración continua', 'Release manual']}
+    correcta={0}
+    explicacion="Sin botón, es <b>despliegue</b> continuo."
+  />
+  <Opciones
+    id="reto-fund-needs"
+    pregunta="<code>publicar</code> tiene <code>needs: validar</code>. ¿Qué archivos de <code>validar</code> ve <code>publicar</code>?"
+    opciones={['Ninguno: cada job corre en su propia máquina', 'Todos, porque corre después', 'Solo los que validar confirmó con Git', 'Los de su último paso']}
+    correcta={0}
+    explicacion="<code>needs</code> ordena los jobs, pero no comparte el disco. Para pasar archivos hay artefactos (sección 18)."
+  />
+  <Opciones
+    id="reto-fund-version"
+    pregunta="¿Qué referencia a una acción es la más segura?"
+    opciones={['<code>@</code> y el SHA completo del commit', '<code>@main</code>', '<code>@v5</code>', '<code>@latest</code>']}
+    correcta={0}
+    explicacion="El SHA no se puede mover; una rama cambia con cada commit y una etiqueta se puede mover."
+  />
+  <MisionWorkflow
+    id="reto-fund-mision-ci"
+    titulo="El CI del recetario, desde cero"
+    enunciado="<p>El editor solo tiene un nombre y unos comentarios. Escribe el workflow que describen: que corra con cada push y con cada pull request, con un job <code>probar</code> que traiga el código, instale Node 22 y corra <code>npm ci</code> y <code>npm test</code>.</p>"
+    preparacion={conNpm}
+    archivo=".github/workflows/ci.yml"
+    inicio={RETO16_INICIO}
+    mensaje="Agrega el CI del recetario"
+    objetivos={[
+      { que: 'Corre con cada push', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', evento: 'push' } },
+      { que: '…y con cada pull request', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', evento: 'pull_request' } },
+      { que: 'El job <code>probar</code> trae el código e instala Node', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'probar', usa: 'actions/setup-node' } },
+      { que: '…y corre <code>npm test</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'probar', corre: 'npm test' } },
+      { que: 'La ejecución pasó', comprobar: { tipo: 'ejecucion', estado: 'ok', job: 'probar', log: 'Checking out' } },
+    ]}
+    pista="<code>on: [push, pull_request]</code>; en <code>jobs</code>, <code>probar</code> con <code>runs-on: ubuntu-latest</code> y cuatro pasos: <code>actions/checkout@v5</code>, <code>actions/setup-node@v5</code> con <code>node-version: 22</code>, <code>npm ci</code> y <code>npm test</code>."
+    solucion={RETO16_SOLUCION}
+    explicacion="Este es el workflow de CI más común del mundo, con pequeñas variaciones. Lo vas a reconocer en casi cualquier proyecto con <code>package.json</code>."
+  />
+  <MisionWorkflow
+    id="reto-fund-mision-checkout"
+    titulo="El HTML está bien, pero falla"
+    enunciado="<p>El workflow <code>Publicar</code> falla en <code>validar</code>, y el HTML no tiene errores. Mira el log en el andén, encuentra qué le falta al job y corrígelo. Las dos estaciones tienen que quedar en verde.</p>"
+    preparacion={[...conNpm, ...subirWorkflow('publicar.yml', RETO16_SIN_CHECKOUT)]}
+    archivo=".github/workflows/publicar.yml"
+    inicio={RETO16_SIN_CHECKOUT}
+    mensaje="Trae el código antes de probar"
+    objetivos={[
+      { que: '<code>validar</code> pasó', comprobar: { tipo: 'ejecucion', estado: 'ok', job: 'validar', jobEstado: 'ok' } },
+      { que: '<code>publicar</code> corrió y pasó', comprobar: { tipo: 'ejecucion', estado: 'ok', job: 'publicar', jobEstado: 'ok' } },
+    ]}
+    pista="El log de <code>npm ci</code> dice que no encuentra <code>package.json</code>. ¿Quién trae los archivos del repositorio al runner?"
+    solucion={RETO16_CON_CHECKOUT}
+    explicacion="Sin <code>actions/checkout</code>, el runner no tiene tus archivos. Es el error más común de quien empieza con Actions: ahora ya lo reconoces por el log."
+  />
+</Ejercicios>

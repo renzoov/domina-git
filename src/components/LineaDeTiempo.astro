@@ -1,0 +1,42 @@
+---
+// Ejecuciones de un workflow en el tiempo: una barra por ejecución, para mostrar lo que el andén
+// no puede (dos ejecuciones a la vez, una que espera, una cancelada). Cada fila se lee también como texto.
+interface Fila { etiqueta: string; desde: number; hasta: number; estado: 'ok' | 'falla' | 'cancelado' | 'espera'; nota: string; espera?: number }
+interface Props { titulo: string; filas: Fila[]; minutos?: number }
+const { titulo, filas, minutos = 10 } = Astro.props;
+const pct = (m: number) => `${(m / minutos) * 100}%`;
+const ESTADO = { ok: 'pasó', falla: 'falló', cancelado: 'cancelada', espera: 'esperó' };
+---
+<figure class="ldt">
+  <figcaption class="ldt-titulo">{titulo}</figcaption>
+  <ol class="ldt-filas">
+    {filas.map((f) => (
+      <li class="ldt-fila">
+        <span class="ldt-etq">{f.etiqueta}</span>
+        <span class="ldt-pista" aria-hidden="true">
+          {f.espera !== undefined && <span class="ldt-barra es-espera" style={`left:${pct(f.espera)};width:${pct(f.desde - f.espera)}`} />}
+          <span class:list={['ldt-barra', `es-${f.estado}`]} style={`left:${pct(f.desde)};width:${pct(f.hasta - f.desde)}`} />
+        </span>
+        <span class="ldt-nota"><span class="solo-lector">{ESTADO[f.estado]}: </span>{f.nota}</span>
+      </li>
+    ))}
+  </ol>
+  <p class="ldt-eje" aria-hidden="true"><span>0 min</span><span>{minutos} min</span></p>
+</figure>
+
+<style>
+  .ldt { margin: 20px 0; padding: 14px 16px; border: 2px solid var(--borde); border-radius: 10px; background: var(--hondo); max-width: var(--medida); }
+  .ldt-titulo { font: 400 18px/1.2 var(--pixel); color: var(--texto); letter-spacing: .03em; margin-bottom: 10px; }
+  .ldt-filas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .ldt-fila { display: grid; grid-template-columns: 8.5em 1fr; gap: 4px 12px; align-items: center; }
+  .ldt-etq { font: 400 13px var(--mono); color: var(--codigo); }
+  .ldt-pista { position: relative; height: 14px; border-radius: 7px; background: var(--fondo); border: 1px solid var(--borde); }
+  .ldt-barra { position: absolute; top: 2px; bottom: 2px; border-radius: 5px; }
+  .ldt-barra.es-ok { background: #45C08A; }
+  .ldt-barra.es-falla { background: #F25F5C; }
+  .ldt-barra.es-cancelado { background: repeating-linear-gradient(135deg, #9CA1AA 0 4px, transparent 4px 8px); border: 1px solid #9CA1AA; }
+  .ldt-barra.es-espera { background: transparent; border: 1px dashed #E3B341; }
+  .ldt-nota { grid-column: 2; font-size: 13px; color: var(--cuerpo); }
+  .ldt-eje { display: flex; justify-content: space-between; margin: 6px 0 0 calc(8.5em + 12px); font: 400 11px var(--mono); color: var(--tenue); }
+  @media (max-width: 520px) { .ldt-fila { grid-template-columns: 1fr; } .ldt-nota { grid-column: 1; } .ldt-eje { margin-left: 0; } }
+</style>

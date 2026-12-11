@@ -4,7 +4,7 @@
 // Solo implementa los comandos que el temario necesita; los demás responden con un aviso.
 // Las carpetas no existen como tales: un archivo puede llamarse «css/estilos.css».
 
-import { dispararWorkflows, leerWorkflow, type Ejecucion } from './actions.ts';
+import { dispararWorkflows, leerWorkflow, reejecutar, revisarEntradas, workflowsDe, type Ejecucion, type Disparo } from './actions.ts';
 
 /** Nombre de archivo → contenido (unas pocas líneas de texto) */
 export type Archivos = Record<string, string>;
@@ -130,6 +130,12 @@ export interface Repo {
   releases?: Release[];
   /** Solo en el servidor: las ejecuciones de GitHub Actions, la más vieja primero */
   ejecuciones?: Ejecucion[];
+  /** Solo en el servidor: los secrets de Actions (Settings → Secrets and variables) */
+  secretos?: Record<string, string>;
+  /** Solo en el servidor: las variables de configuración de Actions */
+  variables?: Record<string, string>;
+  /** Solo en el servidor: las claves de caché que guardaron los workflows */
+  caches?: string[];
   /** Remotos configurados: nombre → URL */
   remotos?: Record<string, string>;
   /** Ramas de seguimiento: 'origin/main' → commit. Es tu última foto del remoto, no el remoto */
@@ -503,14 +509,60 @@ function cerrarPorPalabras(srv: Repo, rama: string, viejo: string | undefined, n
 }
 
 /** Corre los workflows de GitHub Actions de un evento en ese repositorio de GitHub */
-function eventoActions(repo: Repo, clave: string, srv: Repo, evento: string, rama: string, commit: string, pr?: number) {
-  dispararWorkflows(srv, evento, rama, commit, { actor: actorDe(repo), repositorio: clave.replace(/^https?:\/\/[^/]+\//, ''), ...(pr ? { pr } : {}) });
+function eventoActions(repo: Repo, clave: string, srv: Repo, evento: string, rama: string, commit: string, extra: Partial<Disparo> = {}, solo?: string) {
+  const repositorio = clave.replace(/^https?:\/\/[^/]+\//, '');
+  // Lo que un workflow puede hacer en GitHub con gh: crear issues y releases
+  const efectos: Disparo['efectos'] = {
+    crearIssue: (titulo, cuerpo, etiquetas) => {
+      srv.issues ??= [];
+      const n = siguienteNumero(srv);
+      srv.issues.push({ n, titulo, estado: 'abierto', ...(etiquetas.length ? { etiquetas } : {}) });
+      void cuerpo;
+      return n;
+    },
+    crearRelease: (tag, titulo) => {
+      srv.releases ??= [];
+      if (srv.releases.some((x) => x.tag === tag)) return null;
+      srv.tags[tag] ??= { id: commit };
+      srv.releases.push({ tag, titulo });
+      return tag;
+    },
+  };
+  return dispararWorkflows(srv, evento, rama, commit, { actor: actorDe(repo), repositorio, efectos, ...extra }, solo);
+}
+
+/** workflow_dispatch: corre a mano un workflow (por archivo o por nombre) en una rama. Devuelve el error o el archivo */
+function correrAMano(repo: Repo, clave: string, srv: Repo, nombreWf: string, rama: string, entradas: Record<string, string>): { error: string } | { archivo: string } {
+  const punta = srv.ramas[rama];
+  if (!punta) return { error: `could not find branch ${rama}` };
+  const arbol = srv.commits[punta].arbol;
+  const hallado = workflowsDe(arbol).find((x) => x.archivo.endsWith(`/${nombreWf}`) || x.workflow.nombre === nombreWf);
+  if (!hallado) return { error: `could not find any workflows named ${nombreWf}` };
+  const d = hallado.workflow.on.workflow_dispatch;
+  if (!d) return { error: `HTTP 422: Workflow does not have 'workflow_dispatch' trigger` };
+  const mal = revisarEntradas(d, entradas);
+  if (mal) return { error: mal };
+  eventoActions(repo, clave, srv, 'workflow_dispatch', rama, punta, Object.keys(entradas).length ? { entradas } : {}, hallado.archivo);
+  return { archivo: hallado.archivo };
+}
+
+/** Las entradas de -f clave=valor (gh) o --input clave=valor (web) */
+function entradasDe(args: string[], opciones: string[]): Record<string, string> {
+  const r: Record<string, string> = {};
+  args.forEach((a, i) => {
+    if (!opciones.includes(a)) return;
+    const m = /^([^=]+)=(.*)$/.exec(args[i + 1] ?? '');
+    if (m) r[m[1]] = m[2];
+  });
+  return r;
 }
 
 /** Tras un push a una rama: los workflows de push y los de los PR abiertos desde esa rama */
-function trasPush(repo: Repo, clave: string, srv: Repo, rama: string, commit: string) {
-  eventoActions(repo, clave, srv, 'push', rama, commit);
-  for (const pr of srv.prs ?? []) if (pr.estado === 'abierto' && !pr.desde && pr.rama === rama) eventoActions(repo, clave, srv, 'pull_request', pr.base, commit, pr.n);
+function trasPush(repo: Repo, clave: string, srv: Repo, rama: string, commit: string, antes?: string) {
+  eventoActions(repo, clave, srv, 'push', rama, commit, antes ? { antes } : {});
+  for (const pr of srv.prs ?? []) {
+    if (pr.estado === 'abierto' && !pr.desde && pr.rama === rama) eventoActions(repo, clave, srv, 'pull_request', pr.base, commit, { pr: pr.n, accion: 'synchronize', antes: srv.ramas[pr.base], ramaPr: pr.rama });
+  }
 }
 
 /** El dueño de un repositorio de GitHub: «ana» en https://github.com/ana/recetario */
@@ -600,7 +652,7 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
     const cuerpo = opcion('--cuerpo');
     const autor = opcion('--autor');
     srv.prs.push({ n, titulo, rama, base, estado: 'abierto', ...(autor ? { autor: autor === 'luis' ? 'luis' : autor } : {}), ...(desde ? { desde, cabeza: punta } : {}), ...(cuerpo ? { cuerpo } : {}), ...(args.includes('--borrador') ? { borrador: true } : {}) });
-    eventoActions(repo, b.clave, srv, 'pull_request', base, punta, n);
+    eventoActions(repo, b.clave, srv, 'pull_request', base, punta, { pr: n, accion: 'opened', antes: srv.ramas[base], ramaPr: rama });
     return ok(repo, `PR #${n} abierto: ${titulo} (${cabecera} → ${base})`);
   }
   const n = Number(args[0]);
@@ -647,7 +699,9 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
   }
   srv.ramas[pr.base] = nuevo;
   Object.assign(pr, { estado: 'fusionado', metodo, fusion: nuevo });
-  trasPush(repo, b.clave, srv, pr.base, nuevo);
+  // Fusionar es cerrar el PR (pull_request closed) y un push a la rama base
+  eventoActions(repo, b.clave, srv, 'pull_request', pr.base, nuevo, { pr: pr.n, accion: 'closed', antes: base, ramaPr: pr.rama });
+  trasPush(repo, b.clave, srv, pr.base, nuevo, base);
   cerrarPorPalabras(srv, pr.base, base, nuevo);
   if (pr.base === defecto) {
     for (const m of (pr.cuerpo ?? '').matchAll(PALABRAS_CIERRE)) {
@@ -758,7 +812,7 @@ function enGithub(repo: Repo, linea: string): Resultado {
     srv.contador = Math.max(srv.contador, repo.contador, repo.luis?.contador ?? 0);
     srv.ramas[rama] = nuevoCommit(srv, [base], mensaje, { ...srv.commits[base].arbol, [archivo]: texto.endsWith('\n') ? texto.slice(0, -1) : texto });
     cerrarPorPalabras(srv, rama, base, srv.ramas[rama]);
-    trasPush(repo, buscarServidor(repo, url!)!.clave, srv, rama, srv.ramas[rama]);
+    trasPush(repo, buscarServidor(repo, url!)!.clave, srv, rama, srv.ramas[rama], base);
     return ok(repo, `Commit en GitHub (${rama}): ${mensaje}`);
   }
   // Issues: github: issue <url> "título" [--etiqueta a,b] · close <url> <n> [--motivo no-planificado|duplicado]
@@ -863,6 +917,49 @@ function enGithub(repo: Repo, linea: string): Resultado {
     }
     srv.releases.push({ tag, titulo: titulo ?? tag, ...(args.includes('--prerelease') ? { prerelease: true } : {}), ...(notas ? { notas } : {}) });
     return ok(repo, `Release publicada: ${titulo ?? tag} (${tag})${creada}${notas ? `, con notas de ${notas.length} PR` : ''}`);
+  }
+  // Actions en la web:
+  //   github: secret <url> NOMBRE "valor"          · Settings → Secrets and variables → Actions → New repository secret
+  //   github: variable <url> NOMBRE "valor"        · … → Variables → New repository variable
+  //   github: run <url> <archivo> [--ref rama] [--input k=v]   · Actions → el workflow → Run workflow
+  //   github: cron <url> ["cron"]                  · llega la hora de un schedule (en la rama por defecto)
+  //   github: rerun <url> [n]                      · Re-run jobs de la ejecución n (la última si no se dice)
+  if (accion === 'secret' || accion === 'variable' || accion === 'run' || accion === 'cron' || accion === 'rerun') {
+    const b = url ? buscarServidor(repo, url) : null;
+    if (!b) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
+    const srv = b.srv;
+    const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+    const opcion = (o: string) => { const i = args.indexOf(o); return i >= 0 ? args[i + 1] : undefined; };
+    const sueltos = args.filter((a, i) => !a.startsWith('--') && !['--ref', '--input'].includes(args[i - 1]));
+    if (accion === 'secret' || accion === 'variable') {
+      const [nombre, valor] = sueltos;
+      if (!nombre || valor === undefined) return falla(repo, `github: uso: github: ${accion} <url> NOMBRE "valor"`);
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(nombre)) return falla(repo, `github: «${nombre}»: el nombre solo puede tener letras, números y «_», y no empezar con un número`);
+      if (/^GITHUB_/i.test(nombre)) return falla(repo, `github: los nombres no pueden empezar con GITHUB_`);
+      if (accion === 'secret') { srv.secretos = { ...(srv.secretos ?? {}), [nombre]: valor }; return ok(repo, `Secret ${nombre} guardado en Settings → Secrets and variables → Actions`); }
+      srv.variables = { ...(srv.variables ?? {}), [nombre]: valor };
+      return ok(repo, `Variable ${nombre} = ${valor} guardada en Settings → Secrets and variables → Actions`);
+    }
+    if (accion === 'run') {
+      const r = correrAMano(repo, b.clave, srv, sueltos[0] ?? '', opcion('--ref') ?? defecto, entradasDe(args, ['--input']));
+      if ('error' in r) return falla(repo, `github: ${r.error}`);
+      const e = srv.ejecuciones!.at(-1)!;
+      return ok(repo, `Run workflow: ${e.workflow} #${e.numero} en ${e.rama}${e.entradas ? ` (${Object.entries(e.entradas).map(([k, v]) => `${k}: ${v}`).join(', ')})` : ''}`);
+    }
+    if (accion === 'cron') {
+      const punta = srv.ramas[defecto];
+      if (!punta) return falla(repo, 'github: el repositorio no tiene commits');
+      const nuevas = eventoActions(repo, b.clave, srv, 'schedule', defecto, punta, sueltos[0] ? { cron: sueltos[0] } : {});
+      if (!nuevas.length) return ok(repo, `Llegó la hora${sueltos[0] ? ` (${sueltos[0]})` : ''}, pero ningún workflow de ${defecto} tiene ese schedule`);
+      return ok(repo, `Llegó la hora: ${nuevas.map((e) => `${e.workflow} #${e.numero} (${e.cron})`).join(', ')}`);
+    }
+    // rerun
+    const runs = srv.ejecuciones ?? [];
+    const e = sueltos[0] ? runs.find((x) => x.n === Number(sueltos[0])) : runs.at(-1);
+    if (!e) return falla(repo, 'github: no hay ejecuciones para volver a correr');
+    const nueva = reejecutar(srv, e, { actor: actorDe(repo), repositorio: b.clave.replace(/^https?:\/\/[^/]+\//, '') });
+    if (!nueva) return falla(repo, 'github: el workflow de esa ejecución ya no es válido');
+    return ok(repo, `Re-run: ${nueva.workflow} #${nueva.numero} (intento ${nueva.intento})`);
   }
   if (accion === 'dependabot') {
     // github: dependabot <url> <paquete> <versión-nueva>: Dependabot sube la versión en package.json y abre un PR
@@ -970,7 +1067,7 @@ function gh(repo: Repo, args: string[]): Resultado {
     return undefined;
   };
   const tiene = (...os: string[]) => os.some((o) => resto.includes(o) || resto.some((a) => a.startsWith(`${o}=`)));
-  const conValor = ['--ref', '--workflow', '--title', '-t', '--body', '-b', '--base', '-B', '--label', '-l', '--reason', '-r', '--name', '-n', '--source', '-s', '--remote', '--description', '-d'];
+  const conValor = ['-f', '--field', '-F', '--raw-field', '--ref', '--workflow', '--title', '-t', '--body', '-b', '--base', '-B', '--label', '-l', '--reason', '-r', '--name', '-n', '--source', '-s', '--remote', '--description', '-d'];
   const sueltos = resto.filter((a, i) => !a.startsWith('-') && !conValor.includes(resto[i - 1]));
   /** Ejecuta varias líneas seguidas; se detiene en la primera que falla */
   const correr = (r: Repo, lineas: string[]): Resultado => {
@@ -1168,34 +1265,81 @@ function gh(repo: Repo, args: string[]): Resultado {
   if (grupo === 'workflow' && accion === 'run') {
     // workflow_dispatch: corre a mano un workflow que lo admita, en la rama por defecto (o --ref)
     const nombreWf = sueltos[0];
-    const rama = opcion('--ref', '-r') ?? defecto;
-    const punta = srv.ramas[rama];
     if (!nombreWf) return falla(repo, 'workflow name or ID required when not running interactively');
-    if (!punta) return falla(repo, `could not find branch ${rama}`);
-    const arbol = srv.commits[punta].arbol;
-    const archivo = Object.keys(arbol).find((k) => k.startsWith('.github/workflows/') && (k.endsWith(`/${nombreWf}`) || leerWorkflow(arbol[k], k).workflow?.nombre === nombreWf));
-    if (!archivo) return falla(repo, `could not find any workflows named ${nombreWf}`);
-    const wf = leerWorkflow(arbol[archivo], archivo).workflow;
-    if (!wf?.on.workflow_dispatch) return falla(repo, `HTTP 422: Workflow does not have 'workflow_dispatch' trigger`);
-    eventoActions(repo, b.clave, srv, 'workflow_dispatch', rama, punta);
-    return ok(repo, `✓ Created workflow_dispatch event for ${archivo.split('/').pop()} at ${rama}\n\nTo see runs for this workflow, try: gh run list --workflow=${archivo.split('/').pop()}`);
+    const rama = opcion('--ref', '-r') ?? defecto;
+    const r = correrAMano(repo, b.clave, srv, nombreWf, rama, entradasDe(args, ['-f', '--raw-field', '-F', '--field']));
+    if ('error' in r) return falla(repo, r.error);
+    const corto = r.archivo.split('/').pop();
+    return ok(repo, `✓ Created workflow_dispatch event for ${corto} at ${rama}\n\nTo see runs for this workflow, try: gh run list --workflow=${corto}`);
+  }
+  if (grupo === 'workflow' && accion === 'list') {
+    const punta = srv.ramas[defecto];
+    const wfs = punta ? workflowsDe(srv.commits[punta].arbol) : [];
+    if (!wfs.length) return ok(repo, 'no workflows found');
+    return ok(repo, `NAME  STATE  ID\n${wfs.map((x, i) => `${x.workflow.nombre}  active  ${170000 + i}`).join('\n')}`);
+  }
+  if (grupo === 'secret' || grupo === 'variable') {
+    const almacen = grupo === 'secret' ? 'secretos' : 'variables';
+    if (accion === 'set') {
+      const nombre = sueltos[0];
+      const valor = opcion('--body', '-b');
+      if (!nombre) return falla(repo, `must pass name argument`);
+      if (valor === undefined) return falla(repo, `(simulador) escribe el valor con --body: gh ${grupo} set ${nombre} --body "…"`);
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(nombre) || /^GITHUB_/i.test(nombre)) return falla(repo, `HTTP 422: ${grupo === 'secret' ? 'Secret' : 'Variable'} names can only contain alphanumeric characters ([a-z], [A-Z], [0-9]) or underscores (_), and must not start with GITHUB_`);
+      srv[almacen] = { ...(srv[almacen] ?? {}), [nombre.toUpperCase()]: valor };
+      return ok(repo, `✓ Set Actions ${grupo} ${nombre.toUpperCase()} for ${b.clave.replace(/^https?:\/\//, '')}`);
+    }
+    if (accion === 'list') {
+      const todos = Object.entries(srv[almacen] ?? {});
+      if (!todos.length) return ok(repo, `no ${grupo}s found`);
+      return ok(repo, todos.map(([k, v]) => (grupo === 'secret' ? `${k}  less than a minute ago` : `${k}  ${v}  less than a minute ago`)).join('\n'));
+    }
+    if (accion === 'delete' || accion === 'remove') {
+      const nombre = sueltos[0];
+      if (!nombre || !(nombre in (srv[almacen] ?? {}))) return falla(repo, `HTTP 404: Not Found`);
+      const { [nombre]: _fuera, ...resto } = srv[almacen]!;
+      srv[almacen] = resto;
+      return ok(repo, `✓ Deleted ${grupo} ${nombre} from ${b.clave.replace(/^https?:\/\//, '')}`);
+    }
   }
   if (grupo === 'run') {
-    const runs = [...(srv.ejecuciones ?? [])].reverse();
-    const marca = (e: Ejecucion) => (e.estado === 'ok' ? '✓' : 'X');
+    const filtro = opcion('--workflow', '-w');
+    const runs = [...(srv.ejecuciones ?? [])].reverse().filter((e) => !filtro || e.archivo.endsWith(`/${filtro}`) || e.workflow === filtro);
+    const marca = (e: { estado: string }) => (e.estado === 'ok' ? '✓' : e.estado === 'falla' ? 'X' : e.estado === 'cancelado' ? '-' : '-');
+    const titulo = (e: Ejecucion) => (e.evento === 'schedule' ? e.workflow : e.evento === 'workflow_dispatch' ? e.workflow : srv.commits[e.commit]?.mensaje.split('\n')[0] ?? '');
     if (accion === 'list') {
       if (!runs.length) return ok(repo, 'no runs found');
-      return ok(repo, `STATUS  TITLE  WORKFLOW  BRANCH  EVENT  ID\n${runs.map((e) => `${marca(e)}  ${srv.commits[e.commit]?.mensaje.split('\n')[0] ?? ''}  ${e.workflow}  ${e.rama}  ${e.evento}  ${e.n}`).join('\n')}`);
+      return ok(repo, `STATUS  TITLE  WORKFLOW  BRANCH  EVENT  ID\n${runs.map((e) => `${marca(e)}  ${titulo(e)}  ${e.workflow}  ${e.rama}  ${e.evento}  ${e.n}`).join('\n')}`);
     }
+    const elegida = () => (sueltos[0] ? runs.find((x) => String(x.n) === sueltos[0]) : runs[0]);
     if (accion === 'view') {
-      const e = sueltos[0] ? runs.find((x) => String(x.n) === sueltos[0]) : runs[0];
+      const e = elegida();
       if (!e) return falla(repo, sueltos[0] ? `could not find any workflow run with ID ${sueltos[0]}` : 'no runs found');
       if (e.error) return ok(repo, `X ${e.workflow} · ${e.n}\n${e.error}`);
-      const cab = `${marca(e)} ${e.rama} ${e.workflow} · ${e.n}\nTriggered via ${e.evento}\n\nJOBS\n`;
-      const jobs = e.jobs.map((j) => `${j.estado === 'ok' ? '✓' : j.estado === 'falla' ? 'X' : '-'} ${j.nombre}${j.estado === 'saltado' ? ' (skipped)' : ` in ${j.segundos}s`}`).join('\n');
-      if (!tiene('--log-failed')) return ok(repo, cab + jobs + (e.estado === 'falla' ? `\n\nTo see what failed, try: gh run view ${e.n} --log-failed` : ''));
-      const fallos = e.jobs.flatMap((j) => j.pasos.filter((x) => x.estado === 'falla').flatMap((x) => x.log.map((l) => `${j.nombre}\t${x.nombre}\t${l}`)));
-      return ok(repo, fallos.join('\n') || 'no failed steps');
+      if (tiene('--log') || tiene('--log-failed')) {
+        const solo = tiene('--log-failed');
+        const lineas = e.jobs.flatMap((j) => j.pasos.filter((x) => (solo ? x.estado === 'falla' : x.estado !== 'saltado')).flatMap((x) => x.log.map((l) => `${j.nombre}\t${x.nombre}\t${l}`)));
+        return ok(repo, lineas.join('\n') || (solo ? 'no failed steps' : 'no logs'));
+      }
+      const cab = `${marca(e)} ${e.rama} ${e.workflow} · ${e.n}${e.intento ? ` (attempt #${e.intento})` : ''}\nTriggered via ${e.evento}\n\nJOBS\n`;
+      const jobs = e.jobs.map((j) => `${marca(j)} ${j.nombre}${j.estado === 'saltado' ? ' (skipped)' : j.estado === 'cancelado' ? ' (cancelled)' : ` in ${j.segundos}s`}`).join('\n');
+      const art = e.artefactos?.length ? `\n\nARTIFACTS\n${e.artefactos.map((a) => a.nombre).join('\n')}` : '';
+      return ok(repo, cab + jobs + art + (e.estado !== 'ok' ? `\n\nTo see what failed, try: gh run view ${e.n} --log-failed` : ''));
+    }
+    if (accion === 'rerun') {
+      const e = elegida();
+      if (!e) return falla(repo, 'no runs found');
+      const nueva = reejecutar(srv, e, { actor: actorDe(repo), repositorio: b.clave.replace(/^https?:\/\/[^/]+\//, '') });
+      if (!nueva) return falla(repo, 'run cannot be rerun; its workflow file may be broken');
+      return ok(repo, `✓ Requested rerun of run ${e.n}`);
+    }
+    if (accion === 'download') {
+      const e = elegida();
+      const nombre = opcion('--name', '-n');
+      const a = e?.artefactos?.find((x) => !nombre || x.nombre === nombre);
+      if (!a) return falla(repo, 'no valid artifacts found to download');
+      for (const [n, c] of Object.entries(a.archivos)) repo.trabajo[`${a.nombre}/${n}`] = c;
+      return ok(repo);
     }
     return falla(repo, `gh run ${accion ?? ''}: subcomando aún no simulado en este visualizador`);
   }
@@ -1403,7 +1547,7 @@ function push(repo: Repo, args: string[]): Resultado {
     if (!(destino in srv.ramas)) registrarRama(srv, destino);
     srv.ramas[destino] = local;
     cerrarPorPalabras(srv, destino, viejo, local);
-    trasPush(repo, clave, srv, destino, local);
+    trasPush(repo, clave, srv, destino, local, viejo ?? undefined);
     // Si es un fork, los PR abiertos desde esta rama se actualizan en el repositorio original
     const original = srv.forkDe ? repo.servidor?.[srv.forkDe] : undefined;
     for (const pr of original?.prs ?? []) {

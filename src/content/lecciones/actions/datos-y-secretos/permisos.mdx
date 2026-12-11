@@ -1,0 +1,133 @@
+---
+titulo: 'Permisos y GITHUB_TOKEN'
+bloque: actions
+seccion: datos-y-secretos
+tema: permisos
+minutos: 12
+resumen: 'El token que GitHub crea en cada ejecución (GITHUB_TOKEN): qué puede hacer, cómo pasárselo a gh con GH_TOKEN, cómo darle solo los permisos que hace falta con permissions, y por qué fijar las acciones de terceros por SHA.'
+intro: 'Un workflow que abre un issue, comenta en un PR o crea una release necesita permiso para hacerlo. No hace falta crear un secret: en cada ejecución, GitHub crea un token temporal, el <code>GITHUB_TOKEN</code>, que vence cuando termina el job. La pregunta es qué puede hacer ese token.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El primer intento falla con <b>403</b>: el token puede leer el código, pero no escribir issues. Con <code>permissions</code>, el segundo abre el issue: búscalo en la sección de issues de GitHub.'
+sintomas:
+  - sintoma: 'Mi workflow falla con «Resource not accessible by integration»'
+    solucion: 'Es un 403: al <code>GITHUB_TOKEN</code> le falta un permiso. Agrega el que necesitas en <code>permissions</code> (por ejemplo <code>issues: write</code> o <code>contents: write</code>), en el workflow o, mejor, en el job que lo usa.'
+  - sintoma: 'gh dice que no estoy autenticado dentro del workflow'
+    solucion: 'gh no toma el token solo: pásalo como variable, <code>GH_TOKEN: ${{ github.token }}</code>, en el <code>env</code> del paso.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, recetario, ISSUE_MENSUAL, ISSUE_MENSUAL_OK, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-permisos"
+  preparacion={recetario}
+  inicio="Ana quiere que el primer día de cada mes se abra un issue para revisar las recetas."
+  pasos={[
+    { cmd: `editor: .github/workflows/mensual.yml\n${ISSUE_MENSUAL}`, texto: 'Un cron y <code>gh issue create</code>. A gh le pasa el token con <code>GH_TOKEN</code>.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Abre un issue cada mes"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Lo sube. Solo corre con el cron o a mano.' },
+    { cmd: 'gh workflow run mensual.yml', texto: 'Lo prueba a mano: <b>403</b>. El token, por defecto, solo puede leer el contenido.' },
+    { cmd: `editor: .github/workflows/mensual.yml\n${ISSUE_MENSUAL_OK}`, texto: 'Con <code>permissions</code>: el workflow solo lee, y el job, además, puede escribir issues.' },
+    { cmd: 'git commit -am "Da permiso para abrir issues"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Lo sube.' },
+    { cmd: 'gh workflow run mensual.yml', texto: 'Ahora sí: el issue queda abierto, y su autor es <code>github-actions[bot]</code>.' },
+  ]}
+/>
+
+## GITHUB_TOKEN
+
+- Lo crea GitHub al empezar cada job y vence al terminar. No tienes que guardarlo como secret.
+- Se lee como `${{ github.token }}` o `${{ secrets.GITHUB_TOKEN }}` (es lo mismo).
+- `actions/checkout` lo usa solo. Para `gh`, pásalo con `GH_TOKEN`:
+
+```yaml
+      - run: gh issue create --title "Revisar las recetas"
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
+
+## permissions
+
+En los repositorios nuevos, el token solo puede **leer** el contenido. Para más, pídelo:
+
+```yaml
+permissions:          # para todo el workflow
+  contents: read
+
+jobs:
+  abrir-issue:
+    permissions:      # solo este job
+      issues: write
+```
+
+| Permiso | Para |
+| --- | --- |
+| `contents: write` | Hacer push, crear releases y etiquetas |
+| `issues: write` | Abrir, comentar o cerrar issues |
+| `pull-requests: write` | Comentar o etiquetar PR |
+| `pages: write` e `id-token: write` | Publicar en GitHub Pages |
+| `packages: write` | Publicar paquetes e imágenes |
+
+Cuando escribes `permissions`, **todo lo que no nombras queda sin acceso**. Es la idea: darle a cada job solo lo que necesita. Si alguien mete código malicioso en una dependencia, un token que solo lee hace mucho menos daño.
+
+## Acciones de terceros: fíjalas por SHA
+
+Una acción corre con el mismo token que tu workflow. `uses: alguien/accion@v2` usa lo que hoy apunte la etiqueta `v2`, y una etiqueta se puede mover. Con el SHA completo del commit, usas siempre el mismo código:
+
+```yaml
+      - uses: peaceiris/actions-gh-pages@4f9cc6602d3f66b9c108549d475ec49e8ef4d45e # v4.0.0
+```
+
+Ya lo viste en la sección 16. Las acciones de `actions/` (las de GitHub) son de confianza; para las de terceros, el SHA es la regla.
+
+<Nota tipo="cuidado" titulo="pull_request_target">
+Existe un evento, <code>pull_request_target</code>, que corre con permisos de escritura y con los secrets aun en PR de forks. Si haces checkout del código del PR en ese evento, cualquiera puede ejecutar código con tus permisos. Si no estás seguro de necesitarlo, no lo uses.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-perm-403"
+    pregunta="Un paso con <code>gh pr comment</code> falla con «Resource not accessible by integration». ¿Qué falta?"
+    opciones={['<code>permissions: pull-requests: write</code>', 'Un secret llamado GITHUB_TOKEN', 'Un <code>actions/checkout</code>', 'Correrlo en Windows']}
+    correcta={0}
+    explicacion="Es un 403: el token existe, pero no tiene ese permiso."
+  />
+  <Opciones
+    id="act-perm-resto"
+    pregunta="Un job declara <code>permissions: issues: write</code> y nada más. ¿Puede hacer checkout del código?"
+    opciones={['No: al escribir permissions, lo que no nombras queda sin acceso', 'Sí: contents: read viene siempre', 'Sí, pero solo en main', 'Solo si es un repositorio público']}
+    correcta={0}
+    explicacion="Agrega <code>contents: read</code> si el job también lee el código. (En un repositorio público, el checkout funciona igual sin token, pero no cuentes con eso.)"
+  />
+  <Opciones
+    id="act-perm-vence"
+    pregunta="¿Cuánto dura el <code>GITHUB_TOKEN</code>?"
+    opciones={['Hasta que termina el job', 'Para siempre, hasta que lo borres', 'Un año', 'Hasta el próximo push']}
+    correcta={0}
+    explicacion="Es temporal: si se filtra en un log, a los minutos ya no sirve."
+  />
+  <MisionWorkflow
+    id="act-perm-mision"
+    titulo="Que se abra el issue del mes"
+    enunciado="<p>El workflow mensual falla con 403 al abrir el issue. Dale al job <code>abrir-issue</code> el permiso que necesita, haz push y córrelo a mano con el botón.</p>"
+    preparacion={[...recetario, ...subirWorkflow('mensual.yml', ISSUE_MENSUAL)]}
+    archivo=".github/workflows/mensual.yml"
+    inicio={ISSUE_MENSUAL}
+    mensaje="Da permiso para abrir issues"
+    botones={[{ texto: 'Run workflow', cmd: `github: run ${URL} mensual.yml` }]}
+    pulsar={['Run workflow']}
+    objetivos={[
+      { que: 'El token puede escribir issues', comprobar: { tipo: 'workflow', archivo: '.github/workflows/mensual.yml', permiso: 'issues: write' } },
+      { que: 'La ejecución a mano pasó', comprobar: { tipo: 'ejecucion', evento: 'workflow_dispatch', estado: 'ok' } },
+      { que: 'El issue #1 está abierto', comprobar: { tipo: 'issue', numero: 1, estado: 'abierto' } },
+    ]}
+    pista="Debajo de <code>runs-on</code>: <code>permissions:</code> y, más adentro, <code>issues: write</code>."
+    solucion={ISSUE_MENSUAL_OK}
+    explicacion="Un permiso, en el job que lo usa. El resto del workflow sigue sin poder escribir nada."
+  />
+</Ejercicios>

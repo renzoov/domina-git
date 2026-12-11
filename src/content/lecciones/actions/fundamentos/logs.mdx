@@ -1,0 +1,125 @@
+---
+titulo: 'Leer logs y depurar'
+bloque: actions
+seccion: fundamentos
+tema: logs
+minutos: 12
+resumen: 'Cómo encontrar por qué falló un workflow: la pestaña Actions, el job y el paso en rojo, el log y sus anotaciones. Lo mismo desde la terminal con gh run list y gh run view --log-failed. Volver a correr una ejecución, activar el modo depuración y escribir un resumen.'
+intro: 'Un workflow en rojo es un mensaje, no un problema. Casi siempre el log dice exactamente qué pasó, en qué archivo y en qué línea. La habilidad está en llegar rápido a la línea que importa, entre cientos de líneas que no.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Luis subió un error. Ana lo investiga sin abrir el navegador: la lista de ejecuciones, el detalle de la que falló y solo el log del paso en rojo. En la sección <b>Actions</b> del andén ves lo mismo que ella en la terminal.'
+comandos:
+  - comando: gh run list
+    que: 'Las últimas ejecuciones del repositorio: estado, título, workflow, rama, evento e ID.'
+  - comando: gh run view
+    que: 'Los jobs de la última ejecución (o de la que indiques con su ID) y cuánto tardó cada uno.'
+  - comando: gh run view --log-failed
+    que: 'Solo el log de los pasos que fallaron.'
+  - comando: gh run rerun
+    que: 'Vuelve a correr la última ejecución (o la que indiques). Con --failed, solo los jobs que fallaron.'
+sintomas:
+  - sintoma: 'Mi workflow falla y el log no dice nada útil'
+    solucion: 'Vuelve a correrlo con <b>Re-run jobs → Enable debug logging</b>: el log muestra mucho más detalle. También puedes agregar pasos temporales que muestren lo que hay (<code>ls</code>, <code>cat archivo</code>, <code>node --version</code>).'
+  - sintoma: 'En mi computadora funciona y en Actions falla'
+    solucion: 'El runner empieza vacío: no tiene tus archivos ignorados (<code>.env</code>, <code>node_modules</code>), ni tus programas instalados, ni tu versión de Node. Revisa que el workflow instale todo lo que necesita y fija la versión de Node con <code>actions/setup-node</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+import { URL, conNpm, subirWorkflow, CI_NPM } from '../../../../data/actions-ejemplos';
+
+export const conCi = [...conNpm, ...subirWorkflow('ci.yml', CI_NPM, 'Corre las pruebas en cada push')];
+export const luisRompe = [
+  `luis: git clone ${URL}`, 'luis: echo "<p>Suspiro limeño" > suspiro.html', 'luis: git add .', 'luis: git commit -m "Agrega el suspiro limeño"', 'luis: git push',
+];
+
+<Visualizador
+  id="viz-logs"
+  preparacion={conCi}
+  inicio="El recetario corre <code>npm test</code> en cada push. Luis acaba de subir una receta."
+  pasos={[
+    ...luisRompe.map((cmd, i) => ({ cmd, texto: ['Luis trabaja en su computadora.', 'Agrega el suspiro limeño…', '…lo prepara…', '…lo confirma…', '…y lo sube. El workflow falla: ✗ junto a su commit.'][i] })),
+    { cmd: 'gh run list', texto: 'Ana ve la lista de ejecuciones: la última está en rojo (<code>X</code>). La columna ID sirve para pedir el detalle.' },
+    { cmd: 'gh run view', texto: 'El detalle de la última: qué job falló. GitHub sugiere el siguiente comando.' },
+    { cmd: 'gh run view --log-failed', texto: 'Solo las líneas de los pasos en rojo, con el job y el paso al principio: <code>suspiro.html</code>, línea 1, <code>&lt;p&gt;</code> sin cerrar.' },
+    { cmd: 'git pull', texto: 'Ana trae el commit de Luis…' },
+    { cmd: 'echo "<p>Suspiro limeño</p>" > suspiro.html', texto: '…lo corrige…' },
+    { cmd: 'git commit -am "Cierra el párrafo del suspiro"', texto: '…lo confirma…' },
+    { cmd: 'git push', texto: '…y lo sube. Ejecución nueva, en verde.' },
+  ]}
+/>
+
+## En la web
+
+1. Pestaña **Actions** del repositorio: la lista de ejecuciones, con la más nueva arriba. También llegas con un clic en la ✗ de un commit o en los checks de un PR.
+2. Dentro de una ejecución: el **resumen**, con el gráfico de jobs (como el andén) y las **anotaciones**: los errores, con el archivo y la línea.
+3. Clic en el job en rojo: sus pasos. El que falló está abierto y con la línea del error marcada.
+
+Lee el log **de abajo hacia arriba**: la última línea (*Process completed with exit code 1*) solo dice que algo falló; la causa está un poco más arriba.
+
+## En la terminal
+
+```bash
+gh run list                    # las últimas ejecuciones
+gh run view                    # la última: sus jobs
+gh run view 7 --log-failed     # la 7: solo los pasos que fallaron
+gh run rerun 7 --failed        # volver a correr los jobs que fallaron
+```
+
+## Volver a correr
+
+**Re-run jobs** (o `gh run rerun`) corre la misma ejecución otra vez: el mismo commit y el mismo evento. Sirve cuando el problema no estaba en tu código: un servicio que no respondió, o un secret que faltaba y ya agregaste. Si el error está en el código, hay que corregirlo y hacer push: volver a correr da el mismo resultado.
+
+<Nota titulo="Modo depuración">
+Al volver a correr desde la web, marca <b>Enable debug logging</b>: el log incluye líneas <code>##[debug]</code> con todo lo que hace cada acción. Para que sea permanente, crea un secret o una variable <code>ACTIONS_STEP_DEBUG</code> con el valor <code>true</code>.
+</Nota>
+
+## Un resumen para humanos
+
+Cada paso puede escribir texto (en Markdown) en el archivo `$GITHUB_STEP_SUMMARY`. Aparece en la página de la ejecución, debajo del gráfico:
+
+```yaml
+      - run: echo "### ✅ $(ls *.html | wc -l) recetas revisadas" >> "$GITHUB_STEP_SUMMARY"
+```
+
+<Ejercicios>
+  <Opciones
+    id="act-logs-leer"
+    pregunta="La última línea del log dice <code>Error: Process completed with exit code 1.</code> ¿Dónde está la causa?"
+    opciones={['Unas líneas más arriba, en lo que escribió el comando', 'En esa misma línea: el código 1 es el error', 'En el log del paso siguiente', 'En la configuración del repositorio']}
+    correcta={0}
+    explicacion="El código de salida solo dice que el comando terminó mal. Qué pasó, lo dijo el comando antes."
+  />
+  <Opciones
+    id="act-logs-rerun"
+    pregunta="Un workflow falló por un <code>&lt;p&gt;</code> sin cerrar. ¿Sirve volver a correrlo?"
+    opciones={['No: da el mismo resultado; hay que corregir el archivo y hacer push', 'Sí: a veces pasa a la segunda', 'Sí, con debug logging', 'Solo si lo corre otra persona']}
+    correcta={0}
+    explicacion="Re-run usa el mismo commit. Sirve cuando el problema estaba fuera del código."
+  />
+  <EscribeComando
+    id="act-logs-escribe"
+    enunciado="Muestra solo el log de los pasos que fallaron en la última ejecución."
+    respuestas={['gh run view --log-failed']}
+    pista="<code>gh run</code>, la acción para ver, y la opción de los logs que fallaron."
+    explicacion="Sin número, <code>gh run view</code> usa la última ejecución."
+  />
+  <Mision
+    id="act-logs-mision"
+    titulo="¿Quién rompió el recetario?"
+    enunciado="<p>El último push dejó el recetario en rojo. Investiga desde la terminal qué archivo tiene el error, responde, corrígelo y súbelo. El archivo tiene una sola línea: escríbelo entero con <code>echo</code>.</p>"
+    preparacion={[...conCi, ...luisRompe.map((c) => c.replace('suspiro.html', 'picarones.html').replace('Suspiro limeño', 'Picarones').replace('el suspiro limeño', 'los picarones')), 'git pull']}
+    objetivos={[
+      { que: 'La última ejecución de CI pasó', comprobar: { tipo: 'ejecucion', estado: 'ok', workflow: 'CI' } },
+      { que: 'Tu <code>main</code> está al día con GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    respuesta={{ pregunta: '¿Qué archivo tenía el error?', aceptadas: ['picarones.html'] }}
+    pista="<code>gh run view --log-failed</code> muestra el archivo y la línea. Después, <code>echo</code> con el párrafo cerrado, <code>git commit -am</code> y <code>git push</code>."
+    solucion={['gh run view --log-failed', 'echo "<p>Picarones</p>" > picarones.html', 'git commit -am "Cierra el párrafo de los picarones"', 'git push']}
+    explicacion="Del aviso a la corrección sin salir de la terminal: <code>gh run view --log-failed</code> va directo a lo que importa."
+  />
+</Ejercicios>
