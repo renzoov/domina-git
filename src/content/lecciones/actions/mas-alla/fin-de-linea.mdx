@@ -1,0 +1,65 @@
+---
+titulo: 'Fin de línea: Más allá'
+bloque: actions
+seccion: mas-alla
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 21: una acción composite con entradas y salidas que arma el sitio, y el workflow de publicar que la usa.'
+intro: 'El último reto del curso. Unas preguntas sobre seguridad y costos, y una acción propia que el workflow de publicar ya está esperando.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conReto21, RETO21_ACCION, RETO21_INICIO } from '../../../../data/actions-ejemplos';
+
+## Lo que pone a prueba
+
+- Escribir una acción composite con `inputs` y `outputs`.
+- Elegir entre acción y workflow reutilizable.
+- Reconocer un workflow inseguro y elegir dónde corre cada job.
+
+Para repasar: [Acciones propias](/actions/mas-alla/acciones-propias), [Workflows reutilizables](/actions/mas-alla/workflows-reutilizables), [Seguridad](/actions/mas-alla/seguridad) y [Runners](/actions/mas-alla/runners-y-costos).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-mas-target"
+    pregunta="Un workflow con <code>pull_request_target</code> hace checkout de <code>github.event.pull_request.head.sha</code> y corre <code>npm install</code>. ¿Qué riesgo tiene?"
+    opciones={['El código de cualquier PR corre con tus secrets y un token que puede escribir', 'Ninguno: pull_request_target es de solo lectura', 'Solo que tarda más', 'Que el PR no se puede fusionar']}
+    correcta={0}
+    explicacion="<code>npm install</code> corre scripts del <code>package.json</code> del PR: código de afuera, con tus permisos. Para revisar PR, <code>pull_request</code>."
+  />
+  <Opciones
+    id="reto-mas-elegir"
+    pregunta="Tres workflows empiezan cada job con los mismos tres pasos (checkout, Node, npm ci). ¿Qué conviene?"
+    opciones={['Una acción composite con esos pasos (o, sin el checkout, que va antes)', 'Un workflow reutilizable por cada paso', 'Un runner propio', 'Un environment']}
+    correcta={0}
+    explicacion="Lo que se repite son pasos dentro de jobs distintos: es una acción. El checkout queda afuera, porque sin él la acción no existe en el runner."
+  />
+  <EscribeComando
+    id="reto-mas-run"
+    enunciado="El workflow <code>publicar.yml</code> tiene <code>workflow_dispatch</code>. Escribe el comando de <code>gh</code> que lo corre a mano en la rama por defecto."
+    respuestas={['gh workflow run publicar.yml', 'gh workflow run Publicar', 'gh workflow run "Publicar"']}
+    alternativas={[{ respuesta: 'gh workflow run publicar.yml --ref main', comentario: 'Funciona: --ref main es lo que hace sin decirlo, si main es la rama por defecto.' }]}
+    pista="gh workflow, y el verbo para correr; después, el archivo."
+    explicacion="Lo viste en <a href='/actions/disparadores/eventos'>Eventos</a>: sirve para volver a publicar sin un commit nuevo."
+  />
+  <MisionWorkflow
+    id="reto-mas-mision"
+    titulo="La acción armar-sitio"
+    enunciado="<p>El workflow de publicar ya usa <code>./.github/actions/armar-sitio</code>: le pasa <code>carpeta: publico</code> y sube lo que la acción devuelve en su salida <code>carpeta</code>. La acción todavía no hace nada, y la publicación falla. Escríbela:</p><ul><li>una entrada <code>carpeta</code>, con <code>dist</code> por defecto;</li><li>un paso (con id) que cree esa carpeta, copie ahí los <code>*.html</code> y deje la salida <code>carpeta</code> en <code>$GITHUB_OUTPUT</code>;</li><li>una salida <code>carpeta</code> de la acción, tomada de ese paso.</li></ul><p>Haz push: el sitio tiene que quedar publicado.</p>"
+    preparacion={conReto21}
+    archivo=".github/actions/armar-sitio/action.yml"
+    inicio={RETO21_INICIO}
+    mensaje="Escribe la acción armar-sitio"
+    objetivos={[
+      { que: 'La publicación pasó', comprobar: { tipo: 'ejecucion', workflow: 'publicar.yml', evento: 'push', mensaje: 'Escribe la acción', estado: 'ok' } },
+      { que: 'El artefacto salió de la carpeta <code>publico</code>', comprobar: { tipo: 'ejecucion', workflow: 'publicar.yml', evento: 'push', mensaje: 'Escribe la acción', job: 'build', log: 'path: publico' } },
+      { que: 'El sitio está publicado, con sus páginas', comprobar: { tipo: 'pages', publicado: ['index.html', 'ceviche.html', 'causa.html'], sinPublicar: ['package.json'] } },
+    ]}
+    pista="<code>inputs:</code> con <code>carpeta:</code> y <code>default: dist</code>. <code>outputs:</code> con <code>carpeta:</code> y <code>value: $&#123;&#123; steps.armar.outputs.carpeta &#125;&#125;</code>. En los pasos, <code>- id: armar</code>, <code>run: |</code> con tres líneas (<code>mkdir -p</code>, <code>cp *.html</code> y el <code>echo &quot;carpeta=…&quot; &gt;&gt; &quot;$GITHUB_OUTPUT&quot;</code>), y <code>shell: bash</code>."
+    solucion={RETO21_ACCION}
+    explicacion="La acción no sabe nada de Pages: recibe una carpeta y devuelve dónde dejó el sitio. Así la puede usar cualquier workflow que necesite armarlo. Con esto, terminaste la línea de Actions, y el curso."
+  />
+</Ejercicios>

@@ -1,0 +1,183 @@
+---
+titulo: 'Desplegar a GitHub Pages'
+bloque: actions
+seccion: despliegue-continuo
+tema: github-pages
+minutos: 14
+resumen: 'Qué es el despliegue continuo y cómo publicar el recetario en GitHub Pages con Actions: activar Pages con «GitHub Actions» como fuente, un job que arma el sitio y lo sube con upload-pages-artifact, y otro que lo publica con deploy-pages, con los permisos pages e id-token.'
+intro: 'El CI revisa cada cambio, pero el recetario todavía no está en internet: para verlo, hay que clonarlo y abrir <code>index.html</code>. El <b>despliegue continuo</b> (CD) da el paso que falta: cada vez que <code>main</code> cambia, una máquina publica la versión nueva, sin que nadie suba archivos a mano.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Debajo de Actions aparece <b>Environments</b>: el environment <code>github-pages</code>, con el commit publicado, la dirección del sitio y sus archivos. El primer intento falla porque Pages no está activado; mira el mensaje. Después, cada cambio en <code>main</code> publica una versión nueva.'
+comandos:
+  - comando: gh run watch
+    que: 'Sigue en vivo la ejecución en curso: los jobs y sus pasos, hasta que termina.'
+sintomas:
+  - sintoma: 'deploy-pages falla con «Ensure GitHub Pages has been enabled»'
+    solucion: 'Pages no está activado, o su fuente no es «GitHub Actions». En el repositorio: <b>Settings → Pages → Build and deployment → Source: GitHub Actions</b>. Después, vuelve a correr el workflow (<b>Re-run jobs</b>).'
+  - sintoma: 'deploy-pages falla con «Ensure GITHUB_TOKEN has permission "id-token: write"»'
+    solucion: 'Faltan permisos en el workflow. Agrega <code>permissions:</code> con <code>pages: write</code> e <code>id-token: write</code> (y <code>contents: read</code>, para el checkout).'
+  - sintoma: 'El sitio se publicó, pero la página sale en 404'
+    solucion: 'El artefacto no tiene <code>index.html</code> en su raíz. Revisa el <code>path</code> de <code>upload-pages-artifact</code>: tiene que ser la carpeta que contiene <code>index.html</code> (en el recetario, <code>dist/</code>), no la carpeta de arriba.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conCi, conPages, PAGES, PAGES_INICIO, LUIS_LOMO, FUSIONAR_1, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-pages"
+  preparacion={conCi}
+  inicio="El recetario está en GitHub, con tres páginas. Nadie lo puede visitar todavía."
+  pasos={[
+    { cmd: `editor: .github/workflows/publicar.yml\n${PAGES}`, texto: 'Ana escribe el workflow que publica: un job arma el sitio y otro lo despliega.' },
+    { cmd: 'git add .github', texto: 'Lo agrega…' },
+    { cmd: 'git commit -m "Publica el recetario en GitHub Pages"', texto: '…y lo confirma.' },
+    { cmd: 'git push', texto: 'Push a <code>main</code>: el build pasa, pero el deploy falla. Pages no está activado en el repositorio.' },
+    { cmd: `github: pages ${URL}`, texto: 'Ana entra a <b>Settings → Pages</b> y elige <b>GitHub Actions</b> como fuente. GitHub crea el environment <code>github-pages</code>, que solo acepta despliegues desde <code>main</code>.' },
+    { cmd: `github: rerun ${URL}`, texto: '<b>Re-run jobs</b>: ahora sí. El sitio queda publicado en <code>https://ana.github.io/recetario/</code>.' },
+    { cmd: LUIS_LOMO[0], texto: 'Luis agrega una receta en su rama…' },
+    { cmd: LUIS_LOMO[1], texto: '…la enlaza desde el índice…' },
+    { cmd: LUIS_LOMO[2], texto: '…y abre un PR. El workflow de publicar no corre: solo reacciona a <code>main</code>.' },
+    { cmd: FUSIONAR_1, texto: 'Ana fusiona. El push a <code>main</code> dispara el workflow y el sitio se actualiza solo: ahora tiene el lomo saltado.' },
+  ]}
+/>
+
+## Despliegue continuo
+
+**Desplegar** es poner una versión del proyecto donde la usan otros: un servidor, una tienda de apps o, para el recetario, un sitio web. En la [primera lección de Actions](/actions/fundamentos/que-es-ci-cd) viste las dos lecturas de CD:
+
+- **Entrega continua**: cada cambio en `main` queda *listo* para publicar, y una persona decide cuándo.
+- **Despliegue continuo**: cada cambio en `main` se publica solo.
+
+Con el CI y un ruleset que no deja fusionar nada en rojo, `main` siempre está sana: publicar en cada cambio es seguro. Eso hace esta lección. En [Environments y aprobaciones](/actions/despliegue-continuo/environments) verás cómo pedir una aprobación antes, si la quieres.
+
+## GitHub Pages
+
+**GitHub Pages**, que conociste en la [sección 15](/github/a-fondo/github-pages), publica sitios estáticos (HTML, CSS, imágenes) gratis, en `https://tu-usuario.github.io/tu-repositorio/`. Tiene dos maneras de recibir los archivos:
+
+| Source | Cómo funciona |
+| --- | --- |
+| Deploy from a branch | GitHub publica tal cual una rama (o su carpeta `docs/`). Sin workflow propio. |
+| **GitHub Actions** | Tu workflow arma el sitio y se lo entrega a Pages. Tú decides qué se publica y cuándo. |
+
+Usamos **GitHub Actions**: así se publica solo lo que pasa el CI, y solo los archivos del sitio (no el `package.json` ni el README). Se elige una sola vez, en **Settings → Pages**:
+
+<PantallaWeb
+  url="github.com/ana/recetario/settings/pages"
+  titulo="GitHub Pages"
+  campos={[
+    { etiqueta: 'Build and deployment · Source', tipo: 'texto', valor: 'GitHub Actions', clave: true, nota: 'Al elegirlo, GitHub crea el environment <code>github-pages</code>, que acepta despliegues solo desde la rama por defecto.' },
+  ]}
+/>
+
+<Nota titulo="Público o privado">
+Con una cuenta gratuita, Pages solo publica repositorios <b>públicos</b>. El sitio publicado siempre es público, aunque el repositorio sea privado (en los planes que lo permiten).
+</Nota>
+
+## El workflow
+
+```yaml
+name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Armar el sitio
+        run: mkdir -p dist && cp *.html dist/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+```
+
+Casi todo ya lo conoces. Lo nuevo:
+
+- **`workflow_dispatch`**: para publicar a mano, sin esperar un cambio (por ejemplo, después de activar Pages).
+- **`permissions`**: `pages: write` deja publicar, e `id-token: write` deja que el job pruebe ante Pages quién es (con un token OIDC, que verás en la [sección 21](/actions/mas-alla/seguridad)). `contents: read` alcanza para el checkout.
+- **`concurrency` sin cancelar**: dos publicaciones seguidas se ordenan; ninguna se corta a la mitad. Es lo que viste en [Concurrencia](/actions/disparadores/concurrencia).
+- **`build`** copia las páginas a `dist/` y las sube como un artefacto especial con [**upload-pages-artifact**](https://github.com/actions/upload-pages-artifact). `configure-pages` revisa que Pages esté activado y deja datos útiles para generadores de sitios; el recetario no los necesita, pero avisa temprano si Pages está apagado.
+- **`deploy`** publica ese artefacto con [**deploy-pages**](https://github.com/actions/deploy-pages). Corre en el **environment** `github-pages`, y su `url` sale de la salida `page_url`: GitHub la muestra en la ejecución y en la página del repositorio.
+
+<Nota tipo="cuidado" titulo="Los archivos ocultos no se publican">
+Desde su versión 4, <code>upload-pages-artifact</code> deja afuera los archivos que empiezan con punto (<code>.nojekyll</code>, <code>.well-known/</code>…). Si tu sitio necesita alguno, agrega <code>include-hidden-files: true</code> en su <code>with</code>. Y si no le das <code>path</code>, busca la carpeta <code>_site/</code>.
+</Nota>
+
+## Seguirlo desde la terminal
+
+```bash
+gh run watch
+```
+
+`gh run watch` te pregunta qué ejecución en curso quieres seguir y muestra sus jobs y pasos mientras avanzan. Al terminar, el sitio está en la dirección del environment.
+
+<Ejercicios>
+  <Opciones
+    id="act-pages-fuente"
+    pregunta="¿Por qué elegir «GitHub Actions» como fuente de Pages y no «Deploy from a branch»?"
+    opciones={['Tu workflow decide qué archivos se publican y puede exigir que el CI pase antes', 'Porque «Deploy from a branch» ya no existe', 'Porque es la única opción gratis', 'Porque así el sitio queda privado']}
+    correcta={0}
+    explicacion="Desde una rama, se publica tal cual lo que hay en ella. Con Actions, el sitio pasa por tus pasos."
+  />
+  <Opciones
+    id="act-pages-permisos"
+    pregunta="El job <code>deploy</code> falla con <i>Ensure GITHUB_TOKEN has permission &quot;id-token: write&quot;</i>. ¿Qué falta?"
+    opciones={['Los permisos pages: write e id-token: write en el workflow', 'Un secret con el token de Pages', 'Activar Pages en Settings', 'Un checkout en el job deploy']}
+    correcta={0}
+    explicacion="Pages no usa un secret: el job se identifica con un token de corta vida que pide gracias a <code>id-token: write</code>."
+  />
+  <Opciones
+    id="act-pages-path"
+    pregunta="El sitio se publicó, pero muestra un error 404. El artefacto contiene <code>dist/index.html</code>. ¿Qué pasó?"
+    opciones={['Se subió la carpeta de arriba: el path tiene que ser dist/, donde está index.html', 'Pages tarda un día en publicar', 'Falta el permiso pages: write', 'Los archivos .html no se publican']}
+    correcta={0}
+    explicacion="Pages sirve la raíz del artefacto: <code>index.html</code> tiene que estar ahí, no dentro de una carpeta."
+  />
+  <MisionWorkflow
+    id="act-pages-mision"
+    titulo="Que el recetario se publique solo"
+    enunciado="<p>Pages ya está activado con <b>GitHub Actions</b> como fuente, y el workflow arma el sitio y lo sube. Falta publicarlo:</p><ul><li>agrega los permisos que necesita Pages (y <code>contents: read</code>);</li><li>agrega un job <code>deploy</code> que necesite a <code>build</code>, corra en el environment <code>github-pages</code> y use <code>actions/deploy-pages@v5</code>.</li></ul><p>Haz push y después fusiona el PR de Luis: su receta tiene que quedar publicada.</p>"
+    preparacion={[...conPages, ...LUIS_LOMO]}
+    archivo=".github/workflows/publicar.yml"
+    inicio={PAGES_INICIO}
+    mensaje="Publica el recetario en GitHub Pages"
+    botones={[{ texto: 'Fusionar el PR de Luis', cmd: FUSIONAR_1 }]}
+    pulsar={['Fusionar el PR de Luis']}
+    objetivos={[
+      { que: 'Un job <code>deploy</code> necesita a <code>build</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/publicar.yml', job: 'deploy', needs: 'build', usa: 'actions/deploy-pages' } },
+      { que: 'El sitio está publicado en el environment <code>github-pages</code>', comprobar: { tipo: 'despliegue', entorno: 'github-pages', estado: 'activo', url: 'ana.github.io/recetario' } },
+      { que: 'La última publicación es la de la fusión, con el lomo saltado', comprobar: { tipo: 'pages', publicado: ['index.html', 'lomo.html'] } },
+    ]}
+    pista="Arriba de <code>jobs:</code>: <code>permissions:</code> con <code>contents: read</code>, <code>pages: write</code> e <code>id-token: write</code>. El job: <code>deploy:</code> con <code>needs: build</code>, <code>runs-on</code>, <code>environment:</code> (<code>name: github-pages</code>) y un paso <code>- uses: actions/deploy-pages@v5</code>."
+    solucion={PAGES}
+    explicacion="Cada cambio en <code>main</code> pasa por el build y llega a Pages. Luis no tuvo que publicar nada: le alcanzó con que fusionaran su PR."
+  />
+</Ejercicios>

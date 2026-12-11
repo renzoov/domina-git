@@ -59,9 +59,9 @@ export type Comprobacion =
   /** La última ejecución de GitHub Actions (de ese workflow o evento, si se da) terminó así; con `job`, ese job
    *  (todas sus combinaciones, si es una matriz) terminó en `jobEstado`. `log`: algún paso lo muestra.
    *  `combinaciones`: cuántos jobs de ese id corrieron. `artefacto`: lo subió. `salida`: el job dejó esa salida */
-  | { tipo: 'ejecucion'; estado?: 'ok' | 'falla' | 'cancelado'; workflow?: string; evento?: string; mensaje?: string; rama?: string; job?: string; jobEstado?: 'ok' | 'falla' | 'saltado' | 'cancelado'; log?: string; sinLog?: string; combinaciones?: number; artefacto?: string; salida?: string; intento?: number }
+  | { tipo: 'ejecucion'; estado?: 'ok' | 'falla' | 'cancelado' | 'esperando'; workflow?: string; evento?: string; mensaje?: string; rama?: string; job?: string; jobEstado?: 'ok' | 'falla' | 'saltado' | 'cancelado' | 'esperando' | 'pendiente'; log?: string; sinLog?: string; combinaciones?: number; artefacto?: string; salida?: string; intento?: number }
   /** Cuántas ejecuciones hay de ese workflow (o de todos) */
-  | { tipo: 'ejecuciones'; workflow?: string; evento?: string; mensaje?: string; total: number; /** además, que en GitHub haya un commit con ese mensaje */ conCommit?: boolean }
+  | { tipo: 'ejecuciones'; workflow?: string; evento?: string; mensaje?: string; rama?: string; total: number; /** además, que en GitHub haya un commit con ese mensaje */ conCommit?: boolean }
   /** El workflow está en la rama por defecto de GitHub, es válido y (si se da) corre con ese evento en esa rama,
    *  tiene ese job, que necesita a `needs`, usa una acción que empieza con `usa` y corre un comando que contiene `corre`.
    *  También: `rutas` (un patrón de paths), `cron`, `entrada` (de workflow_dispatch), `matriz` (variable de la matriz),
@@ -74,7 +74,13 @@ export type Comprobacion =
   | { tipo: 'secreto'; nombre: string; existe?: boolean }
   | { tipo: 'variable'; nombre: string; valor?: string }
   /** En GitHub hay una release con esa etiqueta */
-  | { tipo: 'release'; tag: string };
+  | { tipo: 'release'; tag: string; notas?: boolean; porWorkflow?: boolean }
+  /** Un despliegue en un environment (el último de ese environment), con su estado y, si se pide, el mensaje del commit */
+  | { tipo: 'despliegue'; entorno: string; estado?: 'activo' | 'inactivo' | 'falla'; mensaje?: string; url?: string; total?: number }
+  /** Un environment configurado en GitHub, con sus reglas */
+  | { tipo: 'entorno'; nombre: string; revisor?: string; rama?: string; secreto?: string }
+  /** GitHub Pages activado (Source: GitHub Actions) y, si se pide, esos archivos publicados */
+  | { tipo: 'pages'; publicado?: string[]; sinPublicar?: string[] };
 
 export interface Objetivo {
   /** Lo que ve el alumno (HTML simple) */
@@ -214,7 +220,7 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
         && (!c.mensaje || Boolean(srvE?.commits[x.commit]?.mensaje.includes(c.mensaje))) && (!c.rama || x.rama === c.rama));
       if (!e || (c.estado && e.estado !== c.estado)) return false;
       if (c.intento && (e.intento ?? 1) < c.intento) return false;
-      const jobs = c.job ? e.jobs.filter((j) => j.id === c.job) : e.jobs;
+      const jobs = c.job ? e.jobs.filter((j) => j.id === c.job || j.id.startsWith(`${c.job} / `)) : e.jobs;
       if (c.job && !jobs.length) return false;
       if (c.jobEstado && !jobs.every((j) => j.estado === c.jobEstado)) return false;
       if (c.job && !c.jobEstado && c.estado && c.estado !== 'cancelado' && !jobs.some((j) => j.estado === c.estado)) return false;
@@ -229,11 +235,40 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
     case 'ejecuciones': {
       const srvR = github(repo);
       const runs = (srvR?.ejecuciones ?? []).filter((x) => (!c.workflow || x.workflow === c.workflow || x.archivo.endsWith(c.workflow)) && (!c.evento || x.evento === c.evento)
-        && (!c.mensaje || Boolean(srvR?.commits[x.commit]?.mensaje.includes(c.mensaje))));
+        && (!c.mensaje || Boolean(srvR?.commits[x.commit]?.mensaje.includes(c.mensaje))) && (!c.rama || x.rama === c.rama));
       if (c.conCommit && c.mensaje && !Object.values(srvR?.commits ?? {}).some((x) => x.mensaje.includes(c.mensaje!))) return false;
       return runs.length === c.total;
     }
-    case 'release': return Boolean(github(repo)?.releases?.some((r) => r.tag === c.tag));
+    case 'release': {
+      const r = github(repo)?.releases?.find((x) => x.tag === c.tag);
+      return Boolean(r && (!c.notas || r.notas?.length) && (!c.porWorkflow || r.autor === 'github-actions'));
+    }
+    case 'despliegue': {
+      const srvD = github(repo);
+      const suyos = (srvD?.despliegues ?? []).filter((x) => x.entorno === c.entorno);
+      if (c.total !== undefined && suyos.length !== c.total) return false;
+      const d = suyos.at(-1);
+      if (!d) return false;
+      if (c.estado && d.estado !== c.estado) return false;
+      if (c.url && !d.url?.includes(c.url)) return false;
+      if (c.mensaje && !srvD?.commits[d.commit]?.mensaje.includes(c.mensaje)) return false;
+      return true;
+    }
+    case 'entorno': {
+      const e = github(repo)?.entornos?.[c.nombre];
+      if (!e) return false;
+      if (c.revisor && !e.revisores?.includes(c.revisor)) return false;
+      if (c.rama && !e.ramas?.includes(c.rama)) return false;
+      if (c.secreto && !(c.secreto in (e.secretos ?? {}))) return false;
+      return true;
+    }
+    case 'pages': {
+      const pg = github(repo)?.pages;
+      if (!pg) return false;
+      if (c.publicado && !c.publicado.every((a) => pg.sitio?.archivos.includes(a))) return false;
+      if (c.sinPublicar && c.sinPublicar.some((a) => pg.sitio?.archivos.includes(a))) return false;
+      return true;
+    }
     case 'secreto': return (c.nombre in (github(repo)?.secretos ?? {})) === (c.existe ?? true);
     case 'variable': { const v = github(repo)?.variables?.[c.nombre]; return v !== undefined && (c.valor === undefined || v === c.valor); }
     case 'workflow': {
@@ -260,7 +295,7 @@ export function cumple(repo: Repo, c: Comprobacion): boolean {
       if (!jobs.length) return false;
       const [permiso, nivel] = (c.permiso ?? '').split(':').map((x) => x.trim());
       return jobs.some((j) => (!c.needs || j.needs.includes(c.needs))
-        && (!c.usa || j.pasos.some((p) => p.uses?.startsWith(c.usa!)))
+        && (!c.usa || j.usa?.startsWith(c.usa) || j.pasos.some((p) => p.uses?.startsWith(c.usa!)))
         && (!c.corre || j.pasos.some((p) => p.run?.includes(c.corre!)))
         && (!c.matriz || Boolean(j.matriz?.ejes[c.matriz]))
         && (!c.salida || c.salida in j.salidas)

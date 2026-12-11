@@ -314,14 +314,15 @@ function dibujarServidor(repo: Repo, url: string, srv: Repo, op: OpcionesDibujo)
   return dibujarGrafo(visto, {
     ...op, sinHead: true, colores: repo.colores, vacio: 'Repositorio vacío', checks,
     etiqueta: `GitHub, ${url}: ${ramas ? describir(srv).replace(/ HEAD [^.]*\.$/, '') : 'repositorio vacío, sin commits'}`,
-  }) + dibujarInsignias(srv) + dibujarActions(srv) + dibujarAjustesActions(srv) + dibujarIssues(srv) + dibujarPrs(srv) + dibujarReleases(srv);
+  }) + dibujarInsignias(srv) + dibujarActions(srv) + dibujarEntornos(srv) + dibujarAjustesActions(srv) + dibujarIssues(srv) + dibujarPrs(srv) + dibujarReleases(srv);
 }
 
 // ---------- GitHub Actions: la ejecución como una línea de metro ----------
 
-const COLOR_JOB = { ok: '#45C08A', falla: '#F25F5C', saltado: '#3A3E46', cancelado: '#9CA1AA' } as const;
-const SIMBOLO = { ok: '✓', falla: '✗', saltado: '–', cancelado: '⊘' } as const;
-const NOMBRE_ESTADO = { ok: 'pasó', falla: 'falló', saltado: 'no corrió', cancelado: 'cancelado' } as const;
+const COLOR_JOB = { ok: '#45C08A', falla: '#F25F5C', saltado: '#3A3E46', cancelado: '#9CA1AA', esperando: '#F5A524', pendiente: '#3A3E46' } as const;
+const SIMBOLO = { ok: '✓', falla: '✗', saltado: '–', cancelado: '⊘', esperando: '⏳', pendiente: '·' } as const;
+const NOMBRE_ESTADO = { ok: 'pasó', falla: 'falló', saltado: 'no corrió', cancelado: 'cancelado', esperando: 'espera aprobación', pendiente: 'en espera' } as const;
+const quieto = (x: string) => x === 'saltado' || x === 'pendiente';
 
 /** Nivel de cada job (por su id): 0 si no necesita a nadie; si no, uno más que el más alto de los que necesita */
 function niveles(jobs: JobEjecucion[]): Map<string, number> {
@@ -372,7 +373,7 @@ function lineaDeEjecucion(e: Ejecucion, vertical: boolean): string {
   const vias: string[] = [];
   for (const j of e.jobs) {
     const b = pos.get(j.clave)!;
-    const corrio = j.estado !== 'saltado';
+    const corrio = !quieto(j.estado);
     if (!j.needs.length) vias.push(via(ev, b, corrio));
     for (const n of j.needs) for (const h of e.jobs.filter((x) => x.id === n)) vias.push(via(pos.get(h.clave)!, b, corrio && h.estado === 'ok'));
   }
@@ -380,14 +381,15 @@ function lineaDeEjecucion(e: Ejecucion, vertical: boolean): string {
   const evW = evTexto.length * 8.4 + 26;
   const estaciones = e.jobs.map((j) => {
     const p = pos.get(j.clave)!;
-    const r = j.estado === 'saltado' || j.estado === 'cancelado' ? 17 : 21;
-    const meta = j.estado === 'saltado' ? (j.needs.length ? `needs: ${j.needs.join(', ')}` : 'no corrió') : j.estado === 'cancelado' ? 'cancelado' : `${j.runsOn} · ${j.segundos} s`;
+    const r = quieto(j.estado) || j.estado === 'cancelado' ? 17 : 21;
+    const meta = quieto(j.estado) ? (j.needs.length ? `needs: ${j.needs.map((x) => x.split(' / ').pop()).join(', ')}` : 'no corrió')
+      : j.estado === 'cancelado' ? 'cancelado' : j.estado === 'esperando' ? `espera: ${j.entorno}` : j.entorno ? `${j.entorno} · ${j.segundos} s` : `${j.runsOn} · ${j.segundos} s`;
     const ets = vertical
       ? `<text x="${p.x + r + 10}" y="${p.y - 4}" class="ac-nombre">${esc(j.nombre)}</text><text x="${p.x + r + 10}" y="${p.y + 13}" class="ac-meta">${esc(meta)}</text>`
       : `<text x="${p.x}" y="${p.y + 44}" text-anchor="middle" class="ac-nombre">${esc(j.nombre)}</text><text x="${p.x}" y="${p.y + 61}" text-anchor="middle" class="ac-meta">${esc(meta)}</text>`;
     return `<g class="ac-job es-${j.estado}"><title>${esc(`${j.nombre}: ${NOMBRE_ESTADO[j.estado]}`)}</title>
       <circle cx="${p.x}" cy="${p.y}" r="${r}" style="stroke:${COLOR_JOB[j.estado]}"/>
-      <text x="${p.x}" y="${p.y + 6}" text-anchor="middle" class="ac-simbolo" style="fill:${j.estado === 'saltado' ? '#9CA1AA' : COLOR_JOB[j.estado]}">${SIMBOLO[j.estado]}</text>
+      <text x="${p.x}" y="${p.y + 6}" text-anchor="middle" class="ac-simbolo" style="fill:${quieto(j.estado) ? '#9CA1AA' : COLOR_JOB[j.estado]}">${SIMBOLO[j.estado]}</text>
       ${ets}
     </g>`;
   }).join('');
@@ -402,10 +404,12 @@ function lineaDeEjecucion(e: Ejecucion, vertical: boolean): string {
 
 /** El job que conviene mirar: el primero que falló; si no, el último que corrió */
 function jobEnFoco(e: Ejecucion): JobEjecucion | undefined {
-  return e.jobs.find((j) => j.estado === 'falla') ?? [...e.jobs].reverse().find((j) => j.estado === 'ok') ?? e.jobs[0];
+  return e.jobs.find((j) => j.estado === 'falla') ?? e.jobs.find((j) => j.estado === 'esperando') ?? [...e.jobs].reverse().find((j) => j.estado === 'ok') ?? e.jobs[0];
 }
 
-const ESTADO_RUN = { ok: '✓ PASÓ', falla: '✗ FALLÓ', cancelado: '⊘ CANCELADO' } as const;
+const ESTADO_RUN = { ok: '✓ PASÓ', falla: '✗ FALLÓ', cancelado: '⊘ CANCELADO', esperando: '⏳ ESPERA APROBACIÓN' } as const;
+const ICONO_RUN = { ok: '✓', falla: '✗', cancelado: '⊘', esperando: '⏳' } as const;
+const TEXTO_RUN = { ok: 'pasó', falla: 'falló', cancelado: 'cancelado', esperando: 'espera aprobación' } as const;
 
 /** La pestaña Actions en el andén: la última ejecución, en detalle, y las anteriores en una lista */
 export function dibujarActions(srv: Repo): string {
@@ -426,23 +430,46 @@ export function dibujarActions(srv: Repo): string {
     cuerpo = `<pre class="ac-log">${esc(e.error)}</pre>`;
   } else {
     const j = jobEnFoco(e);
-    const icono = (x: string) => (x === 'ok' ? '✓' : x === 'falla' ? '✗' : x === 'cancelado' ? '⊘' : '○');
-    const pasos = (j?.pasos ?? []).map((p) => `<li class="ac-paso es-${p.estado}"><span class="ac-p-i" aria-hidden="true">${icono(p.estado)}</span><span class="ac-p-n">${esc(p.nombre)}</span><span class="solo-lector">: ${NOMBRE_ESTADO[p.estado]}</span><span class="ac-p-t">${p.estado === 'saltado' ? '—' : `${p.segundos} s`}</span></li>`).join('');
+    const icono = (x: string) => (x === 'ok' ? '✓' : x === 'falla' ? '✗' : x === 'cancelado' ? '⊘' : x === 'esperando' ? '⏳' : '○');
+    const pasos = (j?.pasos ?? []).map((p) => `<li class="ac-paso es-${p.estado}"><span class="ac-p-i" aria-hidden="true">${icono(p.estado)}</span><span class="ac-p-n">${esc(p.nombre)}</span><span class="solo-lector">: ${NOMBRE_ESTADO[p.estado]}</span><span class="ac-p-t">${quieto(p.estado) || p.estado === 'esperando' ? '—' : `${p.segundos} s`}</span></li>`).join('');
     const conLog = j?.pasos.find((p) => p.estado === 'falla') ?? [...(j?.pasos ?? [])].reverse().find((p) => p.log.length && p.nombre !== 'Complete job' && p.nombre !== 'Set up job' && p.estado !== 'saltado');
     const linea = (l: string) => (/error|Error|✖|No files|Warning|HTTP 4/.test(l) ? `<span class="ac-l-mal">${esc(l)}</span>` : /^Run /.test(l) ? `<span class="ac-l-run">${esc(l)}</span>` : esc(l));
     const log = conLog?.log.length ? `<pre class="ac-log${conLog.estado === 'falla' ? ' es-falla' : ''}" tabindex="0" aria-label="Log del paso ${esc(conLog.nombre)}">${conLog.log.map(linea).join('\n')}</pre>` : '';
     const salidas = j?.salidas ? `<p class="ac-entradas">Salidas de ${esc(j.nombre)}: ${Object.entries(j.salidas).map(([k, v]) => `<code>${esc(k)}: ${esc(v)}</code>`).join(' ')}</p>` : '';
     cuerpo = `<div class="ac-lineas">${lineaDeEjecucion(e, false)}${lineaDeEjecucion(e, true)}</div>`
-      + (j && j.estado !== 'saltado' ? `<p class="ac-job-titulo">Job ${esc(j.nombre)}</p><ul class="ac-pasos">${pasos}</ul>${log}${salidas}` : '');
+      + (j && !quieto(j.estado) ? `<p class="ac-job-titulo">Job ${esc(j.nombre)}</p><ul class="ac-pasos">${pasos}</ul>${log}${salidas}` : '');
   }
   const artefactos = e.artefactos?.length ? `<p class="ac-entradas">Artefactos: ${e.artefactos.map((a) => `<code>📦 ${esc(a.nombre)} (${Object.keys(a.archivos).length} archivo${Object.keys(a.archivos).length === 1 ? '' : 's'})</code>`).join(' ')}</p>` : '';
   const resumen = e.resumen?.length ? `<div class="ac-resumen"><p class="ac-resumen-t">Resumen</p>${e.resumen.map((l) => `<p>${esc(l.replace(/^#+\s*/, ''))}</p>`).join('')}</div>` : '';
-  const anteriores = runs.slice(0, -1).reverse().slice(0, 4).map((x) => `<li class="ac-ant es-${x.estado}"><span aria-hidden="true">${x.estado === 'ok' ? '✓' : x.estado === 'falla' ? '✗' : '⊘'}</span> <span class="solo-lector">${x.estado === 'ok' ? 'pasó' : x.estado === 'falla' ? 'falló' : 'cancelado'}: </span>${esc(x.workflow)} #${x.numero}${x.intento ? ` (intento ${x.intento})` : ''} <span class="ac-ant-meta">${esc(x.evento)} · ${esc(x.commit)}</span></li>`).join('');
+  const anteriores = runs.slice(0, -1).reverse().slice(0, 4).map((x) => `<li class="ac-ant es-${x.estado}"><span aria-hidden="true">${ICONO_RUN[x.estado]}</span> <span class="solo-lector">${TEXTO_RUN[x.estado]}: </span>${esc(x.workflow)} #${x.numero}${x.intento ? ` (intento ${x.intento})` : ''} <span class="ac-ant-meta">${esc(x.evento)} · ${esc(x.commit)}</span></li>`).join('');
   return `<div class="gh-issues gh-actions"><p class="gh-issues-titulo">Actions</p>
     <p class="ac-cab">${estado} <b>${esc(e.workflow)} #${e.numero}</b> <span class="ac-meta-t">${detalle}</span></p>
     ${entradas}${cuerpo}${artefactos}${resumen}
     ${anteriores ? `<p class="gh-issues-titulo gh-sub-titulo">Ejecuciones anteriores</p><ul class="ac-anteriores">${anteriores}</ul>` : ''}
   </div>`;
+}
+
+/** Environments: sus reglas, su último despliegue y, para GitHub Pages, lo que está publicado */
+export function dibujarEntornos(srv: Repo): string {
+  const nombres = [...new Set([...Object.keys(srv.entornos ?? {}), ...(srv.despliegues ?? []).map((x) => x.entorno)])];
+  if (!nombres.length && !srv.pages) return '';
+  const filas = nombres.map((n) => {
+    const cfg = srv.entornos?.[n] ?? {};
+    const suyos = (srv.despliegues ?? []).filter((x) => x.entorno === n);
+    const activo = [...suyos].reverse().find((x) => x.estado === 'activo');
+    const ultimo = suyos.at(-1);
+    const reglas = [
+      cfg.revisores?.length ? `revisores: ${cfg.revisores.join(', ')}` : '',
+      cfg.ramas?.length ? `solo ${cfg.ramas.join(', ')}` : '',
+      cfg.secretos && Object.keys(cfg.secretos).length ? `🔒 ${Object.keys(cfg.secretos).join(', ')}` : '',
+    ].filter(Boolean);
+    const estado = activo ? `activo · ${activo.commit}${activo.url ? ` · ${activo.url}` : ''}` : ultimo?.estado === 'falla' ? `falló · ${ultimo.commit}` : 'sin despliegues';
+    const falloDespues = ultimo && ultimo !== activo && ultimo.estado === 'falla' && activo ? ` (el último, ${ultimo.commit}, falló)` : '';
+    const sitio = n === 'github-pages' && srv.pages?.sitio ? `<span class="gh-i-estado">publicado: ${srv.pages.sitio.archivos.map(esc).join(', ')}</span>` : '';
+    return `<li class="gh-issue gh-entorno${activo ? ' es-activo' : ''}"><span class="gh-entorno-n">${esc(n)}</span>${reglas.length ? ` <span class="gh-entorno-r">${esc(reglas.join(' · '))}</span>` : ''}<span class="gh-i-estado">${esc(estado + falloDespues)}</span>${sitio}</li>`;
+  });
+  const pages = srv.pages && !nombres.includes('github-pages') ? '<li class="gh-issue"><span class="gh-entorno-n">GitHub Pages</span><span class="gh-i-estado">Source: GitHub Actions · todavía sin publicar</span></li>' : '';
+  return `<div class="gh-issues"><p class="gh-issues-titulo">Environments</p><ul>${filas.join('')}${pages}</ul></div>`;
 }
 
 /** Secrets y variables del repositorio (los secrets nunca se muestran) */

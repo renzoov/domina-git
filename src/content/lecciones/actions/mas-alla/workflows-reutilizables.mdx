@@ -1,0 +1,140 @@
+---
+titulo: 'Workflows reutilizables'
+bloque: actions
+seccion: mas-alla
+tema: workflows-reutilizables
+minutos: 12
+resumen: 'Cómo un workflow llama a otro entero con on.workflow_call: jobs que usan uses en vez de steps, entradas con with, secrets con secrets: inherit, salidas, y cómo se llaman sus checks («llamador / llamado»). Cuándo conviene una acción composite y cuándo un workflow reutilizable.'
+intro: 'Una acción propia junta <b>pasos</b>. A veces lo que se repite es más grande: jobs enteros. El recetario revisa el HTML en el CI, y el workflow que publica debería revisar lo mismo antes de armar el sitio. En vez de copiar el job, se escribe una vez y los dos workflows lo <b>llaman</b>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'La revisión vive en <code>revisar.yml</code>, que no corre sola: no tiene <code>push</code> ni <code>pull_request</code>, solo <code>workflow_call</code>. Cuando el CI y Publicar la llaman, su job aparece dentro de cada ejecución con un nombre doble: <code>ci / revisar</code> y <code>revisar / revisar</code>.'
+sintomas:
+  - sintoma: '«workflow is not reusable as it is missing a on.workflow_call trigger»'
+    solucion: 'El workflow que llamas no declara <code>on: workflow_call</code>. Agrégalo (puede convivir con otros eventos).'
+  - sintoma: 'Después de pasar la revisión a un workflow reutilizable, mis PR quedaron esperando un check'
+    solucion: 'El check cambió de nombre: ahora se llama <code>llamador / llamado</code> (por ejemplo, <code>ci / revisar</code>). Actualiza el ruleset con el nombre nuevo.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conPages, conReutilizable, REVISAR_REUTILIZABLE, CI_LLAMA, CI, PUBLICAR_LLAMA, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-reutilizables"
+  preparacion={conPages}
+  inicio="El recetario tiene Pages activado y todavía no tiene workflows."
+  pasos={[
+    { cmd: `editor: .github/workflows/revisar.yml\n${REVISAR_REUTILIZABLE}`, texto: 'Ana escribe la revisión una sola vez, con <code>on: workflow_call</code>: se puede llamar, y recibe la versión de Node.' },
+    { cmd: `editor: .github/workflows/ci.yml\n${CI_LLAMA}`, texto: 'El CI ya no tiene pasos: su único job llama a <code>revisar.yml</code>, con Node 24.' },
+    { cmd: `editor: .github/workflows/publicar.yml\n${PUBLICAR_LLAMA}`, texto: 'Publicar también la llama, y arma el sitio solo si pasa.' },
+    { cmd: 'git add .github', texto: 'Los tres archivos…' },
+    { cmd: 'git commit -m "Una sola revisión, para el CI y para publicar"', texto: '…en un commit.' },
+    { cmd: 'git push', texto: 'El push a <code>main</code> dispara el CI y Publicar. <code>revisar.yml</code> no corre por su cuenta: corre dentro de cada uno, como <code>ci / revisar</code> y <code>revisar / revisar</code>.' },
+  ]}
+/>
+
+## El workflow que se llama
+
+Un workflow es **reutilizable** si tiene el evento `workflow_call`:
+
+```yaml
+name: Revisar
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '22'
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+```
+
+- **`inputs`**: como los de `workflow_dispatch`, con `type` (`string`, `boolean` o `number`), `default` y `required`.
+- **`secrets`**: los secrets que necesita, por nombre (`required: true` si no puede faltar).
+- **`outputs`**: valores que devuelve, sacados de sus jobs: `value: ${{ jobs.revisar.outputs.resultado }}`.
+
+## El workflow que llama
+
+Quien llama no escribe pasos: su job tiene `uses` en vez de `runs-on` y `steps`:
+
+```yaml
+jobs:
+  ci:
+    uses: ./.github/workflows/revisar.yml
+    with:
+      node-version: '24'
+    secrets: inherit
+```
+
+- **`uses`**: el archivo, con `./` si está en el mismo repositorio. De otro repositorio: `dueño/repo/.github/workflows/revisar.yml@v1`.
+- **`with`**: las entradas.
+- **`secrets: inherit`**: le pasa todos los secrets de quien llama. O uno por uno: `secrets: { TOKEN: ${{ secrets.TOKEN }} }`.
+- **`needs`** e **`if`** funcionan igual que en cualquier job: `build` puede necesitar a `revisar`, aunque `revisar` sea un workflow entero.
+
+Los jobs del llamado aparecen con un nombre doble, **`llamador / llamado`**: `ci / revisar`. Ese es también el nombre del **check**. Si el ruleset exigía `revisar`, hay que cambiarlo por `ci / revisar`.
+
+## ¿Acción o workflow reutilizable?
+
+| Qué cambia | Acción composite | Workflow reutilizable |
+| --- | --- | --- |
+| Junta | Pasos | Jobs enteros |
+| Se usa | Como un paso: `- uses: ./.github/actions/x` | Como un job: `uses: ./.github/workflows/x.yml` |
+| Elige el runner | No: corre en el del job | Sí: cada job tiene su `runs-on` |
+| Environments, `needs`, matrices propias | No | Sí |
+| En el log | Un paso con sus pasos adentro | Jobs propios, cada uno con su check |
+
+Una regla práctica: si lo que repites es «preparar el entorno» (unos pasos al principio de cada job), es una acción. Si es «toda la revisión» o «todo el despliegue», es un workflow reutilizable.
+
+<Ejercicios>
+  <Opciones
+    id="act-reu-evento"
+    pregunta="¿Qué necesita un workflow para que otro lo pueda llamar con <code>uses</code>?"
+    opciones={['El evento workflow_call en su on', 'Estar en la carpeta .github/actions', 'Un job llamado main', 'El permiso actions: write']}
+    correcta={0}
+    explicacion="Sin <code>workflow_call</code>, GitHub no deja llamarlo: <i>workflow is not reusable</i>."
+  />
+  <Opciones
+    id="act-reu-check"
+    pregunta="El job <code>ci</code> del CI llama a <code>revisar.yml</code>, cuyo job es <code>revisar</code>. ¿Cómo se llama el check que exiges en el ruleset?"
+    opciones={['ci / revisar', 'revisar', 'ci', 'revisar.yml']}
+    correcta={0}
+    explicacion="El nombre junta los dos: quien llama y el job llamado."
+  />
+  <Opciones
+    id="act-reu-elegir"
+    pregunta="Quieres que el CI y el workflow de publicar usen exactamente la misma revisión (un job con su runner y sus pasos). ¿Qué usas?"
+    opciones={['Un workflow reutilizable', 'Una acción composite', 'Copiar el job en los dos archivos', 'Un environment']}
+    correcta={0}
+    explicacion="Es un job entero, con su <code>runs-on</code>: un workflow reutilizable. Una acción composite serviría para los pasos de adentro."
+  />
+  <MisionWorkflow
+    id="act-reu-mision"
+    titulo="Llamar a la revisión"
+    enunciado="<p>La revisión ya está en <code>.github/workflows/revisar.yml</code>, con <code>workflow_call</code> y la entrada <code>node-version</code>. Reescribe el CI:</p><ul><li>que siga corriendo en cada PR y en cada push a <code>main</code>;</li><li>que tenga un solo job, <code>ci</code>, que llame a <code>revisar.yml</code> con Node <code>'24'</code>.</li></ul><p>Haz push.</p>"
+    preparacion={conReutilizable}
+    archivo=".github/workflows/ci.yml"
+    inicio={CI}
+    mensaje="El CI llama a la revisión"
+    objetivos={[
+      { que: 'El job <code>ci</code> llama a <code>revisar.yml</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'ci', usa: './.github/workflows/revisar.yml', evento: 'pull_request' } },
+      { que: 'El check <code>ci / revisar</code> pasó', comprobar: { tipo: 'ejecucion', evento: 'push', mensaje: 'El CI llama', job: 'ci', jobEstado: 'ok' } },
+      { que: 'Con Node 24', comprobar: { tipo: 'ejecucion', evento: 'push', mensaje: 'El CI llama', job: 'ci', log: 'node: v24' } },
+    ]}
+    pista="Debajo de <code>jobs:</code>, un job <code>ci:</code> con <code>uses: ./.github/workflows/revisar.yml</code> y <code>with:</code> con <code>node-version: '24'</code>. Sin <code>runs-on</code> ni <code>steps</code>."
+    solucion={CI_LLAMA}
+    explicacion="El CI pasó de quince líneas de pasos a tres. Si la revisión cambia, cambia en <code>revisar.yml</code>, y el CI y Publicar la reciben juntos."
+  />
+</Ejercicios>

@@ -765,3 +765,468 @@ jobs:
       - uses: actions/checkout@v5
       - run: npm ci
       - run: npm test`;
+
+// ---------- Sección 20 ----------
+
+/** El recetario con CI y GitHub Pages activado (Settings → Pages → Source: GitHub Actions) */
+export const conPages = [...conCi, `github: pages ${URL}`];
+
+/** Publicar en GitHub Pages: un job arma el sitio y lo sube; otro lo despliega */
+export const PAGES = `name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Armar el sitio
+        run: mkdir -p dist && cp *.html dist/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5`;
+
+/** La misión de Pages: el build ya está; faltan los permisos y el job que despliega */
+export const PAGES_INICIO = `name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Armar el sitio
+        run: mkdir -p dist && cp *.html dist/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+`;
+
+/** Luis agrega el lomo saltado (con el enlace bien) y Ana fusiona: main cambia */
+export const LUIS_LOMO = [
+  `github: edit ${URL} lomo.html "<h1>Lomo saltado</h1>" -m "Agrega el lomo saltado" --rama lomo --autor luis`,
+  `github: edit ${URL} index.html '${LISTA('<li><a href="lomo.html">Lomo saltado</a></li>')}' -m "Enlaza el lomo saltado" --rama lomo --autor luis`,
+  `github: pr ${URL} lomo "Agrega el lomo saltado" --autor luis`,
+];
+export const FUSIONAR_1 = `github: merge ${URL} 1 --squash`;
+
+/** Cloudflare Pages desde Actions: el CI revisa y, si pasa, wrangler publica */
+export const conCloudflare = [
+  ...conCi,
+  `github: secret ${URL} CLOUDFLARE_API_TOKEN "cf-token-de-ejemplo"`,
+  `github: secret ${URL} CLOUDFLARE_ACCOUNT_ID "0a1b2c3d4e5f"`,
+];
+export const CLOUDFLARE = `name: Cloudflare
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  publicar:
+    needs: revisar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Armar el sitio
+        run: mkdir -p dist && cp *.html dist/
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=recetario
+          gitHubToken: \${{ secrets.GITHUB_TOKEN }}`;
+export const CLOUDFLARE_INICIO = `name: Cloudflare
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Armar el sitio
+        run: mkdir -p dist && cp *.html dist/
+`;
+
+/** Environments: producción pide la aprobación de Ana y guarda su propio token */
+export const conProduccion = [
+  ...conCi,
+  `github: environment ${URL} produccion --revisor ana --rama main --secret CLOUDFLARE_API_TOKEN=cf-token-de-produccion`,
+  `github: secret ${URL} CLOUDFLARE_ACCOUNT_ID "0a1b2c3d4e5f"`,
+];
+export const PRODUCCION = `name: Producción
+on:
+  push:
+    branches: [main]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  publicar:
+    needs: revisar
+    runs-on: ubuntu-latest
+    environment:
+      name: produccion
+      url: \${{ steps.cf.outputs.deployment-url }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Armar el sitio
+        run: mkdir -p dist && cp *.html dist/
+      - id: cf
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=recetario`;
+export const PRODUCCION_INICIO = PRODUCCION.replace(`    environment:
+      name: produccion
+      url: \${{ steps.cf.outputs.deployment-url }}
+`, '') + '\n';
+export const APROBAR = `github: approve ${URL}`;
+export const RECHAZAR = `github: reject ${URL}`;
+
+/** Releases automáticas: al subir una etiqueta v*, GitHub crea la release con sus notas */
+export const RELEASE = `name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Crear la release
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: \${{ github.token }}`;
+export const RELEASE_INICIO = `name: Release
+on:
+  push:
+    branches: [main]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+`;
+/** El recetario con una release anterior (v1.2.0) y un PR de Luis fusionado después */
+export const conReleaseAnterior = [
+  ...conCi,
+  `github: release ${URL} v1.2.0 "v1.2.0"`,
+  ...LUIS_LOMO,
+  FUSIONAR_1,
+  'git pull',
+];
+export const ETIQUETAR = ['git tag v1.3.0', 'git push origin v1.3.0'];
+
+/** Reto 20: revisar en cada PR y publicar en Pages solo lo que llega a main, si pasó la revisión */
+export const RETO20_INICIO = CI;
+export const RETO20_SOLUCION = `name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  build:
+    needs: revisar
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: mkdir -p dist && cp *.html dist/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5`;
+
+// ---------- Sección 21 ----------
+
+/** El CI con dos jobs que repiten la misma preparación */
+export const CI_REPETIDO = `name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  enlaces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test`;
+
+/** Una acción composite propia: prepara Node y las dependencias */
+export const ACCION_PREPARAR = `name: Preparar el recetario
+description: Instala Node y las dependencias del recetario
+inputs:
+  node-version:
+    description: La versión de Node
+    default: '22'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version: \${{ inputs.node-version }}
+        cache: npm
+    - run: npm ci
+      shell: bash`;
+export const ACCION_INICIO = `name: Preparar el recetario
+description: Instala Node y las dependencias del recetario
+inputs:
+  node-version:
+    description: La versión de Node
+    default: '22'
+`;
+
+/** El CI que usa la acción propia */
+export const CI_CON_ACCION = `name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/preparar
+      - run: npm run lint
+
+  enlaces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/preparar
+        with:
+          node-version: 24
+      - run: npm test`;
+
+/** Un workflow reutilizable: la revisión completa, para llamarla desde otros workflows */
+export const REVISAR_REUTILIZABLE = `name: Revisar
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '22'
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: \${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test`;
+export const CI_LLAMA = `name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    uses: ./.github/workflows/revisar.yml
+    with:
+      node-version: '24'`;
+/** Publicar también llama a la revisión antes de armar el sitio */
+export const PUBLICAR_LLAMA = `name: Publicar
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  revisar:
+    uses: ./.github/workflows/revisar.yml
+
+  build:
+    needs: revisar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: mkdir -p dist && cp *.html dist/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5`;
+export const conReutilizable = [...conPages, ...subirWorkflow('revisar.yml', REVISAR_REUTILIZABLE, 'Agrega la revisión reutilizable')];
+
+/** Reto 21: una acción propia y un workflow reutilizable que la usa */
+export const RETO21_ACCION = `name: Armar el sitio
+description: Copia las páginas a una carpeta lista para publicar
+inputs:
+  carpeta:
+    description: Dónde dejar el sitio
+    default: dist
+outputs:
+  carpeta:
+    description: La carpeta con el sitio
+    value: \${{ steps.armar.outputs.carpeta }}
+runs:
+  using: composite
+  steps:
+    - id: armar
+      run: |
+        mkdir -p \${{ inputs.carpeta }}
+        cp *.html \${{ inputs.carpeta }}/
+        echo "carpeta=\${{ inputs.carpeta }}" >> "$GITHUB_OUTPUT"
+      shell: bash`;
+export const RETO21_INICIO = `name: Armar el sitio
+description: Copia las páginas a una carpeta lista para publicar
+runs:
+  using: composite
+  steps:
+    - run: echo "falta todo"
+      shell: bash
+`;
+export const RETO21_PUBLICAR = `name: Publicar
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - id: sitio
+        uses: ./.github/actions/armar-sitio
+        with:
+          carpeta: publico
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: \${{ steps.sitio.outputs.carpeta }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5`;
+export const conReto21 = [...conPages, ...subirWorkflow('publicar.yml', RETO21_PUBLICAR, 'Publica con la acción armar-sitio')];

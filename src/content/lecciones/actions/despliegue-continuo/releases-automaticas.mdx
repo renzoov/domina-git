@@ -1,0 +1,131 @@
+---
+titulo: 'Releases automáticas'
+bloque: actions
+seccion: despliegue-continuo
+tema: releases-automaticas
+minutos: 11
+resumen: 'Un workflow que crea la release de GitHub cuando subes una etiqueta: el filtro on.push.tags, el contexto github.ref_name, gh release create con --generate-notes y el permiso contents: write.'
+intro: 'En la <a href="/github/organizar/releases">sección 13</a> creaste releases a mano: una etiqueta, un título, las notas. Es un trámite que se repite igual cada vez, así que le toca a una máquina. Desde ahora, la release sale sola cuando subes la etiqueta.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El workflow no corre con el push a <code>main</code>: solo reacciona a etiquetas <code>v*</code>. Cuando Ana sube <code>v1.3.0</code>, aparece una ejecución sobre la etiqueta y, en <b>Releases</b>, la nueva versión con sus notas: el PR de Luis que se fusionó desde la release anterior.'
+comandos:
+  - comando: git push origin v1.3.0
+    que: 'Sube una etiqueta a GitHub (git push no sube etiquetas si no se lo pides).'
+sintomas:
+  - sintoma: 'Subí la etiqueta y el workflow no corrió'
+    solucion: 'Revisa el patrón de <code>tags</code>: <code>v*</code> no encaja con <code>1.0.0</code> (sin la v). Y si el workflow tiene también <code>branches</code> o <code>paths</code>, recuerda que los filtros de rutas no cuentan para etiquetas, pero los de etiquetas sí.'
+  - sintoma: 'gh release create falla con «HTTP 403: Resource not accessible by integration»'
+    solucion: 'Crear una release escribe en el repositorio: el workflow necesita <code>permissions: contents: write</code>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conReleaseAnterior, RELEASE, RELEASE_INICIO, ETIQUETAR, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-releases"
+  preparacion={conReleaseAnterior}
+  inicio="El recetario ya tiene la release <code>v1.2.0</code>. Después, Luis agregó el lomo saltado con un PR, y Ana lo fusionó."
+  pasos={[
+    { cmd: `editor: .github/workflows/release.yml\n${RELEASE}`, texto: 'El workflow: con cada etiqueta <code>v*</code>, crea la release.' },
+    { cmd: 'git add .github', texto: 'Ana lo agrega…' },
+    { cmd: 'git commit -m "Crea las releases solas"', texto: '…y lo confirma.' },
+    { cmd: 'git push', texto: 'Push a <code>main</code>: no corre nada. El workflow solo escucha etiquetas.' },
+    { cmd: 'git tag v1.3.0', texto: 'Ana decide que es hora de una versión nueva: la etiqueta.' },
+    { cmd: 'git push origin v1.3.0', texto: 'Sube la etiqueta. Eso sí es un <code>push</code> que le interesa al workflow: crea la release <code>v1.3.0</code>, con las notas generadas a partir del PR de Luis.' },
+    { cmd: 'gh release list', texto: 'La nueva es la <b>Latest</b>.' },
+  ]}
+/>
+
+## Disparar con una etiqueta
+
+Subir una etiqueta es un evento `push`, como subir una rama. Con `tags`, el workflow solo reacciona a las etiquetas que encajan:
+
+```yaml
+on:
+  push:
+    tags: ['v*']
+```
+
+Las reglas de los filtros, para un `push`:
+
+| El workflow tiene | Push de una rama | Push de una etiqueta |
+| --- | --- | --- |
+| Ni `branches` ni `tags` | corre | corre |
+| Solo `branches` | según la rama | **no corre** |
+| Solo `tags` | **no corre** | según la etiqueta |
+| Los dos | según la rama | según la etiqueta |
+
+Por eso el CI, que tiene `branches: [main]`, no corre al subir una etiqueta, y este workflow no corre con los push a `main`.
+
+## El workflow
+
+```yaml
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Crear la release
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
+
+- **`$GITHUB_REF_NAME`** (o `${{ github.ref_name }}`): el nombre de la etiqueta, `v1.3.0`. La ref completa es `refs/tags/v1.3.0`, y `github.ref_type` vale `tag`.
+- **`--generate-notes`**: las notas que armaba el botón **Generate release notes**: los PR fusionados desde la release anterior, con su autor.
+- **`contents: write`**: crear una release escribe en el repositorio.
+- **El checkout** le da a `gh` el repositorio para saber dónde crear la release. Sin checkout, `gh` necesita `GH_REPO: ${{ github.repository }}` en el `env`.
+
+<Nota titulo="Y después, publicar">
+Una release también es un evento: <code>on: release: types: [published]</code>. Con él, un segundo workflow puede publicar el sitio solo cuando sale una versión, en vez de con cada cambio en <code>main</code>. Es la <b>entrega continua</b>: <code>main</code> siempre lista, y una persona elige cuándo publicar (subiendo la etiqueta).
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-rel-filtro"
+    pregunta="Un workflow tiene <code>on: push: branches: [main]</code>. Ana sube la etiqueta <code>v2.0.0</code>. ¿Corre?"
+    opciones={['No: con solo branches, las etiquetas no lo disparan', 'Sí: subir una etiqueta es un push', 'Solo si la etiqueta apunta a main', 'Sí, dos veces']}
+    correcta={0}
+    explicacion="Si el filtro solo habla de ramas, una etiqueta no encaja. Para las dos cosas, agrega también <code>tags</code>."
+  />
+  <EscribeComando
+    id="act-rel-push"
+    enunciado="Creaste la etiqueta <code>v1.4.0</code> en tu computadora. Escribe el comando que la sube a <code>origin</code> (y dispara el workflow)."
+    respuestas={['git push origin v1.4.0', 'git push origin tag v1.4.0', 'git push origin refs/tags/v1.4.0']}
+    alternativas={[{ respuesta: 'git push --tags', comentario: 'Funciona, pero sube todas las etiquetas que tengas y GitHub no tenga: mejor nombrar la que quieres.' }, { respuesta: 'git push origin --tags', comentario: 'Funciona, pero sube todas las etiquetas que falten en GitHub: mejor nombrar la que quieres.' }]}
+    pista="Como subir una rama: el remoto y el nombre."
+    explicacion="<code>git push</code> sin más no sube etiquetas: hay que nombrarlas."
+  />
+  <MisionWorkflow
+    id="act-rel-mision"
+    titulo="La release sale sola"
+    enunciado="<p>Cambia el workflow para que:</p><ul><li>corra solo al subir etiquetas que empiezan con <code>v</code>;</li><li>cree la release de esa etiqueta con <code>gh release create</code> y notas generadas;</li><li>tenga el permiso que hace falta.</li></ul><p>Haz push y después sube la etiqueta <code>v1.3.0</code> con el botón.</p>"
+    preparacion={conReleaseAnterior}
+    archivo=".github/workflows/release.yml"
+    inicio={RELEASE_INICIO}
+    mensaje="Crea las releases solas"
+    botones={[{ texto: 'git tag v1.3.0 y git push origin v1.3.0', cmd: ETIQUETAR }]}
+    pulsar={['git tag v1.3.0 y git push origin v1.3.0']}
+    objetivos={[
+      { que: 'Con el push a main no corrió nada', comprobar: { tipo: 'ejecuciones', workflow: 'release.yml', evento: 'push', rama: 'main', mensaje: 'Crea las releases', total: 0, conCommit: true } },
+      { que: 'La etiqueta disparó el workflow', comprobar: { tipo: 'ejecucion', evento: 'push', rama: 'v1.3.0', estado: 'ok' } },
+      { que: 'La release <code>v1.3.0</code> la creó el workflow, con notas', comprobar: { tipo: 'release', tag: 'v1.3.0', porWorkflow: true, notas: true } },
+    ]}
+    pista="En <code>on</code>: <code>push:</code> y, debajo, <code>tags: ['v*']</code> (sin <code>branches</code>). Arriba de <code>jobs</code>: <code>permissions:</code> con <code>contents: write</code>. Un paso: <code>run: gh release create &quot;$GITHUB_REF_NAME&quot; --generate-notes</code>, con <code>env:</code> y <code>GH_TOKEN: $&#123;&#123; github.token &#125;&#125;</code>."
+    solucion={RELEASE}
+    explicacion="Desde ahora, sacar una versión es una etiqueta y un push. Las notas salen de los PR: un buen título de PR es una buena línea de notas."
+  />
+</Ejercicios>

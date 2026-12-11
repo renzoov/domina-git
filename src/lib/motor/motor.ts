@@ -4,7 +4,7 @@
 // Solo implementa los comandos que el temario necesita; los demás responden con un aviso.
 // Las carpetas no existen como tales: un archivo puede llamarse «css/estilos.css».
 
-import { checksDeCommit, dispararWorkflows, estadoCheck, leerWorkflow, reejecutar, revisarEntradas, workflowsDe, type Ejecucion, type Disparo } from './actions.ts';
+import { checksDeCommit, dispararWorkflows, estadoCheck, leerWorkflow, reejecutar, revisarDespliegue, revisarEntradas, workflowsDe, type Ejecucion, type Disparo } from './actions.ts';
 
 /** Nombre de archivo → contenido (unas pocas líneas de texto) */
 export type Archivos = Record<string, string>;
@@ -41,7 +41,12 @@ export interface Issue {
 export interface Hito { titulo: string; fecha?: string; estado: 'abierto' | 'cerrado' }
 
 /** Una release de GitHub: una etiqueta con título y notas */
-export interface Release { tag: string; titulo: string; prerelease?: boolean; notas?: string[] }
+export interface Release { tag: string; titulo: string; prerelease?: boolean; notas?: string[]; autor?: string }
+
+/** Un environment de Actions (Settings → Environments): sus reglas de protección, secrets y variables */
+export interface EntornoDespliegue { revisores?: string[]; ramas?: string[]; espera?: number; secretos?: Record<string, string>; variables?: Record<string, string> }
+/** Un despliegue: qué commit quedó publicado en un environment, y dónde */
+export interface Despliegue { entorno: string; commit: string; ref: string; ejecucion: number; estado: 'activo' | 'inactivo' | 'falla'; url?: string }
 
 /** Un pull request de GitHub (solo en el servidor). Comparte la numeración con los issues */
 export interface PullRequest {
@@ -138,6 +143,11 @@ export interface Repo {
   variables?: Record<string, string>;
   /** Solo en el servidor: las claves de caché que guardaron los workflows */
   caches?: string[];
+  /** Solo en el servidor: environments y despliegues */
+  entornos?: Record<string, EntornoDespliegue>;
+  despliegues?: Despliegue[];
+  /** Solo en el servidor: GitHub Pages (Source: GitHub Actions) y lo que está publicado */
+  pages?: { sitio?: { commit: string; archivos: string[] } };
   /** Remotos configurados: nombre → URL */
   remotos?: Record<string, string>;
   /** Ramas de seguimiento: 'origin/main' → commit. Es tu última foto del remoto, no el remoto */
@@ -513,8 +523,12 @@ function cerrarPorPalabras(srv: Repo, rama: string, viejo: string | undefined, n
 /** Corre los workflows de GitHub Actions de un evento en ese repositorio de GitHub */
 function eventoActions(repo: Repo, clave: string, srv: Repo, evento: string, rama: string, commit: string, extra: Partial<Disparo> = {}, solo?: string) {
   const repositorio = clave.replace(/^https?:\/\/[^/]+\//, '');
-  // Lo que un workflow puede hacer en GitHub con gh: crear issues y releases
-  const efectos: Disparo['efectos'] = {
+  return dispararWorkflows(srv, evento, rama, commit, { actor: actorDe(repo), repositorio, efectos: efectosDe(srv, clave, commit), ...extra }, solo);
+}
+
+/** Lo que un workflow puede hacer en GitHub con gh: crear issues y releases */
+function efectosDe(srv: Repo, clave: string, commit: string): NonNullable<Disparo['efectos']> {
+  return {
     crearIssue: (titulo, cuerpo, etiquetas) => {
       srv.issues ??= [];
       const n = siguienteNumero(srv);
@@ -522,15 +536,15 @@ function eventoActions(repo: Repo, clave: string, srv: Repo, evento: string, ram
       void cuerpo;
       return n;
     },
-    crearRelease: (tag, titulo) => {
+    crearRelease: (tag, titulo, conNotas) => {
       srv.releases ??= [];
       if (srv.releases.some((x) => x.tag === tag)) return null;
       srv.tags[tag] ??= { id: commit };
-      srv.releases.push({ tag, titulo });
+      const notas = conNotas ? notasDeRelease(srv, tag, clave) : undefined;
+      srv.releases.push({ tag, titulo, autor: 'github-actions', ...(notas ? { notas } : {}) });
       return tag;
     },
   };
-  return dispararWorkflows(srv, evento, rama, commit, { actor: actorDe(repo), repositorio, efectos, ...extra }, solo);
 }
 
 /** workflow_dispatch: corre a mano un workflow (por archivo o por nombre) en una rama. Devuelve el error o el archivo */
@@ -565,6 +579,15 @@ function trasPush(repo: Repo, clave: string, srv: Repo, rama: string, commit: st
   for (const pr of srv.prs ?? []) {
     if (pr.estado === 'abierto' && !pr.desde && pr.rama === rama) eventoActions(repo, clave, srv, 'pull_request', pr.base, commit, { pr: pr.n, accion: 'synchronize', antes: srv.ramas[pr.base], ramaPr: pr.rama });
   }
+}
+
+/** Generate release notes: los PR fusionados desde la release anterior hasta la etiqueta */
+function notasDeRelease(srv: Repo, tag: string, clave: string): string[] {
+  const anterior = (srv.releases ?? []).filter((x) => x.tag !== tag).at(-1);
+  const antes = anterior && srv.tags[anterior.tag] ? ancestros(srv, srv.tags[anterior.tag].id) : new Set<string>();
+  const ahora = ancestros(srv, srv.tags[tag].id);
+  return (srv.prs ?? []).filter((p) => p.estado === 'fusionado' && p.fusion && ahora.has(p.fusion) && !antes.has(p.fusion))
+    .map((p) => `${p.titulo} by @${p.autor ?? duenoDe(p.desde ?? clave)} in #${p.n}`);
 }
 
 /** El dueño de un repositorio de GitHub: «ana» en https://github.com/ana/recetario */
@@ -915,15 +938,7 @@ function enGithub(repo: Repo, linea: string): Resultado {
       srv.tags[tag] = { id: srv.ramas[defecto] };
       creada = ` (etiqueta ${tag} creada en ${defecto})`;
     }
-    let notas: string[] | undefined;
-    if (args.includes('--notas')) {
-      // Generate release notes: los PR fusionados desde la release anterior
-      const anterior = srv.releases.at(-1);
-      const antes = anterior && srv.tags[anterior.tag] ? ancestros(srv, srv.tags[anterior.tag].id) : new Set<string>();
-      const ahora = ancestros(srv, srv.tags[tag].id);
-      notas = (srv.prs ?? []).filter((p) => p.estado === 'fusionado' && p.fusion && ahora.has(p.fusion) && !antes.has(p.fusion))
-        .map((p) => `${p.titulo} by @${p.autor ?? duenoDe(p.desde ?? b.clave)} in #${p.n}`);
-    }
+    const notas = args.includes('--notas') ? notasDeRelease(srv, tag, b.clave) : undefined;
     srv.releases.push({ tag, titulo: titulo ?? tag, ...(args.includes('--prerelease') ? { prerelease: true } : {}), ...(notas ? { notas } : {}) });
     return ok(repo, `Release publicada: ${titulo ?? tag} (${tag})${creada}${notas ? `, con notas de ${notas.length} PR` : ''}`);
   }
@@ -969,6 +984,51 @@ function enGithub(repo: Repo, linea: string): Resultado {
     const nueva = reejecutar(srv, e, { actor: actorDe(repo), repositorio: b.clave.replace(/^https?:\/\/[^/]+\//, '') });
     if (!nueva) return falla(repo, 'github: el workflow de esa ejecución ya no es válido');
     return ok(repo, `Re-run: ${nueva.workflow} #${nueva.numero} (intento ${nueva.intento})`);
+  }
+  // Despliegues en la web:
+  //   github: pages <url>                                  · Settings → Pages → Source: GitHub Actions
+  //   github: environment <url> <nombre> [--revisor x]… [--rama patrón]… [--secret K=V]… [--variable K=V]…
+  //   github: approve <url> [n] [--por x]  /  github: reject <url> [n] [--por x]   · Review deployments
+  if (accion === 'pages' || accion === 'environment' || accion === 'approve' || accion === 'reject') {
+    const b = url ? buscarServidor(repo, url) : null;
+    if (!b) return falla(repo, `github: no existe el repositorio ${url ?? ''}`);
+    const srv = b.srv;
+    const defecto = srv.head.tipo === 'rama' ? srv.head.rama : RAMA_INICIAL;
+    const valores = (o: string) => args.flatMap((a, i) => (a === o && args[i + 1] !== undefined ? [args[i + 1]] : []));
+    const sueltos = args.filter((a, i) => !a.startsWith('--') && !String(args[i - 1] ?? '').startsWith('--'));
+    if (accion === 'pages') {
+      srv.pages ??= {};
+      srv.entornos ??= {};
+      // GitHub crea el environment github-pages, que solo acepta despliegues desde la rama por defecto
+      srv.entornos['github-pages'] ??= { ramas: [defecto] };
+      return ok(repo, `GitHub Pages: Source → GitHub Actions. Environment github-pages (solo ${defecto})`);
+    }
+    if (accion === 'environment') {
+      const nombre = sueltos[0];
+      if (!nombre) return falla(repo, 'github: uso: github: environment <url> <nombre> [--revisor x] [--rama patrón] [--secret K=V]');
+      srv.entornos ??= {};
+      const e = (srv.entornos[nombre] ??= {});
+      const revisores = valores('--revisor');
+      if (revisores.length > 6) return falla(repo, 'github: un environment admite hasta 6 revisores');
+      if (revisores.length) e.revisores = [...new Set([...(e.revisores ?? []), ...revisores])];
+      const ramas = valores('--rama');
+      if (ramas.length) e.ramas = [...new Set([...(e.ramas ?? []), ...ramas])];
+      const pares = (o: string) => Object.fromEntries(valores(o).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }).filter(([k]) => k));
+      if (valores('--secret').length) e.secretos = { ...(e.secretos ?? {}), ...pares('--secret') };
+      if (valores('--variable').length) e.variables = { ...(e.variables ?? {}), ...pares('--variable') };
+      const partes = [e.revisores?.length ? `revisores: ${e.revisores.join(', ')}` : '', e.ramas?.length ? `ramas: ${e.ramas.join(', ')}` : '', e.secretos ? `secrets: ${Object.keys(e.secretos).join(', ')}` : ''].filter(Boolean);
+      return ok(repo, `Environment ${nombre}${partes.length ? ` (${partes.join('; ')})` : ''}`);
+    }
+    // approve / reject
+    const runs = srv.ejecuciones ?? [];
+    const e = sueltos[0] ? runs.find((x) => x.n === Number(sueltos[0])) : [...runs].reverse().find((x) => x.estado === 'esperando');
+    if (!e) return falla(repo, 'github: no hay ninguna ejecución esperando una aprobación');
+    const quien = valores('--por')[0] ?? duenoDe(b.clave);
+    const repositorio = b.clave.replace(/^https?:\/\/[^/]+\//, '');
+    const entornos = [...new Set(e.jobs.filter((j) => j.estado === 'esperando').map((j) => j.entorno))].join(', ');
+    const error = revisarDespliegue(srv, e, accion === 'approve', quien, { repositorio, efectos: efectosDe(srv, b.clave, e.commit) });
+    if (error) return falla(repo, `github: ${error}`);
+    return ok(repo, accion === 'approve' ? `${quien} aprobó el despliegue a ${entornos}: ${e.workflow} #${e.numero} sigue (${e.estado === 'ok' ? 'pasó' : e.estado === 'falla' ? 'falló' : e.estado})` : `${quien} rechazó el despliegue a ${entornos}: ${e.workflow} #${e.numero} falló`);
   }
   if (accion === 'dependabot') {
     // github: dependabot <url> <paquete> <versión-nueva>: Dependabot sube la versión en package.json y abre un PR
@@ -1213,7 +1273,7 @@ function gh(repo: Repo, args: string[]): Resultado {
     if (accion === 'view') return ok(repo, `${pr.titulo} ${nombre}#${pr.n}\n${estado} • ${pr.autor ?? duenoDe(pr.desde ?? b.clave)} wants to merge into ${pr.base} from ${pr.rama}${pr.revision ? `\nReviews: ${pr.revision === 'aprobado' ? 'Approved' : 'Changes requested'}` : ''}${pr.cuerpo ? `\n\n  ${pr.cuerpo}` : ''}\n\nView this pull request on GitHub: ${web}/pull/${pr.n}`);
     if (accion === 'checks') {
       const cabeza = cabezaDe(srv, pr);
-      const lista: { nombre: string; workflow: string; evento: string; estado: 'ok' | 'falla' | 'saltado' | 'cancelado' | 'esperando'; segundos: number }[] = cabeza ? checksDeCommit(srv, cabeza) : [];
+      const lista: { nombre: string; workflow: string; evento: string; estado: 'ok' | 'falla' | 'saltado' | 'cancelado' | 'esperando'; segundos: number }[] = cabeza ? checksDeCommit(srv, cabeza).map((c) => ({ ...c, estado: c.estado === 'pendiente' ? 'esperando' : c.estado })) : [];
       const obligatorios = srv.reglas?.[pr.base]?.checks ?? [];
       for (const o of obligatorios) if (!lista.some((c) => c.nombre === o)) lista.push({ nombre: o, workflow: '', evento: '', estado: 'esperando', segundos: 0 });
       if (!lista.length) return falla(repo, `no checks reported on the '${pr.rama}' branch`);
@@ -1327,7 +1387,7 @@ function gh(repo: Repo, args: string[]): Resultado {
   if (grupo === 'run') {
     const filtro = opcion('--workflow', '-w');
     const runs = [...(srv.ejecuciones ?? [])].reverse().filter((e) => !filtro || e.archivo.endsWith(`/${filtro}`) || e.workflow === filtro);
-    const marca = (e: { estado: string }) => (e.estado === 'ok' ? '✓' : e.estado === 'falla' ? 'X' : e.estado === 'cancelado' ? '-' : '-');
+    const marca = (e: { estado: string }) => (e.estado === 'ok' ? '✓' : e.estado === 'falla' ? 'X' : e.estado === 'esperando' || e.estado === 'pendiente' ? '*' : '-');
     const titulo = (e: Ejecucion) => (e.evento === 'schedule' ? e.workflow : e.evento === 'workflow_dispatch' ? e.workflow : srv.commits[e.commit]?.mensaje.split('\n')[0] ?? '');
     if (accion === 'list') {
       if (!runs.length) return ok(repo, 'no runs found');
@@ -1344,7 +1404,7 @@ function gh(repo: Repo, args: string[]): Resultado {
         return ok(repo, lineas.join('\n') || (solo ? 'no failed steps' : 'no logs'));
       }
       const cab = `${marca(e)} ${e.rama} ${e.workflow} · ${e.n}${e.intento ? ` (attempt #${e.intento})` : ''}\nTriggered via ${e.evento}\n\nJOBS\n`;
-      const jobs = e.jobs.map((j) => `${marca(j)} ${j.nombre}${j.estado === 'saltado' ? ' (skipped)' : j.estado === 'cancelado' ? ' (cancelled)' : ` in ${j.segundos}s`}`).join('\n');
+      const jobs = e.jobs.map((j) => `${marca(j)} ${j.nombre}${j.estado === 'saltado' ? ' (skipped)' : j.estado === 'cancelado' ? ' (cancelled)' : j.estado === 'esperando' ? ` (waiting: ${j.entorno} needs approval)` : j.estado === 'pendiente' ? ' (waiting)' : ` in ${j.segundos}s`}`).join('\n');
       const art = e.artefactos?.length ? `\n\nARTIFACTS\n${e.artefactos.map((a) => a.nombre).join('\n')}` : '';
       return ok(repo, cab + jobs + art + (e.estado !== 'ok' ? `\n\nTo see what failed, try: gh run view ${e.n} --log-failed` : ''));
     }
@@ -1535,6 +1595,8 @@ function push(repo: Repo, args: string[]): Resultado {
       copiarHistoria(repo, srv, t.id);
       srv.tags[origen] = { ...t };
       lineas.push(` * [nueva etiqueta]    ${origen} -> ${origen}`);
+      // Un push de una etiqueta también es un evento push (ref refs/tags/…)
+      eventoActions(repo, clave, srv, 'push', origen, t.id, { esTag: true });
       continue;
     }
     const local = resolverCommit(repo, origen);

@@ -1,0 +1,138 @@
+---
+titulo: 'Desplegar a Cloudflare Pages'
+bloque: actions
+seccion: despliegue-continuo
+tema: cloudflare-pages
+minutos: 13
+resumen: 'Las dos maneras de publicar en Cloudflare Pages: su integración con Git (como este sitio) o un workflow con wrangler-action, que publica solo si el CI pasa. Un token de API con permisos mínimos guardado como secret, la vista previa de cada PR y el despliegue que queda registrado en GitHub.'
+intro: 'GitHub Pages no es la única opción. Este mismo curso vive en <b>Cloudflare Pages</b>: otro servicio de sitios estáticos, con vistas previas de cada rama y una red que sirve las páginas desde cerca de quien las visita. Con Actions, el recetario puede publicarse ahí también.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El job <code>publicar</code> necesita a <code>revisar</code>: si el CI falla, no se publica nada. En el PR de Luis, Cloudflare crea una <b>vista previa</b> con su propia dirección; al fusionar, la versión de <code>main</code> va a <b>producción</b>. Mira los dos despliegues en <b>Environments</b>.'
+sintomas:
+  - sintoma: 'wrangler falla con «it''s necessary to set a CLOUDFLARE_API_TOKEN environment variable»'
+    solucion: 'El secret no llegó al paso: o no existe (revisa el nombre en <b>Settings → Secrets and variables → Actions</b>), o el workflow corre desde un fork, que no recibe secrets.'
+  - sintoma: 'Cloudflare publica dos veces cada cambio'
+    solucion: 'Tienes las dos maneras activas: la integración con Git de Cloudflare y tu workflow. Elige una. Si publicas con Actions, el proyecto de Cloudflare tiene que ser de <i>Direct Upload</i>, sin repositorio conectado.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conCloudflare, CLOUDFLARE, CLOUDFLARE_INICIO, LUIS_ENLACE_ROTO, LUIS_CORRIGE, FUSIONAR_1, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-cloudflare"
+  preparacion={conCloudflare}
+  inicio="El recetario tiene dos secrets: <code>CLOUDFLARE_API_TOKEN</code> y <code>CLOUDFLARE_ACCOUNT_ID</code>. En Cloudflare existe el proyecto <code>recetario</code>, sin repositorio conectado."
+  pasos={[
+    { cmd: `editor: .github/workflows/cloudflare.yml\n${CLOUDFLARE}`, texto: 'El workflow: <code>revisar</code> corre el CI; <code>publicar</code> lo necesita, arma el sitio y lo sube con wrangler.' },
+    { cmd: 'git add .github', texto: 'Ana lo agrega…' },
+    { cmd: 'git commit -m "Publica en Cloudflare Pages"', texto: '…y lo confirma.' },
+    { cmd: 'git push', texto: 'Push a <code>main</code>: el CI pasa y el sitio queda en <b>producción</b>, en <code>recetario.pages.dev</code>.' },
+    { cmd: LUIS_ENLACE_ROTO[0], texto: 'Luis agrega el lomo saltado en su rama…' },
+    { cmd: LUIS_ENLACE_ROTO[1], texto: '…con el enlace equivocado…' },
+    { cmd: LUIS_ENLACE_ROTO[2], texto: '…y abre el PR. <code>revisar</code> falla y <code>publicar</code> ni arranca: no hay vista previa de algo roto.' },
+    { cmd: LUIS_CORRIGE, texto: 'Luis corrige el enlace. Ahora el CI pasa y Cloudflare publica una <b>vista previa</b> del PR, con su propia dirección: <code>lomo.recetario.pages.dev</code>. Producción no cambia.' },
+    { cmd: FUSIONAR_1, texto: 'Ana revisa la vista previa y fusiona. El push a <code>main</code> publica en producción.' },
+  ]}
+/>
+
+## Dos maneras
+
+| Qué cambia | Integración con Git de Cloudflare | Un workflow de Actions |
+| --- | --- | --- |
+| Quién arma el sitio | Cloudflare, en sus máquinas | Tu workflow, en un runner de GitHub |
+| Cómo se configura | En el panel de Cloudflare: conectas el repositorio | Un `.yml` en tu repositorio |
+| Publica aunque el CI falle | Sí: no sabe nada de tu CI | No, si el job de publicar tiene `needs` |
+| Lo usa | Este curso | Esta lección |
+
+La integración con Git es la más simple: conectas el repositorio, dices qué comando arma el sitio y listo. Este curso funciona así: cada push a `main` lo publica Cloudflare, sin workflow. Pero Cloudflare no se entera de que tu CI falló.
+
+Con un workflow, publicar es un job más, y puede esperar a que pase el CI. El proyecto de Cloudflare se crea de tipo **Direct Upload** (subida directa), sin repositorio conectado, para que no publique dos veces.
+
+<Nota titulo="Pages o Workers">
+Cloudflare hoy recomienda <b>Workers</b> (con <i>static assets</i>) para proyectos nuevos, y tiene guías para migrar desde Pages. Pages sigue funcionando y es lo que usa este curso. El workflow cambia poco: el comando de wrangler pasa a ser <code>deploy</code>, con un archivo <code>wrangler.jsonc</code> que dice dónde está el sitio.
+</Nota>
+
+## El token
+
+wrangler necesita dos datos de tu cuenta de Cloudflare:
+
+- **`CLOUDFLARE_ACCOUNT_ID`**: el id de tu cuenta. Está en el panel de Cloudflare. No es secreto, pero va con el token.
+- **`CLOUDFLARE_API_TOKEN`**: un token de API. Créalo en **My Profile → API Tokens → Create Token**, con un solo permiso: **Account → Cloudflare Pages → Edit**. Con ese token se puede publicar en tus proyectos de Pages, nada más.
+
+Los dos van a **Settings → Secrets and variables → Actions**, como en [Secrets](/actions/datos-y-secretos/secrets).
+
+## El workflow
+
+```yaml
+  publicar:
+    needs: revisar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Armar el sitio
+        run: mkdir -p dist && cp *.html dist/
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=recetario
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+```
+
+- **[wrangler-action](https://github.com/cloudflare/wrangler-action)** instala `wrangler`, la herramienta de Cloudflare, y corre el `command`.
+- **`pages deploy dist --project-name=recetario`** sube la carpeta `dist` al proyecto `recetario`.
+- **Producción o vista previa**: si la rama es la de producción del proyecto (`main`), va a producción. Cualquier otra rama, como la de un PR, crea una **vista previa** con su propia dirección. Así se revisa cómo se ve un cambio antes de fusionarlo.
+- **`gitHubToken`** y el permiso **`deployments: write`**: wrangler registra el despliegue en GitHub (environments `production` y `preview`), con su dirección. Aparece en la página del repositorio y del PR.
+
+<Nota tipo="cuidado" titulo="Los PR de un fork no publican">
+Un <code>pull_request</code> que viene de un fork no recibe secrets: el paso de wrangler falla por falta de token. Es lo correcto (si no, cualquiera podría publicar con tu cuenta). Para el recetario no importa: los PR son de colaboradores con acceso al repositorio.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-cf-needs"
+    pregunta="¿Para qué sirve <code>needs: revisar</code> en el job <code>publicar</code>?"
+    opciones={['Para que solo se publique lo que pasó el CI', 'Para que los dos jobs corran en paralelo', 'Para darle el token de Cloudflare', 'Para que corra solo en main']}
+    correcta={0}
+    explicacion="Si <code>revisar</code> falla, <code>publicar</code> no arranca. Es justo lo que la integración con Git de Cloudflare no puede hacer."
+  />
+  <Opciones
+    id="act-cf-token"
+    pregunta="¿Qué permisos le das al token de API de Cloudflare?"
+    opciones={['Solo Account → Cloudflare Pages → Edit', 'Todos, para que no falle nunca', 'Los de tu usuario (Global API Key)', 'Ninguno: el token de GitHub alcanza']}
+    correcta={0}
+    explicacion="Si el token se filtra, solo sirve para publicar en Pages. Con la clave global, servirá para todo tu Cloudflare."
+  />
+  <Opciones
+    id="act-cf-preview"
+    pregunta="Luis abre un PR desde la rama <code>lomo</code>, el CI pasa y wrangler corre. ¿Qué pasa con el sitio de producción?"
+    opciones={['Nada: el PR se publica en una vista previa, con otra dirección', 'Se reemplaza con la versión de Luis', 'Se borra hasta que se fusione el PR', 'Queda en mantenimiento']}
+    correcta={0}
+    explicacion="Solo la rama de producción (<code>main</code>) va a producción. Las demás, a vistas previas."
+  />
+  <MisionWorkflow
+    id="act-cf-mision"
+    titulo="Publicar en Cloudflare, solo si el CI pasa"
+    enunciado="<p>Los secrets <code>CLOUDFLARE_API_TOKEN</code> y <code>CLOUDFLARE_ACCOUNT_ID</code> ya están en el repositorio. Completa el job <code>publicar</code>:</p><ul><li>que necesite a <code>revisar</code>;</li><li>que, después de armar el sitio, publique <code>dist</code> en el proyecto <code>recetario</code> con <code>cloudflare/wrangler-action@v4</code>, usando los dos secrets.</li></ul><p>Haz push y comprueba que <code>main</code> llega a producción.</p>"
+    preparacion={conCloudflare}
+    archivo=".github/workflows/cloudflare.yml"
+    inicio={CLOUDFLARE_INICIO}
+    mensaje="Publica en Cloudflare Pages"
+    objetivos={[
+      { que: '<code>publicar</code> necesita a <code>revisar</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/cloudflare.yml', job: 'publicar', needs: 'revisar', usa: 'cloudflare/wrangler-action@v4' } },
+      { que: 'El push a main publicó el sitio', comprobar: { tipo: 'ejecucion', evento: 'push', rama: 'main', job: 'publicar', jobEstado: 'ok', log: 'Deployment complete!' } },
+      { que: 'El token nunca aparece en el workflow', comprobar: { tipo: 'workflow', archivo: '.github/workflows/cloudflare.yml', noContiene: 'cf-token' } },
+    ]}
+    pista="En <code>publicar</code>: <code>needs: revisar</code>. Al final de sus pasos, <code>- uses: cloudflare/wrangler-action@v4</code> con <code>with:</code> y, debajo, <code>apiToken: $&#123;&#123; secrets.CLOUDFLARE_API_TOKEN &#125;&#125;</code>, <code>accountId: $&#123;&#123; secrets.CLOUDFLARE_ACCOUNT_ID &#125;&#125;</code> y <code>command: pages deploy dist --project-name=recetario</code>."
+    solucion={CLOUDFLARE}
+    explicacion="El sitio sale de un runner de GitHub, solo si el CI pasó. Cloudflare nunca ve tu repositorio: recibe los archivos ya armados."
+  />
+</Ejercicios>

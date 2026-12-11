@@ -8,7 +8,7 @@ export type Valor = string | number | boolean | null | Valor[] | { [k: string]: 
 export class ErrorExpresion extends Error {}
 
 /** Los contextos que existen. Usar otro nombre es un error al leer el workflow, como en GitHub */
-export const CONTEXTOS = ['github', 'env', 'vars', 'secrets', 'matrix', 'strategy', 'steps', 'needs', 'inputs', 'runner', 'job'];
+export const CONTEXTOS = ['github', 'env', 'vars', 'secrets', 'matrix', 'strategy', 'steps', 'needs', 'inputs', 'runner', 'job', 'jobs'];
 const FUNCIONES = ['success', 'failure', 'always', 'cancelled', 'contains', 'startsWith', 'endsWith', 'format', 'join', 'toJSON', 'fromJSON', 'hashFiles'];
 
 type Token = { t: 'num'; v: number } | { t: 'txt'; v: string } | { t: 'id'; v: string } | { t: 'op'; v: string };

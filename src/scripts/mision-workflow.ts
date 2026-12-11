@@ -2,7 +2,7 @@
 // «Hacer push» con el motor simulado y el andén de GitHub (con Actions) en vivo.
 import { ejecutar, type Repo } from '../lib/motor/motor';
 import { cumple, type Comprobacion } from '../lib/motor/objetivos';
-import { leerWorkflow } from '../lib/motor/actions';
+import { problemasDe } from '../lib/motor/actions';
 import { subirArchivo } from '../lib/motor/editor';
 import { dibujarGithub } from '../lib/visualizador/dibujar';
 import { ejercicioResuelto, marcarEjercicio } from './progreso';
@@ -40,7 +40,7 @@ function iniciar(ej: HTMLElement) {
   }
 
   function revisarYaml() {
-    const r = leerWorkflow(texto.value, datos.archivo);
+    const r = { problemas: problemasDe(texto.value, datos.archivo) };
     malas = new Set(r.problemas.map((p) => p.linea));
     pintarNumeros();
     texto.setAttribute('aria-invalid', String(r.problemas.length > 0));

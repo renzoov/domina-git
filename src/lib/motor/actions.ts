@@ -23,11 +23,23 @@ export interface JobDef {
   failFast: boolean;
   salidas: Record<string, string>;
   entorno?: string;
+  /** environment.url: la dirección del despliegue, que se calcula al terminar el job */
+  entornoUrl?: string;
+  /** Un job que llama a un workflow reutilizable: `uses: ./.github/workflows/x.yml` */
+  usa?: string;
+  /** with y secrets del job que llama (secrets: inherit → 'inherit') */
+  conLlamada?: Record<string, string>;
+  secretosLlamada?: Record<string, string> | 'inherit';
 }
 export interface Entrada { descripcion?: string; requerida: boolean; defecto?: string; tipo: string; opciones?: string[] }
+/** on.workflow_call: lo que recibe y devuelve un workflow reutilizable */
+export interface Llamada { entradas: Record<string, Entrada>; secretos: Record<string, { requerido: boolean }>; salidas: Record<string, string> }
 export interface Disparador {
   ramas?: string[]; ramasFuera?: string[]; rutas?: string[]; rutasFuera?: string[];
+  tags?: string[]; tagsFuera?: string[];
   tipos?: string[]; cron?: string[]; entradas?: Record<string, Entrada>;
+  /** Solo en workflow_call */
+  llamada?: Llamada;
 }
 export interface Workflow {
   nombre: string; on: Record<string, Disparador>; jobs: JobDef[];
@@ -41,7 +53,7 @@ const CLAVES_RAIZ = ['name', 'run-name', 'on', 'jobs', 'env', 'permissions', 'co
 const CLAVES_JOB = ['name', 'runs-on', 'needs', 'steps', 'if', 'env', 'permissions', 'strategy', 'environment', 'outputs', 'timeout-minutes', 'continue-on-error', 'concurrency', 'defaults', 'services', 'container', 'uses', 'with', 'secrets'];
 const CLAVES_PASO = ['name', 'uses', 'run', 'with', 'env', 'if', 'id', 'shell', 'working-directory', 'continue-on-error', 'timeout-minutes'];
 const EVENTOS = ['push', 'pull_request', 'workflow_dispatch', 'schedule', 'release', 'issues', 'issue_comment', 'pull_request_target', 'workflow_call', 'workflow_run', 'create', 'delete', 'deployment', 'page_build', 'merge_group'];
-const OPCIONES_EVENTO = ['branches', 'branches-ignore', 'paths', 'paths-ignore', 'tags', 'tags-ignore', 'types', 'inputs'];
+const OPCIONES_EVENTO = ['branches', 'branches-ignore', 'paths', 'paths-ignore', 'tags', 'tags-ignore', 'types', 'inputs', 'secrets', 'outputs'];
 const RUNNERS = ['ubuntu-latest', 'ubuntu-24.04', 'ubuntu-22.04', 'windows-latest', 'windows-2025', 'windows-2022', 'macos-latest', 'macos-15', 'macos-14', 'ubuntu-24.04-arm'];
 export const PERMISOS = ['actions', 'attestations', 'checks', 'contents', 'deployments', 'discussions', 'id-token', 'issues', 'models', 'packages', 'pages', 'pull-requests', 'security-events', 'statuses'];
 const TIPOS_PR = ['opened', 'synchronize', 'reopened', 'closed', 'edited', 'labeled', 'unlabeled', 'ready_for_review', 'converted_to_draft', 'assigned', 'review_requested'];
@@ -106,6 +118,83 @@ function revisarExpresiones(n: Nodo, mal: (l: number, m: string) => void, comoIf
 
 const CRON = /^(\S+\s+){4}\S+$/;
 
+/** Los pasos de un job (o de una acción composite, donde cada run lleva shell) */
+function leerPasos(lista: Nodo, mal: (l: number, m: string) => void, ids = new Set<string>(), composite = false): PasoDef[] {
+  const pasos: PasoDef[] = [];
+  if (lista.tipo !== 'lista') return pasos;
+  for (const p of lista.items) {
+    if (p.tipo !== 'mapa') { mal(p.linea, 'Cada paso necesita «uses:» o «run:», por ejemplo «- run: echo Hola».'); continue; }
+    for (const x of p.entradas) if (!CLAVES_PASO.includes(x.clave)) mal(x.linea, `«${x.clave}» no es una clave válida de un paso.${quisiste(x.clave, CLAVES_PASO)}`);
+    const uses = textoDe(entrada(p, 'uses')?.valor) ?? undefined;
+    const run = textoDe(entrada(p, 'run')?.valor) ?? undefined;
+    if (uses && run) mal(p.linea, 'Un paso lleva «uses» o «run», no los dos.');
+    else if (!uses && !run) mal(p.linea, 'Este paso no tiene «uses» ni «run»: no hace nada.');
+    if (uses && !/^[^/@\s]+\/[^@\s]+@[^@\s]+$/.test(uses) && !uses.startsWith('./')) mal(entrada(p, 'uses')!.linea, `«${uses}»: una acción se escribe dueño/nombre@versión, por ejemplo actions/checkout@v5.`);
+    // Como GitHub: en una acción composite, cada run dice con qué shell corre
+    if (composite && run && !entrada(p, 'shell')) mal(p.linea, 'Required property is missing: shell. En una acción composite, cada «run» lleva «shell: bash».');
+    const id = textoDe(entrada(p, 'id')?.valor) ?? undefined;
+    if (id) {
+      if (ids.has(id)) mal(entrada(p, 'id')!.linea, `Ya hay otro paso con el id «${id}».`);
+      if (!/^[A-Za-z_][\w-]*$/.test(id)) mal(entrada(p, 'id')!.linea, `«${id}» no sirve como id: usa letras, números, «-» o «_».`);
+      ids.add(id);
+    }
+    pasos.push({
+      linea: p.linea, nombre: textoDe(entrada(p, 'name')?.valor) ?? undefined, id, uses, run,
+      si: textoDe(entrada(p, 'if')?.valor) ?? undefined,
+      con: mapaDeTextos(entrada(p, 'with')?.valor, 'with', mal),
+      env: mapaDeTextos(entrada(p, 'env')?.valor, 'env', mal),
+      sigueSiFalla: textoDe(entrada(p, 'continue-on-error')?.valor) === 'true',
+    });
+  }
+  return pasos;
+}
+
+/** Una acción composite propia (action.yml): sus entradas, salidas y pasos */
+export interface AccionPropia { nombre: string; entradas: Record<string, Entrada>; salidas: Record<string, string>; pasos: PasoDef[] }
+
+/** Lee un action.yml. Solo acciones composite: las de JavaScript o Docker no se simulan */
+export function leerAccion(fuente: string): { accion: AccionPropia | null; problemas: ProblemaWorkflow[] } {
+  const problemas: ProblemaWorkflow[] = [];
+  const mal = (linea: number, mensaje: string) => problemas.push({ linea, mensaje });
+  let raiz: Nodo;
+  try { raiz = leerYaml(fuente); } catch (e) {
+    if (e instanceof ErrorYaml) return { accion: null, problemas: [{ linea: e.linea, mensaje: e.message }] };
+    throw e;
+  }
+  if (raiz.tipo !== 'mapa') return { accion: null, problemas: [{ linea: 1, mensaje: 'Un action.yml es un mapa de claves (name, inputs, runs…).' }] };
+  const CLAVES = ['name', 'description', 'author', 'inputs', 'outputs', 'runs', 'branding'];
+  for (const e of raiz.entradas) if (!CLAVES.includes(e.clave)) mal(e.linea, `«${e.clave}» no es una clave de un action.yml.${quisiste(e.clave, CLAVES)}`);
+  const entradas: Record<string, Entrada> = {};
+  const eIn = entrada(raiz, 'inputs');
+  if (eIn?.valor.tipo === 'mapa') for (const en of eIn.valor.entradas) {
+    entradas[en.clave] = {
+      descripcion: textoDe(entrada(en.valor, 'description')?.valor) ?? undefined,
+      requerida: textoDe(entrada(en.valor, 'required')?.valor) === 'true',
+      defecto: textoDe(entrada(en.valor, 'default')?.valor) ?? undefined, tipo: 'string',
+    };
+  }
+  const salidas: Record<string, string> = {};
+  const eOut = entrada(raiz, 'outputs');
+  if (eOut?.valor.tipo === 'mapa') for (const s of eOut.valor.entradas) {
+    const v = textoDe(entrada(s.valor, 'value')?.valor);
+    if (!v) mal(s.linea, `A la salida «${s.clave}» le falta «value» (en una acción composite, sale de un paso: \${{ steps.x.outputs.y }}).`);
+    else salidas[s.clave] = v;
+  }
+  const eRuns = entrada(raiz, 'runs');
+  let pasos: PasoDef[] = [];
+  if (!eRuns || eRuns.valor.tipo !== 'mapa') mal(eRuns?.linea ?? 1, 'Falta «runs»: con qué corre la acción («using: composite») y sus «steps».');
+  else {
+    const using = textoDe(entrada(eRuns.valor, 'using')?.valor);
+    if (using !== 'composite') mal(eRuns.linea, `Este simulador solo corre acciones composite («using: composite»)${using ? `, no «${using}»` : ''}.`);
+    const eSteps = entrada(eRuns.valor, 'steps');
+    if (!eSteps || eSteps.valor.tipo !== 'lista') mal(eRuns.linea, 'A «runs» le faltan los «steps» de la acción.');
+    else pasos = leerPasos(eSteps.valor, mal, new Set(), true);
+  }
+  revisarExpresiones(raiz, mal);
+  if (problemas.length) return { accion: null, problemas };
+  return { accion: { nombre: textoDe(entrada(raiz, 'name')?.valor) ?? 'acción', entradas, salidas, pasos }, problemas };
+}
+
 /**
  * Lee un workflow y comprueba lo que GitHub comprobaría antes de correrlo.
  * Devuelve el workflow o la lista de problemas, cada uno con su línea.
@@ -150,11 +239,25 @@ export function leerWorkflow(fuente: string, archivo = 'workflow.yml'): { workfl
             else if (x.clave === 'branches-ignore') d.ramasFuera = r;
             else if (x.clave === 'paths') d.rutas = r;
             else if (x.clave === 'paths-ignore') d.rutasFuera = r;
+            else if (x.clave === 'tags') d.tags = r;
+            else if (x.clave === 'tags-ignore') d.tagsFuera = r;
             else if (x.clave === 'types') {
               d.tipos = r;
               if (nombre.startsWith('pull_request')) for (const t of r) if (!TIPOS_PR.includes(t)) mal(x.linea, `«${t}» no es un tipo de actividad de un PR.${quisiste(t, TIPOS_PR)}`);
             }
-          } else if (x.clave === 'inputs' && nombre === 'workflow_dispatch') {
+          } else if (x.clave === 'secrets' && nombre === 'workflow_call') {
+            d.llamada ??= { entradas: {}, secretos: {}, salidas: {} };
+            if (x.valor.tipo !== 'mapa') { mal(x.linea, '«secrets» lleva un secret por línea, cada uno con «required» debajo.'); continue; }
+            for (const s of x.valor.entradas) d.llamada.secretos[s.clave] = { requerido: textoDe(entrada(s.valor, 'required')?.valor) === 'true' };
+          } else if (x.clave === 'outputs' && nombre === 'workflow_call') {
+            d.llamada ??= { entradas: {}, secretos: {}, salidas: {} };
+            if (x.valor.tipo !== 'mapa') { mal(x.linea, '«outputs» lleva una salida por línea, cada una con su «value».'); continue; }
+            for (const s of x.valor.entradas) {
+              const v = textoDe(entrada(s.valor, 'value')?.valor);
+              if (!v) mal(s.linea, `A la salida «${s.clave}» le falta «value»: de dónde sale, como \${{ jobs.revisar.outputs.x }}.`);
+              else d.llamada.salidas[s.clave] = v;
+            }
+          } else if (x.clave === 'inputs' && (nombre === 'workflow_dispatch' || nombre === 'workflow_call')) {
             d.entradas = {};
             if (x.valor.tipo !== 'mapa') { mal(x.linea, '«inputs» lleva una entrada por línea, cada una con sus opciones debajo.'); continue; }
             for (const en of x.valor.entradas) {
@@ -175,6 +278,11 @@ export function leerWorkflow(fuente: string, archivo = 'workflow.yml'): { workfl
         }
         if (d.ramas && d.ramasFuera) mal(cuerpo.linea, `En ${nombre}, usa «branches» o «branches-ignore», no los dos.`);
         if (d.rutas && d.rutasFuera) mal(cuerpo.linea, `En ${nombre}, usa «paths» o «paths-ignore», no los dos.`);
+      }
+      if (nombre === 'workflow_call') {
+        d.llamada ??= { entradas: {}, secretos: {}, salidas: {} };
+        d.llamada.entradas = d.entradas ?? {};
+        delete d.entradas;
       }
       on[nombre] = d;
     };
@@ -213,7 +321,13 @@ export function leerWorkflow(fuente: string, archivo = 'workflow.yml'): { workfl
       // Si una clave mal escrita ya sugiere runs-on o steps, no hace falta avisar que faltan
       const sugeridas = new Set(j.entradas.filter((x) => !CLAVES_JOB.includes(x.clave)).map((x) => parecida(x.clave, CLAVES_JOB)));
       const runsOn = textoDe(entrada(j, 'runs-on')?.valor);
-      if (!entrada(j, 'runs-on') && sugeridas.has('runs-on')) { /* ya avisado */ } else if (!entrada(j, 'runs-on')) mal(ej.linea, `Al job «${ej.clave}» le falta «runs-on»: en qué máquina corre (por ejemplo ubuntu-latest).`);
+      const eUsa = entrada(j, 'uses');
+      const usa = textoDe(eUsa?.valor) ?? undefined;
+      if (eUsa) {
+        // Un job que llama a un workflow reutilizable: no lleva runs-on ni steps (los pone el workflow llamado)
+        if (!usa || !/^(\.\/\.github\/workflows\/[\w.-]+\.ya?ml|[\w.-]+\/[\w.-]+\/\.github\/workflows\/[\w.-]+\.ya?ml@\S+)$/.test(usa)) mal(eUsa.linea, '«uses» en un job llama a un workflow reutilizable: «./.github/workflows/archivo.yml» (en este repositorio) o «dueño/repo/.github/workflows/archivo.yml@v1».');
+        for (const k of ['runs-on', 'steps']) if (entrada(j, k)) mal(entrada(j, k)!.linea, `Un job que llama a un workflow reutilizable (uses) no lleva «${k}»: los pone el workflow llamado.`);
+      } else if (!entrada(j, 'runs-on') && sugeridas.has('runs-on')) { /* ya avisado */ } else if (!entrada(j, 'runs-on')) mal(ej.linea, `Al job «${ej.clave}» le falta «runs-on»: en qué máquina corre (por ejemplo ubuntu-latest).`);
       else if (!runsOn) mal(entrada(j, 'runs-on')!.linea, '«runs-on» lleva el nombre de un runner, como ubuntu-latest.');
       else if (!runsOn.includes('${{') && !RUNNERS.includes(runsOn)) mal(entrada(j, 'runs-on')!.linea, `«${runsOn}» no es un runner de GitHub.${quisiste(runsOn, RUNNERS)}`);
       const eNeeds = entrada(j, 'needs');
@@ -251,42 +365,26 @@ export function leerWorkflow(fuente: string, archivo = 'workflow.yml'): { workfl
       const salidas = mapaDeTextos(entrada(j, 'outputs')?.valor, 'outputs', mal);
       const eEnv = entrada(j, 'environment');
       const entorno = eEnv ? (textoDe(eEnv.valor) ?? textoDe(entrada(eEnv.valor, 'name')?.valor) ?? undefined) : undefined;
+      const entornoUrl = eEnv && eEnv.valor.tipo === 'mapa' ? textoDe(entrada(eEnv.valor, 'url')?.valor) ?? undefined : undefined;
+      if (eEnv && !entorno) mal(eEnv.linea, '«environment» lleva el nombre del environment, o «name» y «url» debajo.');
+      let secretosLlamada: JobDef['secretosLlamada'];
+      const eSec = entrada(j, 'secrets');
+      if (eSec) secretosLlamada = eSec.valor.tipo === 'texto' && eSec.valor.valor === 'inherit' ? 'inherit' : mapaDeTextos(eSec.valor, 'secrets', mal);
+      if (!eUsa) for (const k of ['with', 'secrets']) if (entrada(j, k)) mal(entrada(j, k)!.linea, `«${k}» en un job solo va junto a «uses» (al llamar a un workflow reutilizable). ¿Querías ponerlo en un paso?`);
 
       const pasos: PasoDef[] = [];
       const ids = new Set<string>();
       const eSteps = entrada(j, 'steps');
-      if (!eSteps) { if (!sugeridas.has('steps')) mal(ej.linea, `El job «${ej.clave}» no tiene «steps»: no hace nada.`); }
+      if (eUsa) { /* sin pasos propios */ } else if (!eSteps) { if (!sugeridas.has('steps')) mal(ej.linea, `El job «${ej.clave}» no tiene «steps»: no hace nada.`); }
       else if (eSteps.valor.tipo !== 'lista') mal(eSteps.linea, '«steps» es una lista: cada paso empieza con «- ».');
-      else {
-        for (const p of eSteps.valor.items) {
-          if (p.tipo !== 'mapa') { mal(p.linea, 'Cada paso necesita «uses:» o «run:», por ejemplo «- run: echo Hola».'); continue; }
-          for (const x of p.entradas) if (!CLAVES_PASO.includes(x.clave)) mal(x.linea, `«${x.clave}» no es una clave válida de un paso.${quisiste(x.clave, CLAVES_PASO)}`);
-          const uses = textoDe(entrada(p, 'uses')?.valor) ?? undefined;
-          const run = textoDe(entrada(p, 'run')?.valor) ?? undefined;
-          if (uses && run) mal(p.linea, 'Un paso lleva «uses» o «run», no los dos.');
-          else if (!uses && !run) mal(p.linea, 'Este paso no tiene «uses» ni «run»: no hace nada.');
-          if (uses && !/^[^/@\s]+\/[^@\s]+@[^@\s]+$/.test(uses) && !uses.startsWith('./')) mal(entrada(p, 'uses')!.linea, `«${uses}»: una acción se escribe dueño/nombre@versión, por ejemplo actions/checkout@v5.`);
-          const id = textoDe(entrada(p, 'id')?.valor) ?? undefined;
-          if (id) {
-            if (ids.has(id)) mal(entrada(p, 'id')!.linea, `Ya hay otro paso con el id «${id}».`);
-            if (!/^[A-Za-z_][\w-]*$/.test(id)) mal(entrada(p, 'id')!.linea, `«${id}» no sirve como id: usa letras, números, «-» o «_».`);
-            ids.add(id);
-          }
-          pasos.push({
-            linea: p.linea, nombre: textoDe(entrada(p, 'name')?.valor) ?? undefined, id, uses, run,
-            si: textoDe(entrada(p, 'if')?.valor) ?? undefined,
-            con: mapaDeTextos(entrada(p, 'with')?.valor, 'with', mal),
-            env: mapaDeTextos(entrada(p, 'env')?.valor, 'env', mal),
-            sigueSiFalla: textoDe(entrada(p, 'continue-on-error')?.valor) === 'true',
-          });
-        }
-      }
+      else pasos.push(...leerPasos(eSteps.valor, mal, ids));
       jobs.push({
         id: ej.clave, linea: ej.linea, nombre: textoDe(entrada(j, 'name')?.valor) ?? undefined, runsOn: runsOn ?? '', needs,
         si: textoDe(entrada(j, 'if')?.valor) ?? undefined, pasos,
         env: mapaDeTextos(entrada(j, 'env')?.valor, 'env', mal),
         ...(ePermJ ? { permisos: leerPermisos(ePermJ.valor, mal) } : {}),
-        ...(matriz ? { matriz } : {}), failFast, salidas, ...(entorno ? { entorno } : {}),
+        ...(matriz ? { matriz } : {}), failFast, salidas, ...(entorno ? { entorno } : {}), ...(entornoUrl ? { entornoUrl } : {}),
+        ...(usa ? { usa, conLlamada: mapaDeTextos(entrada(j, 'with')?.valor, 'with', mal) } : {}), ...(secretosLlamada ? { secretosLlamada } : {}),
       });
     }
     for (const j of jobs) for (const n of j.needs) {
@@ -314,7 +412,8 @@ export function leerWorkflow(fuente: string, archivo = 'workflow.yml'): { workfl
 
 // ---------- las ejecuciones ----------
 
-export type EstadoJob = 'ok' | 'falla' | 'saltado' | 'cancelado';
+/** esperando: un environment pide aprobación; pendiente: necesita a un job que espera */
+export type EstadoJob = 'ok' | 'falla' | 'saltado' | 'cancelado' | 'esperando' | 'pendiente';
 export interface PasoEjecucion { nombre: string; estado: EstadoJob; log: string[]; segundos: number }
 export interface JobEjecucion {
   /** El id del job en el workflow (los de una matriz lo comparten) */
@@ -324,6 +423,9 @@ export interface JobEjecucion {
   nombre: string; runsOn: string; needs: string[]; estado: EstadoJob; pasos: PasoEjecucion[]; segundos: number;
   matriz?: Record<string, string>;
   salidas?: Record<string, string>;
+  /** El environment del job y la dirección de su despliegue */
+  entorno?: string;
+  url?: string;
 }
 export interface Artefacto { nombre: string; job: string; archivos: Archivos }
 export interface Ejecucion {
@@ -344,8 +446,13 @@ export interface Ejecucion {
   entradas?: Record<string, string>;
   /** En schedule: el cron que la disparó */
   cron?: string;
-  estado: 'ok' | 'falla' | 'cancelado';
+  estado: 'ok' | 'falla' | 'cancelado' | 'esperando';
   jobs: JobEjecucion[];
+  /** Para seguir después de una aprobación: quién la disparó y desde qué rama */
+  actor?: string;
+  ramaPr?: string;
+  /** Un push de una etiqueta: rama es el nombre de la etiqueta */
+  tag?: boolean;
   artefactos?: Artefacto[];
   /** Lo que los pasos escribieron en $GITHUB_STEP_SUMMARY */
   resumen?: string[];
@@ -353,12 +460,14 @@ export interface Ejecucion {
   error?: string;
   /** Re-run: el número de intento (1 si es el primero) */
   intento?: number;
+  /** Las salidas de los workflows reutilizables que llamó, por job */
+  salidasLlamadas?: Record<string, Record<string, string>>;
 }
 
 /** Lo que un workflow puede cambiar en GitHub con gh y el GITHUB_TOKEN */
 export interface Efectos {
   crearIssue?: (titulo: string, cuerpo: string, etiquetas: string[]) => number;
-  crearRelease?: (tag: string, titulo: string) => string | null;
+  crearRelease?: (tag: string, titulo: string, notas: boolean) => string | null;
 }
 
 export interface Disparo {
@@ -373,6 +482,8 @@ export interface Disparo {
   efectos?: Efectos;
   /** En un PR: la rama con los cambios (head) */
   ramaPr?: string;
+  /** Un push de una etiqueta (rama es el nombre de la etiqueta) */
+  esTag?: boolean;
 }
 
 const CARPETA = '.github/workflows/';
@@ -417,11 +528,20 @@ export function cambiados(srv: Repo, antes: string | undefined, commit: string):
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((n) => a[n] !== b[n]).sort();
 }
 
-function corre(d: Disparador, evento: string, rama: string, rutas: () => string[], accion?: string): boolean {
+function corre(d: Disparador, evento: string, rama: string, rutas: () => string[], accion?: string, esTag = false): boolean {
   if (evento.startsWith('pull_request')) {
     const tipos = d.tipos ?? ['opened', 'synchronize', 'reopened'];
     if (!tipos.includes(accion ?? 'opened')) return false;
   }
+  // Como GitHub: con solo filtros de rama, las etiquetas no lo disparan; con solo filtros de etiqueta, las ramas no
+  const deRamas = !!(d.ramas || d.ramasFuera), deTags = !!(d.tags || d.tagsFuera);
+  if (esTag) {
+    if (deRamas && !deTags) return false;
+    if (d.tags && !filtra(rama, d.tags)) return false;
+    if (d.tagsFuera && filtra(rama, d.tagsFuera)) return false;
+    return true; // los filtros de rutas no cuentan para las etiquetas
+  }
+  if (deTags && !deRamas) return false;
   if (d.ramas && !filtra(rama, d.ramas)) return false;
   if (d.ramasFuera && filtra(rama, d.ramasFuera)) return false;
   if (d.rutas && !rutas().some((r) => filtra(r, d.rutas!))) return false;
@@ -471,13 +591,16 @@ function validarHtml(archivos: Archivos, patrones: string[]): { log: string[]; o
   return { ok: false, log };
 }
 
+/** La dirección de GitHub Pages de un repositorio: https://dueño.github.io/repo/ */
+export const paginaDe = (repositorio: string) => `https://${repositorio.split('/')[0]}.github.io/${repositorio.split('/')[1]}/`;
+
 /** Acciones que el runner simulado conoce, con sus versiones */
 const ACCIONES: Record<string, string[]> = {
-  'actions/checkout': ['v4', 'v5'],
-  'actions/setup-node': ['v4', 'v5'],
-  'actions/configure-pages': ['v5'],
-  'actions/upload-pages-artifact': ['v3', 'v4'],
-  'actions/deploy-pages': ['v4'],
+  'actions/checkout': ['v4', 'v5', 'v6'],
+  'actions/setup-node': ['v4', 'v5', 'v6'],
+  'actions/configure-pages': ['v5', 'v6'],
+  'actions/upload-pages-artifact': ['v3', 'v4', 'v5'],
+  'actions/deploy-pages': ['v4', 'v5'],
   'actions/upload-artifact': ['v4'],
   'actions/download-artifact': ['v4', 'v5'],
   'actions/cache': ['v4'],
@@ -495,7 +618,7 @@ export const SHA_ACCIONES: Record<string, string> = {
 /** Acciones de terceros que existen (en el simulador) pero conviene fijar por SHA */
 const DE_TERCEROS: Record<string, string[]> = {
   'peaceiris/actions-gh-pages': ['v4'],
-  'cloudflare/wrangler-action': ['v3'],
+  'cloudflare/wrangler-action': ['v3', 'v4'],
   'JamesIves/github-pages-deploy-action': ['v4'],
 };
 
@@ -837,7 +960,7 @@ function gh(args: string[], st: EstadoJobEnCurso, amb: Ambiente, escribir: (t: s
   if (grupo === 'release' && accion === 'create') {
     const no = necesita('contents', 'releases'); if (no) return no;
     const tag = args[2];
-    const r = amb.d.efectos?.crearRelease?.(tag, opcion('--title', '-t') ?? tag);
+    const r = amb.d.efectos?.crearRelease?.(tag, opcion('--title', '-t') ?? tag, args.includes('--generate-notes'));
     if (r === null) return { log: [`HTTP 422: Validation Failed (${api}/releases)`, 'Release.tag_name already exists'], codigo: 1 };
     return escribir(`https://github.com/${amb.d.repositorio}/releases/tag/${tag}`);
   }
@@ -871,7 +994,6 @@ function correrJob(j: JobDef, matriz: Record<string, string> | undefined, arbol:
   const envJob: Record<string, string> = { ...envWf };
   for (const [k, v] of Object.entries(j.env)) envJob[k] = interpolar(v, { contextos: { ...ctxBase, env: { ...envJob } } });
   st.env = { ...base, ...envJob };
-  let fallo = false;
   const permisos = amb.permisos;
   const lineasPermisos = Object.entries(permisos).filter(([, v]) => v !== 'none').map(([k, v]) => `  ${etiquetaPermiso(k)}: ${v}`);
   const pasos: PasoEjecucion[] = [{
@@ -879,13 +1001,15 @@ function correrJob(j: JobDef, matriz: Record<string, string> | undefined, arbol:
     log: [`Runner: ${runsOn}`, `Job: ${clave}`, ...(matriz ? [`Matrix: ${Object.entries(matriz).map(([k, v]) => `${k}=${v}`).join(', ')}`] : []), 'GITHUB_TOKEN Permissions', ...lineasPermisos, '  Metadata: read'],
   }];
   const posteriores: PasoEjecucion[] = [];
-  for (const p of j.pasos) {
-    const ctx = (): Entorno => ({ ...ent(fallo), contextos: { ...ctxBase, env: { ...envJob, ...Object.fromEntries(Object.entries(st.env).filter(([k]) => !(k in base))) }, steps: st.pasos as unknown as Valor } });
+  // Los pasos del job, o los de una acción composite (con sus propios steps e inputs)
+  interface Alcance { pasos: EstadoJobEnCurso['pasos']; inputs?: Record<string, string>; fallo: boolean; nivel: number }
+  const delJob: Alcance = { pasos: st.pasos, fallo: false, nivel: 0 };
+  const correrPaso = (p: PasoDef, al: Alcance): PasoEjecucion => {
+    const ctx = (): Entorno => ({ ...ent(al.fallo), contextos: { ...ctxBase, env: { ...envJob, ...Object.fromEntries(Object.entries(st.env).filter(([k]) => !(k in base))) }, steps: al.pasos as unknown as Valor, ...(al.inputs ? { inputs: al.inputs } : {}) } });
     const nombrePaso = interpolar(p.nombre ?? (p.uses ? `Run ${p.uses}` : `Run ${p.run!.split('\n')[0]}`), ctx());
     if (!condicion(p.si, ctx())) {
-      pasos.push({ nombre: nombrePaso, estado: 'saltado', log: [], segundos: 0 });
-      if (p.id) st.pasos[p.id] = { outputs: {}, outcome: 'skipped', conclusion: 'skipped' };
-      continue;
+      if (p.id) al.pasos[p.id] = { outputs: {}, outcome: 'skipped', conclusion: 'skipped' };
+      return { nombre: nombrePaso, estado: 'saltado', log: [], segundos: 0 };
     }
     const envPaso: Record<string, string> = {};
     for (const [k, v] of Object.entries(p.env)) envPaso[k] = interpolar(v, ctx());
@@ -897,7 +1021,37 @@ function correrJob(j: JobDef, matriz: Record<string, string> | undefined, arbol:
     const salidas: Record<string, string> = {};
     const con: Record<string, string> = {};
     for (const [k, v] of Object.entries(p.con)) con[k] = interpolar(v, ctx());
-    if (p.uses) {
+    if (p.uses?.startsWith('./')) {
+      // Una acción propia, en una carpeta del repositorio (hace falta el checkout antes)
+      const dir = p.uses.replace(/^\.\//, '').replace(/\/$/, '');
+      const carpeta = `/home/runner/work/${amb.d.repositorio.split('/')[1]}/${amb.d.repositorio.split('/')[1]}`;
+      const fuente = st.ws?.[`${dir}/action.yml`] ?? st.ws?.[`${dir}/action.yaml`];
+      log.push(`Run ${p.uses}`);
+      if (Object.keys(con).length) log.push('  with:', ...Object.entries(con).map(([k, v]) => `    ${k}: ${v}`));
+      if (fuente === undefined) {
+        log.push(`Error: Can't find 'action.yml', 'action.yaml' or 'Dockerfile' under '${carpeta}/${dir}'. Did you forget to run actions/checkout before running your local action?`);
+        ok = false;
+      } else {
+        const { accion: ac, problemas } = leerAccion(fuente);
+        if (!ac) { log.push(...problemas.map((x) => `Error: ${carpeta}/${dir}/action.yml (Line: ${x.linea}): ${x.mensaje}`)); ok = false; }
+        else if (al.nivel >= 3) { log.push('Error: demasiadas acciones anidadas'); ok = false; }
+        else {
+          const sobran = Object.keys(con).filter((k) => !(k in ac.entradas));
+          if (sobran.length) log.push(`Warning: Unexpected input(s) '${sobran.join("', '")}', valid inputs are [${Object.keys(ac.entradas).map((k) => `'${k}'`).join(', ')}]`);
+          const inputs = Object.fromEntries(Object.entries(ac.entradas).map(([k, v]) => [k, con[k] ?? v.defecto ?? '']));
+          const propio: Alcance = { pasos: {}, inputs, fallo: false, nivel: al.nivel + 1 };
+          for (const sub of ac.pasos) {
+            const r = correrPaso(sub, propio);
+            if (r.estado === 'saltado') continue;
+            log.push(...r.log);
+            segundos += r.segundos;
+          }
+          ok = !propio.fallo;
+          const ctxAc: Entorno = { contextos: { ...ctxBase, steps: propio.pasos as unknown as Valor, inputs } };
+          for (const [k, v] of Object.entries(ac.salidas)) salidas[k] = interpolar(v, ctxAc);
+        }
+      }
+    } else if (p.uses) {
       const [accion, version] = p.uses.split('@');
       const versiones = ACCIONES[accion] ?? DE_TERCEROS[accion];
       const porSha = /^[0-9a-f]{40}$/.test(version);
@@ -925,10 +1079,25 @@ function correrJob(j: JobDef, matriz: Record<string, string> | undefined, arbol:
         if (!k || !con.path) { log.push(`Error: Input required and not supplied: ${!con.path ? 'path' : 'key'}`); ok = false; }
         else if ((amb.srv.caches ?? []).includes(k)) { log.push(`Cache restored from key: ${k}`); salidas['cache-hit'] = 'true'; st.cacheNpm = true; }
         else { log.push(`Cache not found for input keys: ${k}`); salidas['cache-hit'] = 'false'; st.guardarCache.push(k); }
+      } else if (accion === 'actions/configure-pages') {
+        if (!amb.srv.pages) {
+          log.push('Error: Get Pages site failed. Please verify that the repository has Pages enabled and configured to build using GitHub Actions, or consider exploring the `enablement` parameter for this action. Error: Not Found');
+          ok = false;
+        } else {
+          const url = paginaDe(amb.d.repositorio);
+          Object.assign(salidas, { base_url: url.replace(/\/$/, ''), origin: url.replace(/\/[^/]+\/$/, ''), host: url.split('/')[2], base_path: `/${amb.d.repositorio.split('/')[1]}` });
+        }
       } else if (accion === 'actions/upload-artifact' || accion === 'actions/upload-pages-artifact') {
-        const nombreA = con.name ?? (accion === 'actions/upload-pages-artifact' ? 'github-pages' : 'artifact');
-        const rutas = (con.path ?? (accion === 'actions/upload-pages-artifact' ? '.' : '')).split('\n').map((x) => x.trim()).filter(Boolean);
-        const elegidos = st.ws ? [...new Set(rutas.flatMap((r) => elegir(st.ws!, r)))].filter((n) => !n.startsWith('.git/')) : [];
+        const paraPages = accion === 'actions/upload-pages-artifact';
+        const nombreA = con.name ?? (paraPages ? 'github-pages' : 'artifact');
+        const rutas = (con.path ?? (paraPages ? '_site/' : '')).split('\n').map((x) => x.trim()).filter(Boolean);
+        // upload-pages-artifact deja afuera .git, .github y (desde la v4) los archivos ocultos
+        const oculto = (n: string) => n.split('/').some((x) => x.startsWith('.'));
+        const elegidos = st.ws ? [...new Set(rutas.flatMap((r) => elegir(st.ws!, r)))].filter((n) => !n.startsWith('.git/') && !(paraPages && oculto(n.slice(rutas[0].replace(/^\.\/?/, '').replace(/\/$/, '').length)))) : [];
+        if (paraPages && rutas.length === 1 && st.ws && !Object.keys(st.ws).some((n) => n.startsWith(rutas[0].replace(/^\.\//, '').replace(/\/$/, '') + '/')) && !['.', './'].includes(rutas[0])) {
+          log.push(`tar: ${rutas[0].replace(/\/$/, '')}: Cannot open: No such file or directory`, 'tar: Error is not recoverable: exiting now', 'Error: Process completed with exit code 2.');
+          ok = false;
+        } else
         if (!elegidos.length) {
           const sinArchivos = con['if-no-files-found'] ?? 'warn';
           log.push(`${sinArchivos === 'error' ? 'Error' : 'Warning'}: No files were found with the provided path: ${rutas.join(' ')}. No artifacts will be uploaded.`);
@@ -955,9 +1124,53 @@ function correrJob(j: JobDef, matriz: Record<string, string> | undefined, arbol:
           log.push(`Found artifact: ${nombreA}`, `Artifact download completed successfully. Total of ${Object.keys(a.archivos).length} file(s) downloaded.`);
         }
       } else if (accion === 'actions/deploy-pages') {
-        const a = (amb.ejecucion.artefactos ?? []).find((x) => x.nombre === 'github-pages');
-        if (!a) { log.push('Error: No artifacts named "github-pages" were found for this workflow run.'); ok = false; }
-        else { const url = `https://${amb.d.repositorio.split('/')[0]}.github.io/${amb.d.repositorio.split('/')[1]}/`; salidas.page_url = url; log.push('Created deployment for ' + amb.d.commit, `Reported success! ${url}`); }
+        // Como deploy-pages v5: pide id-token y pages, un environment y Pages activado con «GitHub Actions»
+        const nombreA = con['artifact_name'] ?? 'github-pages';
+        const a = (amb.ejecucion.artefactos ?? []).find((x) => x.nombre === nombreA);
+        const fallo = (m: string) => { log.push(`Error: ${m}`); ok = false; };
+        if (amb.permisos['id-token'] !== 'write') fallo('Ensure GITHUB_TOKEN has permission "id-token: write".');
+        else {
+          log.push(`Fetching artifact metadata for "${nombreA}" in this workflow run`);
+          if (!a) fallo(`No artifacts named "${nombreA}" were found for this workflow run. Ensure artifacts are uploaded with actions/upload-artifact@v4 or later.`);
+          else if (!j.entorno) fallo(`Failed to create deployment (status: 400) with build version ${amb.d.commit}. Responded with: Missing environment. Ensure your workflow's deployment job has an environment. Example:\njobs:\n  deploy:\n    environment:\n      name: github-pages\n      url: \${{ steps.deployment.outputs.page_url }}`);
+          else if (!amb.srv.pages) fallo(`Failed to create deployment (status: 404) with build version ${amb.d.commit}. Ensure GitHub Pages has been enabled: https://github.com/${amb.d.repositorio}/settings/pages`);
+          else if (amb.permisos.pages !== 'write') fallo(`Failed to create deployment (status: 403) with build version ${amb.d.commit}. Ensure GITHUB_TOKEN has permission "pages: write".`);
+          else {
+            const url = paginaDe(amb.d.repositorio);
+            salidas.page_url = url;
+            amb.srv.pages.sitio = { commit: amb.d.commit, archivos: Object.keys(a.archivos).sort() };
+            log.push(`Created deployment for ${amb.d.commit}, ID: ${amb.d.commit}`, 'Getting Pages deployment status...', 'Reported success!');
+            segundos = 8;
+          }
+        }
+      } else if (accion === 'cloudflare/wrangler-action') {
+        // wrangler-action: instala Wrangler y corre el comando (aquí, solo «pages deploy carpeta --project-name=x»)
+        const cmd = (con.command ?? 'deploy').trim();
+        log.push('🔍 Checking for existing Wrangler installation', '📥 Installing Wrangler', '✅ Wrangler installed', '🚀 Running Wrangler Commands', `$ npx wrangler ${cmd}`, '', ' ⛅️ wrangler 4.173.1', '────────────────────');
+        const m = /^pages deploy\s+(\S+)\s+--project-name[= ](\S+)(?:\s+--branch[= ](\S+))?$/.exec(cmd);
+        const carpetaPd = m?.[1].replace(/^\.\//, '').replace(/\/$/, '');
+        const archivosPd = st.ws && carpetaPd ? Object.keys(st.ws).filter((n) => carpetaPd === '.' || n.startsWith(`${carpetaPd}/`)) : [];
+        if (!con.apiToken) { log.push("✘ [ERROR] In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN environment variable for wrangler to work. Please go to https://developers.cloudflare.com/fundamentals/api/get-started/create-token/ for instructions on how to create an api token, and assign its value to CLOUDFLARE_API_TOKEN.", '', 'Error: 🚨 Action failed'); ok = false; }
+        else if (!m) { log.push(`(este simulador solo entiende «pages deploy carpeta --project-name=nombre»)`, 'Error: 🚨 Action failed'); ok = false; }
+        else if (!con.accountId) { log.push(`✘ [ERROR] A request to the Cloudflare API (/accounts//pages/projects/${m[2]}) failed.`, '', 'Error: 🚨 Action failed'); ok = false; }
+        else if (!archivosPd.length) { log.push(`✘ [ERROR] ENOENT: no such file or directory, scandir '/home/runner/work/${amb.d.repositorio.split('/')[1]}/${amb.d.repositorio.split('/')[1]}/${carpetaPd}'`, '', 'Error: 🚨 Action failed'); ok = false; }
+        else {
+          const rama = m[3] ?? (amb.d.pr ? amb.d.ramaPr ?? amb.d.rama : amb.d.rama);
+          const produccion = rama === 'main';
+          const id = huella(`${amb.d.commit}${rama}${amb.ejecucion.n}`).slice(0, 8);
+          const url = `https://${id}.${m[2]}.pages.dev`;
+          const alias = produccion ? `https://${m[2]}.pages.dev` : `https://${rama.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28)}.${m[2]}.pages.dev`;
+          log.push(`Uploading... (${archivosPd.length}/${archivosPd.length})`, `✨ Success! Uploaded ${archivosPd.length} files (1.${(archivosPd.length * 7) % 90 + 10} sec)`, '', '🌎 Deploying...', `✨ Deployment complete! Take a peek over at ${url}`, ...(produccion ? [] : [`✨ Deployment alias URL: ${alias}`]), '🏁 Wrangler Action completed');
+          Object.assign(salidas, { 'deployment-url': url, 'deployment-alias-url': alias, 'pages-deployment-alias-url': alias, 'pages-environment': produccion ? 'production' : 'preview' });
+          // Con gitHubToken (y deployments: write), crea un despliegue en GitHub: environment production o preview
+          if (con.gitHubToken && amb.permisos.deployments === 'write') {
+            const entornoCf = produccion ? 'production' : 'preview';
+            amb.srv.despliegues ??= [];
+            if (produccion) for (const x of amb.srv.despliegues) if (x.entorno === entornoCf && x.estado === 'activo') x.estado = 'inactivo';
+            amb.srv.despliegues.push({ entorno: entornoCf, commit: amb.d.commit, ref: rama, ejecucion: amb.ejecucion.n, estado: 'activo', url: alias });
+          }
+          segundos = 9;
+        }
       } else log.push(`(simulado) ${accion} terminó bien`);
     } else {
       segundos = 2;
@@ -978,10 +1191,12 @@ function correrJob(j: JobDef, matriz: Record<string, string> | undefined, arbol:
     const nuevos = Object.fromEntries(Object.entries(st.env).filter(([k, v]) => envAntes[k] !== v && !(k in envPaso)));
     st.env = { ...envAntes, ...nuevos };
     const outcome = ok ? 'success' : 'failure';
-    if (p.id) st.pasos[p.id] = { outputs: salidas, outcome, conclusion: ok || p.sigueSiFalla ? 'success' : 'failure' };
-    if (!ok && !p.sigueSiFalla) fallo = true;
-    pasos.push({ nombre: nombrePaso, estado: ok ? 'ok' : 'falla', log: log.map((l) => ocultar(l, st.ocultos)), segundos });
-  }
+    if (p.id) al.pasos[p.id] = { outputs: salidas, outcome, conclusion: ok || p.sigueSiFalla ? 'success' : 'failure' };
+    if (!ok && !p.sigueSiFalla) al.fallo = true;
+    return { nombre: nombrePaso, estado: ok ? 'ok' : 'falla', log: log.map((l) => ocultar(l, st.ocultos)), segundos };
+  };
+  for (const p of j.pasos) pasos.push(correrPaso(p, delJob));
+  const fallo = delJob.fallo;
   // Las cachés se guardan al final, solo si el job terminó bien
   for (const k of st.guardarCache) {
     if (!fallo) { amb.srv.caches = [...new Set([...(amb.srv.caches ?? []), k])]; posteriores.push({ nombre: 'Post cache', estado: 'ok', log: [`Cache saved with key: ${k}`], segundos: 2 }); }
@@ -1000,6 +1215,8 @@ function correrJob(j: JobDef, matriz: Record<string, string> | undefined, arbol:
   return {
     id: j.id, clave, nombre, runsOn, needs: j.needs, estado: fallo ? 'falla' : 'ok', pasos, segundos: pasos.reduce((s, p) => s + p.segundos, 0),
     ...(matriz ? { matriz } : {}), ...(Object.keys(salidasJob).length ? { salidas: salidasJob } : {}),
+    ...(j.entorno ? { entorno: j.entorno } : {}),
+    ...(j.entornoUrl && !fallo ? { url: interpolar(j.entornoUrl, { contextos: { ...ctxBase, steps: st.pasos as unknown as Valor } }) } : {}),
   };
 }
 
@@ -1033,19 +1250,23 @@ function enOrden(jobs: JobDef[]): JobDef[] {
 /** Resultado de un job para needs (si es una matriz, el de todas sus combinaciones) */
 const resultado = (hs: JobEjecucion[]) => (hs.some((h) => h.estado === 'falla') ? 'failure' : hs.some((h) => h.estado === 'cancelado') ? 'cancelled' : hs.every((h) => h.estado === 'saltado') ? 'skipped' : 'success');
 
-export function ejecutarWorkflow(wf: Workflow, archivo: string, srv: Repo, d: Ambiente['d'], n: number, numero: number): Ejecucion {
+/** Lo que trae una ejecución que sigue después de revisar un despliegue */
+export interface Reanudar { ejecucion: Ejecucion; aprobados: string[]; rechazados: string[]; revisor: string }
+
+export function ejecutarWorkflow(wf: Workflow, archivo: string, srv: Repo, d: Ambiente['d'], n: number, numero: number, previa?: Reanudar): Ejecucion {
   const arbol = srv.commits[d.commit].arbol;
-  const ejecucion: Ejecucion = {
+  const ejecucion: Ejecucion = previa?.ejecucion ?? {
     n, numero, workflow: wf.nombre, archivo, evento: d.evento, ...(d.accion ? { accion: d.accion } : {}), rama: d.rama, commit: d.commit,
     ...(d.pr ? { pr: d.pr } : {}), ...(d.entradas ? { entradas: d.entradas } : {}), ...(d.cron ? { cron: d.cron } : {}),
+    actor: d.actor, ...(d.ramaPr ? { ramaPr: d.ramaPr } : {}), ...(d.esTag ? { tag: true } : {}),
     estado: 'ok', jobs: [],
   };
   const secretos = { ...(srv.secretos ?? {}), GITHUB_TOKEN: TOKEN };
-  // En un PR, GitHub prueba el commit de fusión: refs/pull/N/merge
-  const ref = d.pr && d.evento.startsWith('pull_request') ? `refs/pull/${d.pr}/merge` : `refs/heads/${d.rama}`;
+  // En un PR, GitHub prueba el commit de fusión: refs/pull/N/merge. Una etiqueta: refs/tags/…
+  const ref = d.esTag ? `refs/tags/${d.rama}` : d.pr && d.evento.startsWith('pull_request') ? `refs/pull/${d.pr}/merge` : `refs/heads/${d.rama}`;
   const contextos: Record<string, Valor> = {
     github: {
-      event_name: d.evento, ref, ref_name: ref.replace(/^refs\/(heads|pull)\//, ''), sha: d.commit, actor: d.actor, repository: d.repositorio,
+      event_name: d.evento, ref, ref_name: ref.replace(/^refs\/(heads|pull|tags)\//, ''), ref_type: d.esTag ? 'tag' : 'branch', sha: d.commit, actor: d.actor, repository: d.repositorio,
       repository_owner: d.repositorio.split('/')[0], run_number: String(numero), run_id: String(9000000 + n), workflow: wf.nombre, token: TOKEN,
       server_url: 'https://github.com', head_ref: d.pr ? d.ramaPr ?? '' : '', base_ref: d.pr ? d.rama : '',
       event: {
@@ -1059,24 +1280,49 @@ export function ejecutarWorkflow(wf: Workflow, archivo: string, srv: Repo, d: Am
     runner: { os: 'Linux', arch: 'X64', temp: '/home/runner/work/_temp' },
     env: {},
   };
-  const hechos: JobEjecucion[] = [];
-  for (const j of enOrden(wf.jobs)) {
-    const previos = j.needs.flatMap((x) => hechos.filter((h) => h.id === x));
+  // Si sigue después de una aprobación, lo que ya terminó queda como estaba
+  const hechos: JobEjecucion[] = previa ? ejecucion.jobs.filter((h) => h.estado !== 'esperando' && h.estado !== 'pendiente') : [];
+  // Los jobs de un id: el mismo, o los del workflow reutilizable que llamó («llamador / llamado»)
+  const deJob = (x: string) => hechos.filter((h) => h.id === x || h.id.startsWith(`${x} / `));
+  const salidasDe = (x: string, hs: JobEjecucion[]) => ejecucion.salidasLlamadas?.[x] ?? Object.assign({}, ...hs.map((h) => h.salidas ?? {}));
+  const sinCorrer = (j: JobDef, estado: EstadoJob, pasos: PasoEjecucion[] = [], extra: Partial<JobEjecucion> = {}): JobEjecucion =>
+    ({ id: j.id, clave: j.id, nombre: j.nombre ?? j.id, runsOn: j.runsOn, needs: j.needs, estado, pasos, segundos: 0, ...extra });
+
+  const unJob = (j: JobDef, wfX: Workflow, ctx: Record<string, Valor>, permisosDef?: Permisos): boolean => {
+    if (!j.usa && hechos.some((h) => h.id === j.id)) return true; // ya corrió antes de la aprobación
+    const previos = j.needs.flatMap(deJob);
+    if (previos.some((h) => h.estado === 'esperando' || h.estado === 'pendiente')) { hechos.push(sinCorrer(j, 'pendiente')); return true; }
     const fallo = previos.some((h) => h.estado === 'falla' || h.estado === 'cancelado' || h.estado === 'saltado');
     const needsCtx: Record<string, Valor> = Object.fromEntries(j.needs.map((x) => {
-      const hs = hechos.filter((h) => h.id === x);
-      return [x, { result: resultado(hs), outputs: Object.assign({}, ...hs.map((h) => h.salidas ?? {})) }];
+      const hs = deJob(x);
+      return [x.split(' / ').pop()!, { result: resultado(hs), outputs: salidasDe(x, hs) }];
     }));
-    const permisos: Permisos = j.permisos ?? wf.permisos ?? { contents: 'read', packages: 'read' };
-    const amb: Ambiente = { srv, d, permisos, ejecucion, contextos };
-    const nombreSaltado = j.nombre ?? j.id;
-    const sigue = (() => { try { return condicion(j.si, { contextos: { ...contextos, needs: needsCtx }, fallo }); } catch { return false; } })();
-    if (!sigue) {
-      hechos.push({ id: j.id, clave: j.id, nombre: nombreSaltado, runsOn: j.runsOn, needs: j.needs, estado: 'saltado', pasos: [], segundos: 0 });
-      continue;
+    const sigue = (() => { try { return condicion(j.si, { contextos: { ...ctx, needs: needsCtx }, fallo }); } catch { return false; } })();
+    if (!sigue) { hechos.push(sinCorrer(j, 'saltado')); return true; }
+
+    // Un job que llama a un workflow reutilizable: corren los jobs de ese workflow
+    if (j.usa) return llamar(j, ctx, needsCtx);
+
+    const permisos: Permisos = j.permisos ?? wfX.permisos ?? permisosDef ?? { contents: 'read', packages: 'read' };
+    let ctxJob = ctx;
+    const nombreEnt = j.entorno ? interpolar(j.entorno, { contextos: { ...ctx, needs: needsCtx } }) : undefined;
+    if (nombreEnt) {
+      srv.entornos ??= {};
+      const cfg = (srv.entornos[nombreEnt] ??= {});
+      const permitido = !cfg.ramas?.length || cfg.ramas.some((p) => encaja(d.rama, p));
+      const rechazo = (motivo: string[]) => sinCorrer(j, 'falla', [{ nombre: 'Environment protection rules', estado: 'falla', segundos: 0, log: [...motivo, "The deployment was rejected or didn't satisfy other protection rules."] }], { entorno: nombreEnt });
+      if (!permitido) { hechos.push(rechazo([`${d.esTag ? 'Tag' : 'Branch'} "${d.rama}" is not allowed to deploy to ${nombreEnt} due to environment protection rules.`])); return true; }
+      if (cfg.revisores?.length && !previa?.aprobados.includes(j.id)) {
+        if (previa?.rechazados.includes(j.id)) { hechos.push(rechazo([`${previa.revisor} rejected this deployment.`])); return true; }
+        hechos.push(sinCorrer(j, 'esperando', [{ nombre: 'Waiting for review', estado: 'esperando', segundos: 0, log: [`Waiting for review: ${nombreEnt} needs approval to start deploying changes.`, `Reviewers: ${cfg.revisores.join(', ')}`] }], { entorno: nombreEnt }));
+        return true;
+      }
+      // Los secrets y variables del environment pisan a los del repositorio
+      ctxJob = { ...ctx, secrets: { ...(ctx.secrets as Record<string, Valor>), ...(cfg.secretos ?? {}) }, vars: { ...(ctx.vars as Record<string, Valor>), ...(cfg.variables ?? {}) } };
     }
+    const amb: Ambiente = { srv, d, permisos, ejecucion, contextos: ctxJob };
     const combos = j.matriz ? combinaciones(j.matriz) : [undefined];
-    const propios = combos.map((m) => correrJob(j, m, arbol, amb, needsCtx, wf));
+    const propios = combos.map((m) => correrJob(j, m, arbol, amb, needsCtx, wfX));
     // fail-fast: si una combinación falla, GitHub cancela las que siguen corriendo
     if (j.matriz && j.failFast && propios.some((h) => h.estado === 'falla')) {
       const primera = Math.min(...propios.filter((h) => h.estado === 'falla').map((h) => h.segundos));
@@ -1085,13 +1331,86 @@ export function ejecutarWorkflow(wf: Workflow, archivo: string, srv: Repo, d: Am
         h.pasos = h.pasos.map((p, i) => (i === h.pasos.length - 1 ? { ...p, log: ['The operation was canceled.'] } : p));
       }
     }
+    if (nombreEnt) {
+      // El despliegue queda registrado en el environment; el anterior que estaba activo pasa a inactivo
+      srv.despliegues ??= [];
+      for (const h of propios) {
+        const ok = h.estado === 'ok';
+        if (ok) for (const x of srv.despliegues) if (x.entorno === nombreEnt && x.estado === 'activo') x.estado = 'inactivo';
+        srv.despliegues.push({ entorno: nombreEnt, commit: d.commit, ref: d.rama, ejecucion: ejecucion.n, estado: ok ? 'activo' : 'falla', ...(h.url ? { url: h.url } : {}) });
+      }
+    }
     hechos.push(...propios);
-  }
+    return true;
+  };
+
+  /** Un workflow reutilizable: sus jobs corren dentro de esta ejecución, como «llamador / llamado» */
+  const llamar = (j: JobDef, ctx: Record<string, Valor>, needsCtx: Record<string, Valor>): boolean => {
+    const ruta = j.usa!.replace(/^\.\//, '');
+    const invalido = (motivo: string) => { ejecucion.error = `Invalid workflow file: ${archivo}#L${j.linea}\nerror parsing called workflow\n"${archivo}"\n-> "${j.usa}"\n: ${motivo}`; return false; };
+    if (!j.usa!.startsWith('./')) return invalido('este simulador solo llama a workflows del mismo repositorio (./.github/workflows/…)');
+    const texto = arbol[ruta];
+    if (texto === undefined) return invalido('failed to fetch workflow: workflow was not found.');
+    const { workflow: llamado, problemas } = leerWorkflow(texto, ruta);
+    if (!llamado) return invalido(`(Line: ${problemas[0].linea}) ${problemas[0].mensaje}`);
+    const def = llamado.on.workflow_call?.llamada;
+    if (!def) return invalido('workflow is not reusable as it is missing a `on.workflow_call` trigger');
+    const conCtx = { contextos: { ...ctx, needs: needsCtx } };
+    const dadas = Object.fromEntries(Object.entries(j.conLlamada ?? {}).map(([k, v]) => [k, interpolar(v, conCtx)]));
+    for (const k of Object.keys(dadas)) if (!(k in def.entradas)) return invalido(`Invalid input, ${k} is not defined in the referenced workflow.`);
+    for (const [k, v] of Object.entries(def.entradas)) if (v.requerida && !(k in dadas) && v.defecto === undefined) return invalido(`Input ${k} is required, but not provided while calling.`);
+    const propios = j.secretosLlamada === 'inherit' ? (ctx.secrets as Record<string, string>)
+      : { GITHUB_TOKEN: TOKEN, ...Object.fromEntries(Object.entries(j.secretosLlamada ?? {}).map(([k, v]) => [k, interpolar(v, conCtx)])) };
+    if (j.secretosLlamada !== 'inherit') for (const [k, v] of Object.entries(def.secretos)) if (v.requerido && !(k in propios)) return invalido(`Secret ${k} is required, but not provided while calling.`);
+    const inputs = { ...Object.fromEntries(Object.entries(def.entradas).map(([k, v]) => [k, v.defecto ?? (v.tipo === 'boolean' ? 'false' : '')])), ...dadas };
+    const ctxLlamado: Record<string, Valor> = { ...ctx, inputs, secrets: propios, github: { ...(ctx.github as Record<string, Valor>), workflow: llamado.nombre } };
+    // Los jobs del llamado, con nombres «llamador / llamado»; los que no necesitan a nadie heredan los needs del llamador
+    const nombreJ = j.nombre ?? j.id;
+    const jobs = llamado.jobs.map((s) => ({
+      ...s, id: `${j.id} / ${s.id}`, nombre: `${nombreJ} / ${s.nombre ?? s.id}`,
+      needs: s.needs.length ? s.needs.map((x) => `${j.id} / ${x}`) : [...j.needs],
+    }));
+    for (const s of enOrden(jobs)) if (!unJob(s, llamado, ctxLlamado, j.permisos ?? wf.permisos)) return false;
+    // Las salidas del workflow llamado salen de sus jobs
+    const jobsCtx: Record<string, Valor> = Object.fromEntries(llamado.jobs.map((s) => {
+      const hs = deJob(`${j.id} / ${s.id}`);
+      return [s.id, { result: resultado(hs), outputs: Object.assign({}, ...hs.map((h) => h.salidas ?? {})) }];
+    }));
+    if (Object.keys(def.salidas).length) {
+      ejecucion.salidasLlamadas = { ...(ejecucion.salidasLlamadas ?? {}), [j.id]: Object.fromEntries(Object.entries(def.salidas).map(([k, v]) => [k, interpolar(v, { contextos: { ...ctxLlamado, jobs: jobsCtx } })])) };
+    }
+    return true;
+  };
+
+  for (const j of enOrden(wf.jobs)) if (!unJob(j, wf, contextos)) break;
+  if (ejecucion.error) { ejecucion.estado = 'falla'; ejecucion.jobs = []; return ejecucion; }
   // En el orden del archivo, como los muestra GitHub
-  ejecucion.jobs = wf.jobs.flatMap((j) => hechos.filter((h) => h.id === j.id));
-  ejecucion.estado = ejecucion.jobs.some((j) => j.estado === 'falla') ? 'falla' : ejecucion.jobs.some((j) => j.estado === 'cancelado') ? 'cancelado' : 'ok';
+  ejecucion.jobs = wf.jobs.flatMap((j) => hechos.filter((h) => h.id === j.id || h.id.startsWith(`${j.id} / `)));
+  const estados = ejecucion.jobs.map((j) => j.estado);
+  ejecucion.estado = estados.includes('esperando') ? 'esperando' : estados.includes('falla') ? 'falla' : estados.includes('cancelado') ? 'cancelado' : 'ok';
   if (!ejecucion.resumen?.length) delete ejecucion.resumen;
   return ejecucion;
+}
+
+/**
+ * Review deployments: aprueba o rechaza los jobs que esperan en una ejecución, y la ejecución sigue.
+ * Devuelve el error, o null.
+ */
+export function revisarDespliegue(srv: Repo, e: Ejecucion, aprobar: boolean, revisor: string, quien: { repositorio: string; efectos?: Efectos }): string | null {
+  if (e.estado !== 'esperando') return `la ejecución #${e.n} no espera ninguna aprobación`;
+  const esperan = e.jobs.filter((j) => j.estado === 'esperando');
+  const permitido = esperan.every((j) => srv.entornos?.[j.entorno ?? '']?.revisores?.includes(revisor));
+  if (!permitido) return `${revisor} no es revisor de ${[...new Set(esperan.map((j) => j.entorno))].join(', ')}`;
+  const texto = srv.commits[e.commit]?.arbol[e.archivo];
+  const wf = texto === undefined ? null : leerWorkflow(texto, e.archivo).workflow;
+  if (!wf) return 'el workflow de esa ejecución ya no es válido';
+  const ids = esperan.map((j) => j.id);
+  ejecutarWorkflow(wf, e.archivo, srv, {
+    actor: e.actor ?? revisor, repositorio: quien.repositorio, evento: e.evento, rama: e.rama, commit: e.commit,
+    ...(e.pr ? { pr: e.pr } : {}), ...(e.accion ? { accion: e.accion } : {}), ...(e.entradas ? { entradas: e.entradas } : {}), ...(e.cron ? { cron: e.cron } : {}),
+    ...(e.ramaPr ? { ramaPr: e.ramaPr } : {}), ...(e.tag ? { esTag: true } : {}), ...(quien.efectos ? { efectos: quien.efectos } : {}),
+  }, e.n, e.numero, { ejecucion: e, aprobados: aprobar ? ids : [], rechazados: aprobar ? [] : ids, revisor });
+  return null;
 }
 
 /**
@@ -1119,7 +1438,7 @@ export function dispararWorkflows(srv: Repo, evento: string, rama: string, commi
       continue;
     }
     const d = workflow.on[evento];
-    if (!d || !corre(d, evento, rama, lasRutas, quien.accion)) continue;
+    if (!d || !corre(d, evento, rama, lasRutas, quien.accion, quien.esTag)) continue;
     // workflow_dispatch: valores por defecto de las entradas
     let entradas = quien.entradas;
     if (evento === 'workflow_dispatch' && d.entradas) {
@@ -1175,7 +1494,7 @@ export function workflowsDe(arbol: Archivos): { archivo: string; workflow: Workf
 
 /** El estado de los checks de un commit: falla si alguna ejecución suya falló */
 /** Los checks de un commit, uno por job (el de la última ejecución de cada workflow y evento), como en la pestaña Checks */
-export function checksDeCommit(srv: Repo, commit: string): { nombre: string; workflow: string; evento: string; estado: 'ok' | 'falla' | 'saltado' | 'cancelado'; segundos: number }[] {
+export function checksDeCommit(srv: Repo, commit: string): { nombre: string; workflow: string; evento: string; estado: EstadoJob; segundos: number }[] {
   const ultimas = new Map<string, Ejecucion>();
   for (const e of (srv.ejecuciones ?? []).filter((x) => x.commit === commit)) ultimas.set(`${e.archivo}|${e.evento}`, e);
   return [...ultimas.values()].flatMap((e) => e.jobs.map((j) => ({ nombre: j.nombre, workflow: e.workflow, evento: e.evento, estado: j.estado, segundos: j.segundos })));
@@ -1185,7 +1504,11 @@ export function checksDeCommit(srv: Repo, commit: string): { nombre: string; wor
 export function estadoCheck(srv: Repo, commit: string, nombre: string): 'ok' | 'falla' | 'saltado' | 'cancelado' | null {
   const suyos = checksDeCommit(srv, commit).filter((c) => c.nombre === nombre);
   if (!suyos.length) return null;
-  return suyos.find((c) => c.estado === 'falla' || c.estado === 'cancelado')?.estado ?? (suyos.some((c) => c.estado === 'ok') ? 'ok' : 'saltado');
+  const malo = suyos.find((c) => c.estado === 'falla' || c.estado === 'cancelado')?.estado as 'falla' | 'cancelado' | undefined;
+  if (malo) return malo;
+  // Un job que espera una aprobación todavía no informó su estado
+  if (suyos.some((c) => c.estado === 'esperando' || c.estado === 'pendiente')) return null;
+  return suyos.some((c) => c.estado === 'ok') ? 'ok' : 'saltado';
 }
 
 export function checksDe(srv: Repo, commit: string): 'ok' | 'falla' | null {
@@ -1194,7 +1517,14 @@ export function checksDe(srv: Repo, commit: string): 'ok' | 'falla' | null {
   // Por workflow, cuenta la última ejecución
   const ultimas = new Map<string, Ejecucion>();
   for (const e of suyas) ultimas.set(`${e.archivo}|${e.evento}`, e);
-  return [...ultimas.values()].some((e) => e.estado !== 'ok') ? 'falla' : 'ok';
+  const estados = [...ultimas.values()].map((e) => e.estado);
+  if (estados.some((x) => x === 'falla' || x === 'cancelado')) return 'falla';
+  return estados.includes('esperando') ? null : 'ok';
 }
 
 export { aTexto };
+
+/** Los problemas de un archivo del editor: un action.yml (acción composite) o un workflow */
+export function problemasDe(texto: string, archivo: string): ProblemaWorkflow[] {
+  return /(^|\/)action\.ya?ml$/.test(archivo) ? leerAccion(texto).problemas : leerWorkflow(texto, archivo).problemas;
+}

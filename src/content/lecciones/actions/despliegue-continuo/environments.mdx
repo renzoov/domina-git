@@ -1,0 +1,137 @@
+---
+titulo: 'Environments y aprobaciones'
+bloque: actions
+seccion: despliegue-continuo
+tema: environments
+minutos: 13
+resumen: 'Qué es un environment de GitHub (produccion, staging, github-pages), sus reglas de protección (revisores obligatorios, tiempo de espera, ramas permitidas), sus secrets propios y cómo un job espera la aprobación antes de publicar.'
+intro: 'Publicar todo lo que llega a <code>main</code> funciona para el recetario. Pero hay proyectos donde alguien tiene que decir «ahora sí» antes de publicar: una tienda que no quiere cambios en plena venta, o un equipo que publica los martes. Para eso están los <b>environments</b>: un lugar de destino con sus propias reglas.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El job <code>publicar</code> corre en el environment <code>produccion</code>, que pide la aprobación de Ana: la ejecución queda en <b>⏳ ESPERA APROBACIÓN</b>, con <code>revisar</code> listo y <code>publicar</code> quieto. Cuando Ana aprueba, sigue. En el segundo cambio, Ana rechaza y no se publica nada.'
+sintomas:
+  - sintoma: 'Mi workflow quedó en «Waiting» y nadie le avisa a nadie'
+    solucion: 'Espera la aprobación de un revisor del environment. GitHub le avisa a cada revisor; cualquiera de ellos entra a la ejecución y usa <b>Review deployments</b>. Si pasan 30 días sin respuesta, la ejecución falla sola.'
+  - sintoma: '«Branch "x" is not allowed to deploy to produccion due to environment protection rules»'
+    solucion: 'El environment solo acepta ciertas ramas (<b>Deployment branches and tags</b>). Publica desde una de ellas (normalmente <code>main</code>) o, si de verdad hace falta, agrega la rama en <b>Settings → Environments</b>.'
+  - sintoma: 'No me aparece la opción de revisores en mi environment'
+    solucion: 'En los planes Free, Pro y Team, los revisores obligatorios y el tiempo de espera solo funcionan en repositorios <b>públicos</b>.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conProduccion, PRODUCCION, PRODUCCION_INICIO, APROBAR, RECHAZAR, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-environments"
+  preparacion={conProduccion}
+  inicio="El recetario tiene un environment <code>produccion</code>: solo acepta <code>main</code>, pide la aprobación de Ana y guarda su propio <code>CLOUDFLARE_API_TOKEN</code>."
+  pasos={[
+    { cmd: `editor: .github/workflows/produccion.yml\n${PRODUCCION}`, texto: 'El workflow: <code>revisar</code> y después <code>publicar</code>, en el environment <code>produccion</code>.' },
+    { cmd: 'git add .github', texto: 'Ana lo agrega…' },
+    { cmd: 'git commit -m "Publica en producción con aprobación"', texto: '…y lo confirma.' },
+    { cmd: 'git push', texto: 'El CI pasa. <code>publicar</code> no arranca: espera que un revisor de <code>produccion</code> lo apruebe.' },
+    { cmd: 'gh run list', texto: 'Desde la terminal, la ejecución aparece en curso (<code>*</code>).' },
+    { cmd: APROBAR, texto: 'Ana entra a la ejecución, <b>Review deployments</b> → <b>Approve and deploy</b>. El job corre con el token del environment y publica.' },
+    { cmd: 'echo "<h1>Causa limeña</h1><p>Con palta.</p>" > causa.html', texto: 'Otro cambio…' },
+    { cmd: 'git commit -am "Agrega la palta a la causa"', texto: '…confirmado…' },
+    { cmd: 'git push', texto: '…y subido. Otra vez espera.' },
+    { cmd: RECHAZAR, texto: 'Esta vez Ana prefiere publicarlo mañana y lo <b>rechaza</b>. El job falla sin correr y producción sigue con la versión anterior.' },
+  ]}
+/>
+
+## Qué es un environment
+
+Un **environment** es un destino de despliegue con nombre: `produccion`, `staging`, `github-pages`. Se crean en **Settings → Environments** (o solos, la primera vez que un job los nombra). Un job entra en uno con `environment`:
+
+```yaml
+  publicar:
+    needs: revisar
+    runs-on: ubuntu-latest
+    environment:
+      name: produccion
+      url: ${{ steps.cf.outputs.deployment-url }}
+```
+
+Con eso, el job:
+
+- **Pasa por las reglas de protección** del environment antes de arrancar.
+- **Recibe los secrets y variables del environment**, que pisan a los del repositorio si se llaman igual.
+- **Deja registrado el despliegue**: qué commit está publicado en cada environment y en qué dirección (la `url`). Lo ves en la página del repositorio, bajo *Deployments*.
+
+El `github-pages` de la [primera lección](/actions/despliegue-continuo/github-pages) es un environment que GitHub crea solo, con una regla: solo la rama por defecto puede publicar.
+
+## Las reglas de protección
+
+<PantallaWeb
+  url="github.com/ana/recetario/settings/environments/1/edit"
+  titulo="Environments / produccion"
+  campos={[
+    { etiqueta: 'Required reviewers', tipo: 'casilla', marcado: true, clave: true, nota: 'Hasta 6 personas o equipos. Basta con que <b>uno</b> apruebe. Con <b>Prevent self-review</b>, quien disparó la ejecución no puede aprobarla.' },
+    { etiqueta: 'Wait timer', tipo: 'texto', valor: '0', nota: 'Minutos de espera antes de arrancar (hasta 43 200, 30 días). Sirve para tener tiempo de cancelar.' },
+    { etiqueta: 'Deployment branches and tags', tipo: 'texto', valor: 'Selected branches and tags: main', nota: 'Qué ramas o etiquetas pueden publicar aquí.' },
+    { etiqueta: 'Environment secrets', tipo: 'fila', nota: 'Los secrets que solo ven los jobs de este environment.' },
+  ]}
+  boton="Save protection rules"
+/>
+
+Mientras espera, la ejecución dice *Waiting for review: produccion needs approval to start deploying changes*. El revisor entra a la ejecución, pulsa **Review deployments**, marca el environment y elige **Approve and deploy** o **Reject**. Si nadie responde en 30 días, falla sola.
+
+<Nota tipo="cuidado" titulo="Plan y visibilidad">
+Con los planes Free, Pro y Team, los revisores obligatorios y el tiempo de espera solo funcionan en repositorios <b>públicos</b>. En un repositorio privado, esos planes permiten el environment y sus secrets, pero no esas reglas.
+</Nota>
+
+## Secrets del environment
+
+El token de producción no está en los secrets del repositorio: está en el environment `produccion`. Así:
+
+- Solo lo ve un job que corre en `produccion`, después de pasar sus reglas.
+- Un workflow cualquiera, o un PR que alguien modificó, no lo puede leer. Para hacerlo, tendría que entrar al environment, y entonces necesita la aprobación (y venir de `main`).
+
+Es la regla de los [permisos mínimos](/actions/datos-y-secretos/permisos), aplicada a los secrets: cada clave, solo donde hace falta.
+
+<Ejercicios>
+  <Opciones
+    id="act-env-espera"
+    pregunta="La ejecución de un push a main quedó «Waiting». El CI pasó. ¿Qué falta?"
+    opciones={['Que un revisor del environment apruebe el despliegue', 'Que alguien haga otro push', 'Que se libere un runner', 'Que pase la insignia del README']}
+    correcta={0}
+    explicacion="El job que publica entró en un environment con revisores obligatorios: espera hasta que uno apruebe."
+  />
+  <Opciones
+    id="act-env-secret"
+    pregunta="¿Qué gana el token de producción si se guarda en el environment <code>produccion</code> y no en el repositorio?"
+    opciones={['Solo lo recibe un job que entra en produccion, después de pasar sus reglas', 'Se cifra mejor', 'Se puede leer desde el log', 'Nada: es lo mismo']}
+    correcta={0}
+    explicacion="Un workflow cualquiera no lo ve. Para usarlo, hay que pasar por la aprobación y las ramas permitidas."
+  />
+  <Opciones
+    id="act-env-rama"
+    pregunta="Luis corre a mano el workflow de producción desde su rama <code>prueba</code>. ¿Qué pasa con el job <code>publicar</code>?"
+    opciones={['Falla sin correr: la rama no está permitida en el environment', 'Publica la rama de Luis en producción', 'Espera la aprobación de Luis', 'Publica, pero sin el token']}
+    correcta={0}
+    explicacion="Con <i>Deployment branches</i> en <code>main</code>, ninguna otra rama puede publicar ahí, ni siquiera con aprobación."
+  />
+  <MisionWorkflow
+    id="act-env-mision"
+    titulo="Publicar, pero con permiso"
+    enunciado="<p>El environment <code>produccion</code> ya existe: pide la aprobación de Ana y tiene el <code>CLOUDFLARE_API_TOKEN</code>, que no está en los secrets del repositorio. El job <code>publicar</code> todavía no entra en él, así que no recibe el token y falla.</p><ul><li>Haz que <code>publicar</code> corra en el environment <code>produccion</code>, con la <code>url</code> de la salida <code>deployment-url</code> del paso <code>cf</code>.</li></ul><p>Haz push y apruébalo.</p>"
+    preparacion={conProduccion}
+    archivo=".github/workflows/produccion.yml"
+    inicio={PRODUCCION_INICIO}
+    mensaje="Publica en producción con aprobación"
+    botones={[{ texto: 'Approve and deploy', cmd: APROBAR }]}
+    pulsar={['Approve and deploy']}
+    objetivos={[
+      { que: '<code>publicar</code> corre en el environment <code>produccion</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/produccion.yml', job: 'publicar', contiene: 'name: produccion' } },
+      { que: 'La ejecución esperó y, con la aprobación, publicó', comprobar: { tipo: 'ejecucion', evento: 'push', mensaje: 'Publica en producción', estado: 'ok', job: 'publicar', log: 'Deployment complete!' } },
+      { que: 'Producción tiene el despliegue, con su dirección', comprobar: { tipo: 'despliegue', entorno: 'produccion', estado: 'activo', url: 'recetario.pages.dev' } },
+    ]}
+    pista="Dentro de <code>publicar</code>, al nivel de <code>runs-on</code>: <code>environment:</code> y, más adentro, <code>name: produccion</code> y <code>url: $&#123;&#123; steps.cf.outputs.deployment-url &#125;&#125;</code>. Después del push, pulsa el botón."
+    solucion={PRODUCCION}
+    explicacion="El token de producción solo llega a un job que pasó la aprobación. Si alguien cambia el workflow en un PR, no lo ve."
+  />
+</Ejercicios>

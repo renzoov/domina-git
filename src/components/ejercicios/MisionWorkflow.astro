@@ -5,7 +5,7 @@
 import { ejecutar, repoVacio, type Repo } from '../../lib/motor/motor';
 import { subirArchivo } from '../../lib/motor/editor';
 import { evaluar, type Objetivo } from '../../lib/motor/objetivos';
-import { leerWorkflow } from '../../lib/motor/actions';
+import { problemasDe } from '../../lib/motor/actions';
 import { dibujarGithub, repoDeGithub } from '../../lib/visualizador/dibujar';
 import '../../styles/anden.css';
 import '../../styles/mision.css';
@@ -42,7 +42,7 @@ for (const linea of preparacion) {
   inicial = r.repo;
 }
 if (!repoDeGithub(inicial)) throw new Error(`Misión «${id}»: la preparación tiene que dejar el repositorio en GitHub`);
-const problemas = leerWorkflow(solucion, archivo).problemas;
+const problemas = problemasDe(solucion, archivo);
 if (problemas.length) throw new Error(`Misión «${id}»: la solución tiene errores: línea ${problemas[0].linea}: ${problemas[0].mensaje}`);
 const subida = subirArchivo(inicial, archivo, solucion, mensaje);
 if (subida.error) throw new Error(`Misión «${id}»: falló el push de la solución: ${subida.salida}`);

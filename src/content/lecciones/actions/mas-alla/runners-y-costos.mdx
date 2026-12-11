@@ -1,0 +1,106 @@
+---
+titulo: 'Runners: alojados, propios y cuánto cuestan'
+bloque: actions
+seccion: mas-alla
+tema: runners-y-costos
+minutos: 11
+resumen: 'Las máquinas que corren los jobs: los runners alojados por GitHub (Linux, Windows, macOS, y cuánto tienen), los runners propios y por qué no van en repositorios públicos, y cuánto cuesta Actions en 2026: gratis en repositorios públicos y, en privados, un monto incluido por plan y un precio por minuto.'
+intro: 'Cada <code>runs-on</code> pide una máquina. Hasta ahora fue siempre <code>ubuntu-latest</code>, prestada por GitHub y sin costo. Esta lección cierra la línea con las preguntas que llegan cuando un proyecto crece: ¿qué otras máquinas hay?, ¿puedo usar la mía?, ¿cuánto cuesta?'
+sintomas:
+  - sintoma: 'Mis workflows de un repositorio privado dejaron de correr a fin de mes'
+    solucion: 'Se terminó el monto incluido en tu plan y la cuenta no tiene un presupuesto para gastar de más. Revisa el uso en <b>Settings → Billing and licensing</b>. Vuelve a correr el mes siguiente, o agrega un método de pago y un presupuesto.'
+  - sintoma: 'Un job quedó «Queued» y nunca empieza'
+    solucion: 'Pide un runner que no existe o no está libre: una etiqueta mal escrita en <code>runs-on</code>, o un runner propio apagado. Revisa la etiqueta y, si es propio, que esté en línea en <b>Settings → Actions → Runners</b>.'
+---
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Runners alojados por GitHub
+
+Un **runner alojado** es una máquina virtual nueva para cada job: arranca limpia, corre los pasos y se borra. La eliges con `runs-on`:
+
+| `runs-on` | Sistema | En un repositorio público | En uno privado |
+| --- | --- | --- | --- |
+| `ubuntu-latest` | Ubuntu 24.04 | 4 CPU, 16 GB | 2 CPU, 8 GB |
+| `windows-latest` | Windows Server 2025 | 4 CPU, 16 GB | 2 CPU, 8 GB |
+| `macos-latest` | macOS 15 (Apple M1) | 3 CPU, 7 GB | 3 CPU, 7 GB |
+
+Las imágenes `-latest` cambian de versión con el tiempo: un día, `ubuntu-latest` pasa a la siguiente Ubuntu. Si un workflow necesita una versión fija, nómbrala (`ubuntu-24.04`). Los planes de pago ofrecen además **runners más grandes** (más CPU y memoria, o con GPU), que se cobran aparte.
+
+Todos traen mucho instalado: Git, Node, Python, la CLI de GitHub, Docker… Por eso `npm run build` funcionó sin instalar nada. La lista exacta está en la [documentación de cada imagen](https://github.com/actions/runner-images).
+
+## Runners propios
+
+Un **runner propio** (*self-hosted*) es una máquina tuya (una computadora, un servidor, una Raspberry Pi) con el programa del runner instalado. Se agrega en **Settings → Actions → Runners → New self-hosted runner**, que da los comandos para instalarlo, y se pide con sus etiquetas:
+
+```yaml
+    runs-on: [self-hosted, linux]
+```
+
+Sirven cuando hace falta algo que GitHub no tiene: un equipo especial, acceso a una red interna o máquinas más potentes por menos dinero. A cambio, son tu responsabilidad: actualizarlos, limpiarlos entre jobs, que estén encendidos.
+
+<Nota tipo="cuidado" titulo="Nunca en un repositorio público">
+En un repositorio público, cualquiera puede abrir un PR, y el CI corre su código. En un runner alojado, ese código corre en una máquina descartable. En un runner propio, corre <b>en tu máquina</b>, que no se borra después: puede dejar algo instalado, leer lo que encuentre o atacar tu red. La documentación de GitHub lo dice así: los runners propios casi nunca deberían usarse en repositorios públicos.
+</Nota>
+
+## Cuánto cuesta (2026)
+
+**En los repositorios públicos, los runners alojados estándar son gratis.** El recetario, este curso y la mayoría de los proyectos de código abierto no pagan nada.
+
+En los **privados**, cada plan incluye un monto por mes, y lo que se usa de más se cobra por minuto según la máquina:
+
+| Plan | Incluido por mes | Almacenamiento de artefactos |
+| --- | --- | --- |
+| Free | 12 USD (unos 2000 minutos de Linux) | 500 MB |
+| Pro | 18 USD | 1 GB |
+| Team | 18 USD | 2 GB |
+| Enterprise Cloud | 300 USD | 50 GB |
+
+| Runner estándar | Precio por minuto |
+| --- | --- |
+| Linux, 2 CPU | 0,006 USD |
+| Windows, 2 CPU | 0,010 USD |
+| macOS | 0,062 USD |
+
+GitHub bajó estos precios en enero de 2026 (hasta un 39 %, según la máquina). Un minuto de macOS cuesta diez veces uno de Linux: si un job no necesita macOS ni Windows, que corra en `ubuntu-latest`.
+
+Los **runners propios** no pagan minutos a GitHub. A fines de 2025, GitHub anunció un cargo por minuto para ellos y lo pospuso a los pocos días; si te importa, revisa la [página de precios](https://docs.github.com/en/billing/concepts/product-billing/github-actions) antes de decidir.
+
+<Nota titulo="Los precios cambian">
+Estos montos son los de diciembre de 2026. Antes de presupuestar, mira la página oficial de facturación de Actions.
+</Nota>
+
+## Gastar menos minutos
+
+Casi todo ya lo viste:
+
+- **Caché** de dependencias (`cache: npm`): `npm ci` no vuelve a bajar todo en cada ejecución. ([Artefactos y caché](/actions/datos-y-secretos/artefactos))
+- **`cancel-in-progress: true`** en el CI: si llega un commit nuevo, deja de revisar el viejo. ([Concurrencia](/actions/disparadores/concurrencia))
+- **Filtros de rutas**, donde no haya checks obligatorios. ([Filtros](/actions/disparadores/filtros))
+- **Matrices justas**: cada combinación es un job que se paga.
+- **`timeout-minutes`** en cada job: un job colgado corre hasta 6 horas si no le pones límite.
+
+<Ejercicios>
+  <Opciones
+    id="act-run-publico"
+    pregunta="El recetario es un repositorio público y su CI corre en <code>ubuntu-latest</code> unas 50 veces por día. ¿Cuánto paga Ana?"
+    opciones={['Nada: los runners estándar son gratis en repositorios públicos', '0,006 USD por minuto', 'Lo que pase de 2000 minutos al mes', '12 USD al mes']}
+    correcta={0}
+    explicacion="El monto incluido y el precio por minuto son para repositorios privados."
+  />
+  <Opciones
+    id="act-run-propio"
+    pregunta="¿Por qué no conviene un runner propio en un repositorio público?"
+    opciones={['Cualquiera puede abrir un PR y hacer correr su código en tu máquina, que no se borra después', 'Porque GitHub no los deja conectar', 'Porque son más lentos', 'Porque se cobran por minuto']}
+    correcta={0}
+    explicacion="Un runner alojado se borra después de cada job. El tuyo, no: lo que deje el código de un PR, queda."
+  />
+  <Opciones
+    id="act-run-costo"
+    pregunta="En un repositorio privado, un job tarda 10 minutos. ¿En qué runner sale más caro?"
+    opciones={['macos-latest', 'ubuntu-latest', 'windows-latest', 'Cuestan lo mismo']}
+    correcta={0}
+    explicacion="0,62 USD en macOS contra 0,06 USD en Linux: diez veces más."
+  />
+</Ejercicios>

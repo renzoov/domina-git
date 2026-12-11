@@ -178,8 +178,19 @@ export const BLOQUES: Bloque[] = [
         { slug: 'insignias', titulo: 'Insignias de estado' },
         { slug: 'ci-del-recetario', titulo: 'Proyecto: el CI de tu recetario' },
       ] },
-      { n: 20, slug: 'despliegue-continuo', titulo: 'Despliegue continuo', lecciones: [] },
-      { n: 21, slug: 'mas-alla', titulo: 'Más allá', opcional: true, lecciones: [] },
+      { n: 20, slug: 'despliegue-continuo', titulo: 'Despliegue continuo', lecciones: [
+        { slug: 'github-pages', titulo: 'Desplegar a GitHub Pages' },
+        { slug: 'cloudflare-pages', titulo: 'Desplegar a Cloudflare Pages' },
+        { slug: 'environments', titulo: 'Environments y aprobaciones' },
+        { slug: 'releases-automaticas', titulo: 'Releases automáticas' },
+        { slug: 'publicar-el-recetario', titulo: 'Proyecto: el recetario se publica solo' },
+      ] },
+      { n: 21, slug: 'mas-alla', titulo: 'Más allá', opcional: true, lecciones: [
+        { slug: 'acciones-propias', titulo: 'Acciones propias (composite)' },
+        { slug: 'workflows-reutilizables', titulo: 'Workflows reutilizables' },
+        { slug: 'seguridad', titulo: 'Seguridad: OIDC y pull_request_target' },
+        { slug: 'runners-y-costos', titulo: 'Runners: alojados, propios y cuánto cuestan' },
+      ] },
     ],
   },
 ];

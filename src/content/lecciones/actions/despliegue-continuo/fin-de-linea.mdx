@@ -1,0 +1,72 @@
+---
+titulo: 'Fin de línea: Despliegue continuo'
+bloque: actions
+seccion: despliegue-continuo
+tema: fin-de-linea
+reto: true
+minutos: 14
+resumen: 'Reto de la sección 20: un solo workflow que revisa cada PR y publica en GitHub Pages solo lo que llega a main después de pasar la revisión.'
+intro: 'Llegaste al final de la sección 20. Unas preguntas y una misión que junta la línea de Actions: revisar, armar y publicar, cada cosa a su tiempo.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conPages, LUIS_ENLACE_ROTO, LUIS_CORRIGE, FUSIONAR_1, RETO20_INICIO, RETO20_SOLUCION } from '../../../../data/actions-ejemplos';
+
+## Lo que pone a prueba
+
+- Publicar en GitHub Pages: permisos, artefacto y environment.
+- Encadenar jobs con `needs` e `if` para que solo se publique lo revisado.
+- Environments, releases y la diferencia entre entregar y desplegar.
+
+Para repasar: [GitHub Pages](/actions/despliegue-continuo/github-pages), [Environments](/actions/despliegue-continuo/environments) y [Releases automáticas](/actions/despliegue-continuo/releases-automaticas).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-cd-entrega"
+    pregunta="Un equipo publica solo cuando alguien sube una etiqueta <code>v*</code>, aunque <code>main</code> siempre está lista. ¿Qué practica?"
+    opciones={['Entrega continua: main siempre lista, y una persona decide cuándo publicar', 'Despliegue continuo: cada cambio se publica solo', 'Integración continua, nada más', 'Ninguna: publicar a mano no es CD']}
+    correcta={0}
+    explicacion="La diferencia está en quién aprieta el botón: con despliegue continuo, nadie."
+  />
+  <Opciones
+    id="reto-cd-pr"
+    pregunta="Un workflow corre en <code>pull_request</code> y en <code>push</code> a main. ¿Qué evita que el PR de Luis publique su versión en GitHub Pages?"
+    opciones={['El if: github.event_name == \'push\' en el job que publica (y la regla de github-pages, que solo acepta main)', 'Nada: los PR siempre publican', 'Que Luis no tiene permisos de escritura', 'Que los PR no corren jobs con needs']}
+    correcta={0}
+    explicacion="Sin el <code>if</code>, el job lo intentaría y el environment lo rechazaría: mejor que ni arranque."
+  />
+  <EscribeComando
+    id="reto-cd-tag"
+    enunciado="Escribe el comando que sube a <code>origin</code> la etiqueta <code>v2.0.0</code>, que ya creaste."
+    respuestas={['git push origin v2.0.0', 'git push origin tag v2.0.0', 'git push origin refs/tags/v2.0.0']}
+    alternativas={[{ respuesta: 'git push --tags', comentario: 'Funciona, pero sube todas las etiquetas que falten en GitHub: mejor nombrar la que quieres.' }, { respuesta: 'git push origin --tags', comentario: 'Funciona, pero sube todas las etiquetas que falten en GitHub: mejor nombrar la que quieres.' }]}
+    pista="Remoto y nombre, como una rama."
+    explicacion="Con el workflow de releases, ese push crea la release <code>v2.0.0</code>."
+  />
+  <MisionWorkflow
+    id="reto-cd-mision"
+    titulo="Revisar siempre, publicar solo main"
+    enunciado="<p>Pages ya está activado con GitHub Actions como fuente. Amplía el CI, sin crear otro archivo:</p><ul><li>que <code>revisar</code> siga corriendo en cada PR y en cada push a <code>main</code>;</li><li>un job <code>build</code> que necesite a <code>revisar</code>, corra <b>solo en los push</b>, arme <code>dist/</code> y lo suba con <code>upload-pages-artifact</code>;</li><li>un job <code>deploy</code> que necesite a <code>build</code> y lo publique en el environment <code>github-pages</code>;</li><li>los permisos que hacen falta.</li></ul><p>Haz push y pulsa los botones en orden.</p>"
+    preparacion={conPages}
+    archivo=".github/workflows/ci.yml"
+    inicio={RETO20_INICIO}
+    mensaje="Publica lo que pasa el CI"
+    botones={[
+      { texto: 'Luis abre un PR con un enlace roto', cmd: LUIS_ENLACE_ROTO },
+      { texto: 'Luis corrige el enlace', cmd: LUIS_CORRIGE },
+      { texto: 'Squash and merge', cmd: FUSIONAR_1 },
+    ]}
+    pulsar={['Luis abre un PR con un enlace roto', 'Luis corrige el enlace', 'Squash and merge']}
+    objetivos={[
+      { que: 'En el PR de Luis, <code>revisar</code> falló…', comprobar: { tipo: 'ejecucion', evento: 'pull_request', mensaje: 'Enlaza el lomo saltado', job: 'revisar', jobEstado: 'falla' } },
+      { que: '…y con la corrección, pasó sin publicar nada', comprobar: { tipo: 'ejecucion', evento: 'pull_request', mensaje: 'Corrige el enlace', job: 'build', jobEstado: 'saltado' } },
+      { que: 'Se publicó dos veces: tu push y la fusión', comprobar: { tipo: 'despliegue', entorno: 'github-pages', estado: 'activo', total: 2, mensaje: 'Agrega el lomo saltado' } },
+      { que: 'El sitio publicado tiene el lomo saltado', comprobar: { tipo: 'pages', publicado: ['index.html', 'lomo.html'] } },
+    ]}
+    pista="<code>build</code>: <code>needs: revisar</code> y <code>if: github.event_name == 'push'</code>. <code>deploy</code>: <code>needs: build</code> y <code>environment:</code> con <code>name: github-pages</code>. Arriba de <code>jobs</code>: <code>permissions</code> con <code>contents: read</code>, <code>pages: write</code> e <code>id-token: write</code>. Como <code>deploy</code> necesita a <code>build</code>, en los PR también se salta."
+    solucion={RETO20_SOLUCION}
+    explicacion="Un solo workflow, tres jobs: en un PR, revisa; en <code>main</code>, revisa y publica. Si la revisión falla, no se publica nada, nunca."
+  />
+</Ejercicios>

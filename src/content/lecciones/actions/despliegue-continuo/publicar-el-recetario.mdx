@@ -1,0 +1,243 @@
+---
+titulo: 'Proyecto: el recetario se publica solo'
+bloque: actions
+seccion: despliegue-continuo
+tema: publicar-el-recetario
+minutos: 25
+resumen: 'El proyecto del curso, en tu propio GitHub: publicar el recetario en GitHub Pages con un workflow que corre en cada cambio de main, poner la dirección en el repositorio y crear las releases solas al subir una etiqueta.'
+intro: 'Tu recetario tiene CI: cada PR se revisa y nada en rojo llega a <code>main</code>. Falta el último tramo de la línea. Al terminar esta lección, va a estar en internet, en tu propia dirección, y cada cambio que fusiones se va a publicar solo, un minuto después.'
+comandos:
+  - comando: gh repo edit --homepage URL
+    que: 'Pone una dirección en el «About» del repositorio (la que aparece arriba a la derecha).'
+sintomas:
+  - sintoma: 'El workflow Publicar no aparece en mi PR'
+    solucion: 'Es lo esperado: solo corre con los push a <code>main</code> (y a mano). En el PR corre el CI. Publicar arranca cuando fusionas.'
+  - sintoma: 'La dirección de mi sitio da 404 justo después de publicar'
+    solucion: 'Espera un minuto y recarga: Pages tarda un poco en servir la primera versión. Si sigue en 404, revisa que el artefacto tenga <code>index.html</code> en su raíz (el <code>path</code> es <code>dist/</code>).'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Antes de empezar
+
+- Tu recetario con el CI de la [sección 19](/actions/integracion-continua/ci-del-recetario): el workflow, el `package.json` y el ruleset que exige `revisar`.
+- El repositorio tiene que ser **público**: con una cuenta gratuita, Pages solo publica repositorios públicos. Si es privado, cámbialo en **Settings → General → Danger Zone → Change visibility** (antes, revisa que no tenga nada que no quieras mostrar).
+- `gh` con tu sesión iniciada (`gh auth status`).
+
+## 1. Activar Pages
+
+En tu repositorio, **Settings → Pages**:
+
+<PantallaWeb
+  url="github.com/tu-usuario/recetario/settings/pages"
+  titulo="GitHub Pages"
+  campos={[
+    { etiqueta: 'Build and deployment · Source', tipo: 'texto', valor: 'GitHub Actions', clave: true, nota: 'No hace falta guardar: se aplica al elegirlo. GitHub crea el environment <code>github-pages</code>.' },
+  ]}
+/>
+
+Si ya lo habías publicado desde una rama, como en la [sección 15](/github/a-fondo/github-pages), solo cambia la fuente: la dirección sigue siendo la misma.
+
+## 2. Los dos workflows
+
+Todo en una rama, como siempre:
+
+<Terminal codigo={`
+$ git switch main
+$ git pull
+$ git switch -c publicar
+Switched to a new branch 'publicar'
+$ code .github/workflows/publicar.yml
+`} />
+
+El de la lección [Desplegar a GitHub Pages](/actions/despliegue-continuo/github-pages):
+
+```yaml
+name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Armar el sitio
+        run: mkdir -p dist && cp *.html dist/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+```
+
+<Nota titulo="Si tu recetario tiene más que HTML">
+<code>cp *.html dist/</code> copia solo las páginas. Si agregaste una hoja de estilos o una carpeta de fotos, cópialas también: <code>cp -r *.html *.css fotos dist/</code>. El comando corre en el runner, que es Linux: funciona igual aunque tú uses Windows.
+</Nota>
+
+Y el de [Releases automáticas](/actions/despliegue-continuo/releases-automaticas), en `.github/workflows/release.yml`:
+
+```yaml
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Crear la release
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
+
+## 3. Commit, PR y fusión
+
+<Terminal codigo={`
+$ git add .github
+$ git status --short
+A  .github/workflows/publicar.yml
+A  .github/workflows/release.yml
+$ git commit -m "Publica el recetario en GitHub Pages y crea las releases solas"
+$ git push -u origin publicar
+$ gh pr create --fill
+$ gh pr checks --watch
+`} />
+
+En el PR corre solo el CI: los dos workflows nuevos esperan su evento (un push a `main`, una etiqueta). Cuando `revisar` esté en verde:
+
+<Terminal codigo={`
+$ gh pr merge --squash --delete-branch
+$ gh run watch
+`} />
+
+La fusión es un push a `main`: arrancan el CI y **Publicar**. Con `gh run watch`, elige la ejecución de Publicar y síguela: `build`, después `deploy`.
+
+## 4. Visita tu sitio
+
+Cuando `deploy` termine, tu recetario está en:
+
+```text
+https://tu-usuario.github.io/recetario/
+```
+
+Ábrelo en el navegador (y en el celular). Esa dirección también aparece en la ejecución, bajo el job `deploy`, y en **Settings → Pages**.
+
+Ponla en el repositorio, para que quien lo visite la encuentre:
+
+<Terminal codigo={`
+$ gh repo edit --homepage "https://tu-usuario.github.io/recetario/"
+✓ Edited repository tu-usuario/recetario
+`} />
+
+Aparece arriba a la derecha, en el **About** del repositorio.
+
+## 5. Compruébalo
+
+Un cambio de verdad, de punta a punta:
+
+<Terminal codigo={`
+$ git switch main
+$ git pull
+$ git switch -c postre
+$ code suspiro.html
+# una receta nueva, y su enlace en index.html
+$ git add .
+$ git commit -m "Agrega el suspiro a la limeña"
+$ git push -u origin postre
+$ gh pr create --fill
+$ gh pr checks --watch
+$ gh pr merge --squash --delete-branch
+`} />
+
+Un minuto después de fusionar, el suspiro está en tu sitio. No subiste ningún archivo a ningún servidor: fusionaste un PR.
+
+## 6. La primera release automática
+
+Con el recetario publicado, es buen momento para una versión. Mira cuál fue la última:
+
+<Terminal codigo={`
+$ gh release list
+`} />
+
+Si no tienes ninguna, usa `v1.0.0`. Si ya tienes, la siguiente (después de `v1.0`, por ejemplo, `v1.1.0`):
+
+<Terminal codigo={`
+$ git switch main
+$ git pull
+$ git tag v1.0.0
+$ git push origin v1.0.0
+To github.com:tu-usuario/recetario.git
+ * [new tag]         v1.0.0 -> v1.0.0
+$ gh run watch
+$ gh release view v1.0.0
+`} />
+
+La release tiene las notas generadas: los PR que fusionaste desde la anterior, entre ellos el del suspiro.
+
+<Nota titulo="Si quieres aprobar cada publicación">
+En <b>Settings → Environments → github-pages</b> puedes agregarte como <b>Required reviewer</b>: cada publicación va a esperar tu aprobación, con un aviso por correo. Para un recetario personal es de más, pero así se trabaja en muchos equipos.
+</Nota>
+
+<Nota titulo="La línea completa">
+Tu recetario recorrió el curso entero:
+<ul>
+<li><b>Git</b>: commits, ramas y una historia que se puede leer y deshacer.</li>
+<li><b>GitHub</b>: un remoto, PR con revisión, un ruleset que cuida <code>main</code>.</li>
+<li><b>Actions</b>: cada PR se revisa solo, cada cambio en <code>main</code> se publica solo, y cada etiqueta es una release.</li>
+</ul>
+Lo que sigue es tuyo: más recetas, un diseño propio, otra persona que colabore. La <a href="/actions/mas-alla/acciones-propias">sección 21</a>, opcional, muestra cómo crecen los workflows cuando el proyecto crece.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-proy20-publico"
+    pregunta="Con una cuenta gratuita, ¿qué tiene que cumplir el repositorio para publicarlo en GitHub Pages?"
+    opciones={['Ser público', 'Tener una release', 'Tener al menos 10 commits', 'Tener un dominio propio']}
+    correcta={0}
+    explicacion="Con el plan gratuito, Pages solo publica repositorios públicos. El sitio siempre es público."
+  />
+  <Opciones
+    id="act-proy20-pr"
+    pregunta="Abriste el PR con los dos workflows y solo corrió el CI. ¿Está mal?"
+    opciones={['No: Publicar espera un push a main y Release, una etiqueta', 'Sí: los workflows nuevos tienen que correr en su PR', 'Sí: falta activar Actions', 'No, pero hay que correrlos a mano antes de fusionar']}
+    correcta={0}
+    explicacion="Cada workflow reacciona a su evento. El PR no es ninguno de los dos."
+  />
+  <Opciones
+    id="act-proy20-flujo"
+    pregunta="Desde ahora, ¿cómo llega una receta nueva al sitio publicado?"
+    opciones={['Una rama, un PR que pasa el CI y la fusión: Publicar hace el resto', 'Subiendo el archivo en Settings → Pages', 'Con git push a la rama gh-pages', 'Creando una release']}
+    correcta={0}
+    explicacion="Fusionar es publicar. Y como el ruleset exige el CI, solo se publica lo que pasó la revisión."
+  />
+</Ejercicios>

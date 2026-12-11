@@ -1,0 +1,145 @@
+---
+titulo: 'Acciones propias (composite)'
+bloque: actions
+seccion: mas-alla
+tema: acciones-propias
+minutos: 13
+resumen: 'Cómo juntar pasos que se repiten en una acción propia de tipo composite: el archivo action.yml, sus inputs y outputs, el shell obligatorio en cada run y cómo usarla desde un workflow con uses: ./ruta (después del checkout).'
+intro: 'El CI del recetario tiene dos jobs, y los dos empiezan igual: checkout, instalar Node, <code>npm ci</code>. Si mañana cambia la versión de Node, hay que cambiarla en dos lugares (y acordarse). Como con las funciones en un programa, lo que se repite se junta en un lugar: una <b>acción propia</b>.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El primer push del CI nuevo falla: usa una acción que todavía no existe en el repositorio. Mira el mensaje. Con el <code>action.yml</code> subido, los dos jobs pasan; abre el log de <code>enlaces</code>: los pasos de la acción aparecen dentro del paso que la usa, con Node 24.'
+sintomas:
+  - sintoma: '«Can''t find ''action.yml'', ''action.yaml'' or ''Dockerfile''» al usar mi acción'
+    solucion: 'O falta el checkout antes (la acción vive en el repositorio, y sin checkout el runner no lo tiene), o la ruta del <code>uses</code> no coincide con la carpeta. La ruta empieza con <code>./</code> y apunta a la carpeta, no al archivo.'
+  - sintoma: '«Required property is missing: shell»'
+    solucion: 'En una acción composite, cada paso con <code>run</code> tiene que decir su <code>shell</code> (normalmente <code>shell: bash</code>). En un workflow no hace falta; en un <code>action.yml</code>, sí.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { conCi, CI_REPETIDO, CI_CON_ACCION, ACCION_PREPARAR, ACCION_INICIO, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-composite"
+  preparacion={[...conCi, ...subirWorkflow('ci.yml', CI_REPETIDO, 'Separa el CI en lint y enlaces')]}
+  inicio="El CI tiene dos jobs, <code>lint</code> y <code>enlaces</code>, y los dos repiten la misma preparación."
+  pasos={[
+    { cmd: `editor: .github/workflows/ci.yml\n${CI_CON_ACCION}`, texto: 'Ana cambia el CI: cada job usa <code>./.github/actions/preparar</code>. <code>enlaces</code> le pide Node 24.' },
+    { cmd: 'git commit -am "Usa la acción preparar"', texto: 'Lo confirma…' },
+    { cmd: 'git push', texto: '…y lo sube. Los dos jobs fallan: la acción <code>preparar</code> todavía no existe.' },
+    { cmd: `editor: .github/actions/preparar/action.yml\n${ACCION_PREPARAR}`, texto: 'Ana escribe la acción: una entrada, <code>node-version</code>, y dos pasos.' },
+    { cmd: 'git add .github', texto: 'La agrega…' },
+    { cmd: 'git commit -m "Agrega la acción preparar"', texto: '…la confirma…' },
+    { cmd: 'git push', texto: '…y ahora el CI pasa. Cada job prepara su entorno con un solo paso.' },
+  ]}
+/>
+
+## Una acción composite
+
+Una acción **composite** es una lista de pasos con nombre propio, guardada en un archivo `action.yml`. Para una acción que solo usa este repositorio, la convención es una carpeta dentro de `.github/actions/`:
+
+```text
+.github/
+├── actions/
+│   └── preparar/
+│       └── action.yml
+└── workflows/
+    └── ci.yml
+```
+
+```yaml
+name: Preparar el recetario
+description: Instala Node y las dependencias del recetario
+inputs:
+  node-version:
+    description: La versión de Node
+    default: '22'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+    - run: npm ci
+      shell: bash
+```
+
+- **`inputs`**: lo que recibe, con su valor por defecto. Adentro se lee con `${{ inputs.node-version }}`.
+- **`runs.using: composite`**: es una lista de pasos (hay acciones de JavaScript y de Docker, para otra clase de trabajo).
+- **`steps`**: como los de un job, con una diferencia: cada `run` lleva **`shell`**.
+
+Para usarla, el `uses` apunta a la carpeta, con `./`:
+
+```yaml
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/preparar
+        with:
+          node-version: 24
+```
+
+<Nota tipo="cuidado" titulo="Primero el checkout">
+Una acción con <code>./</code> vive en tu repositorio, y el runner empieza vacío: sin <code>actions/checkout</code> antes, no la encuentra. El mensaje lo sugiere: <i>Did you forget to run actions/checkout before running your local action?</i>
+</Nota>
+
+## Salidas
+
+Una acción también puede devolver valores, como un paso cualquiera. En el `action.yml`, cada salida dice de qué paso sale:
+
+```yaml
+outputs:
+  version:
+    description: La versión de Node instalada
+    value: ${{ steps.node.outputs.node-version }}
+```
+
+Y en el workflow se lee con el `id` del paso que usó la acción: `${{ steps.preparar.outputs.version }}`.
+
+## Compartirla con otros repositorios
+
+Si la acción sirve en varios proyectos, va en un repositorio propio, con el `action.yml` en la raíz, y se usa como cualquier acción del Marketplace: `tu-usuario/preparar-recetario@v1`, con etiquetas para sus versiones. Para un solo proyecto, la carpeta `.github/actions/` alcanza.
+
+<Ejercicios>
+  <Opciones
+    id="act-comp-shell"
+    pregunta="Tu <code>action.yml</code> tiene un paso <code>- run: npm ci</code> y GitHub dice <i>Required property is missing: shell</i>. ¿Qué falta?"
+    opciones={['shell: bash en ese paso: en una acción composite, cada run lo lleva', 'Un checkout dentro de la acción', 'El permiso contents: read', 'Que la acción esté en el Marketplace']}
+    correcta={0}
+    explicacion="En un workflow, el shell tiene un valor por defecto; en una acción composite, hay que decirlo."
+  />
+  <Opciones
+    id="act-comp-checkout"
+    pregunta="Un job empieza con <code>- uses: ./.github/actions/preparar</code> y falla: no encuentra el <code>action.yml</code>, que sí está en el repositorio. ¿Por qué?"
+    opciones={['Falta actions/checkout antes: sin él, el runner no tiene los archivos del repositorio', 'Las acciones propias solo funcionan en main', 'La carpeta tiene que llamarse actions, sin .github', 'Hay que publicarla en el Marketplace']}
+    correcta={0}
+    explicacion="El runner empieza vacío. La acción es un archivo más del repositorio: primero hay que bajarlo."
+  />
+  <Opciones
+    id="act-comp-input"
+    pregunta="¿Cómo se lee la entrada <code>node-version</code> dentro del <code>action.yml</code>?"
+    opciones={['${{ inputs.node-version }}', '${{ with.node-version }}', '$NODE_VERSION', '${{ env.node-version }}']}
+    correcta={0}
+    explicacion="Igual que las entradas de <code>workflow_dispatch</code>: en el contexto <code>inputs</code>."
+  />
+  <MisionWorkflow
+    id="act-comp-mision"
+    titulo="Escribir la acción preparar"
+    enunciado="<p>El CI ya usa <code>./.github/actions/preparar</code> en sus dos jobs (y <code>enlaces</code> le pide Node 24), pero la acción no existe y el CI falla. Escríbela:</p><ul><li>composite, con la entrada <code>node-version</code> (por defecto <code>'22'</code>);</li><li>un paso que instale Node con <code>actions/setup-node@v5</code>, en la versión de la entrada;</li><li>un paso que corra <code>npm ci</code>.</li></ul><p>Haz push: los dos jobs tienen que pasar.</p>"
+    preparacion={[...conCi, ...subirWorkflow('ci.yml', CI_CON_ACCION, 'Usa la acción preparar')]}
+    archivo=".github/actions/preparar/action.yml"
+    inicio={ACCION_INICIO}
+    mensaje="Agrega la acción preparar"
+    objetivos={[
+      { que: 'El CI pasó con la acción', comprobar: { tipo: 'ejecucion', evento: 'push', mensaje: 'Agrega la acción preparar', estado: 'ok' } },
+      { que: '<code>lint</code> usó Node 22, el valor por defecto…', comprobar: { tipo: 'ejecucion', evento: 'push', mensaje: 'Agrega la acción preparar', job: 'lint', log: 'node: v22' } },
+      { que: '…<code>enlaces</code>, Node 24…', comprobar: { tipo: 'ejecucion', evento: 'push', mensaje: 'Agrega la acción preparar', job: 'enlaces', log: 'node: v24' } },
+      { que: '…y los dos instalaron las dependencias', comprobar: { tipo: 'ejecucion', evento: 'push', mensaje: 'Agrega la acción preparar', log: 'found 0 vulnerabilities' } },
+    ]}
+    pista="Debajo de lo que ya está: <code>runs:</code> con <code>using: composite</code> y <code>steps:</code>. Primer paso: <code>- uses: actions/setup-node@v5</code> con <code>with:</code> y <code>node-version: $&#123;&#123; inputs.node-version &#125;&#125;</code>. Segundo: <code>- run: npm ci</code> y, debajo, <code>shell: bash</code>."
+    solucion={ACCION_PREPARAR}
+    explicacion="Ahora la preparación vive en un solo lugar. Cambiar la versión por defecto de Node es cambiar una línea del <code>action.yml</code>."
+  />
+</Ejercicios>
