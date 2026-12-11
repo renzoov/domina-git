@@ -14,7 +14,7 @@
 | **534 ejercicios** | 346 de opciones, 100 de escribir el comando y 88 misiones (27 de ellas con un editor de workflows) |
 | **98 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
 | **7 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
-| **136 términos** | en un glosario enlazado desde las lecciones |
+| **139 términos** | en un glosario enlazado desde las lecciones |
 
 ## Qué lo hace distinto
 
