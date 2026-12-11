@@ -38,7 +38,7 @@ Al compilar, cada misión se resuelve con su solución oficial, y la compilació
 
 ![Misión «Una rama de ida y vuelta»: los objetivos arriba, dos cumplidos; el andén con main y la rama postres; y la terminal con los comandos ejecutados](docs/capturas/mision.webp)
 
-### Escenarios para tu terminal de verdad
+### Escenarios: problemas reales, fuera del navegador
 
 El andén es para aprender; los escenarios, para practicar de verdad. En [`/escenarios`](https://domina-git.pages.dev/escenarios) hay dieciséis problemas ya preparados, uno por sección, con el mismo tema de la sección pero un caso distinto al de sus lecciones. Son de dos clases. **Sin cuenta** (los diez de Git y de parte de GitHub): descargas el zip, lo resuelves en tu terminal y `bash ../comprobar.sh` te dice si lo lograste, con pistas si algo falta; los de GitHub traen un «GitHub de práctica» dentro del zip (un repositorio *bare* como `origin`, a veces con un *hook* que imita un ruleset), así que funcionan sin internet. **En tu GitHub** (los seis de Issues y de Actions): `bash preparar.sh` crea un repositorio público en tu cuenta con `gh`, lo resuelves de verdad (workflows que fallan, un ruleset, GitHub Pages…) y el comprobador le pregunta a GitHub con `gh`.
 
