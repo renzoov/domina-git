@@ -14,6 +14,8 @@ export interface Escenario {
   tipo?: 'descarga';
   /** Trae un «GitHub de práctica» (github/recetario.git) como origin */
   conGithub?: boolean;
+  /** 'github': se resuelve en la cuenta de GitHub del alumno (preparar.sh + gh); si no, todo va en el zip */
+  modo?: 'github';
 }
 
 const guiones = import.meta.glob<{ datos: Omit<Escenario, 'slug' | 'zip'> }>('../../escenarios/*/guion.mjs', { eager: true });
@@ -34,3 +36,5 @@ export const descarga = (slug: string) => {
 };
 
 export const escenarioDeSeccion = (n: number) => ESCENARIOS.find((e) => e.seccion === n);
+/** Los escenarios de una línea (git, github o actions), por el número de sus secciones */
+export const escenariosDeLinea = (b: { secciones: { n: number }[] }) => ESCENARIOS.filter((e) => b.secciones.some((s) => s.n === e.seccion));

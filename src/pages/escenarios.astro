@@ -3,7 +3,7 @@
 import Base from '../layouts/Base.astro';
 import MenuLinea from '../components/MenuLinea.astro';
 import { BLOQUES, bloque, ruta, SLUG_RETO } from '../data/temario';
-import { ESCENARIOS } from '../data/escenarios';
+import { ESCENARIOS, escenariosDeLinea } from '../data/escenarios';
 import '../styles/apoyo.css';
 
 const b = bloque('git')!;
@@ -13,53 +13,82 @@ const b = bloque('git')!;
   <main id="contenido" class="apoyo" tabindex="-1" data-pagefind-body data-pagefind-meta="seccion:Apoyo">
     <p class="apoyo-kicker">Apoyo</p>
     <h1 data-pagefind-meta="title">Escenarios</h1>
-    <p class="apoyo-lead">El andén es para aprender; tu terminal, para practicar de verdad. Cada escenario es un repositorio con un problema ya preparado: lo descargas, lo resuelves con Git en tu computadora y un comprobador te dice si lo lograste, con pistas si algo falta.</p>
+    <p class="apoyo-lead">El andén es para aprender; los escenarios, para practicar de verdad. Cada uno es un problema ya preparado, con el mismo tema de su sección pero un caso distinto al de sus lecciones. Lo resuelves con Git y GitHub reales, y un comprobador te dice si lo lograste, con pistas si algo falta. Hay {ESCENARIOS.length}, de dos clases:</p>
 
-    <ol class="pasos">
-      <li><b>Descarga</b> el zip y descomprímelo donde quieras.</li>
-      <li><b>Abre una terminal</b> en esa carpeta (en Windows, Git Bash) y entra al repositorio: <code>cd recetario</code>.</li>
-      <li><b>Resuélvelo</b> con los comandos que quieras. La misión también está en <code>LEEME.txt</code>.</li>
-      <li><b>Comprueba</b> con <code>bash ../comprobar.sh</code>, las veces que quieras: solo mira, no cambia nada.</li>
-    </ol>
-
-    <div class="escenarios">
-      {ESCENARIOS.map((e) => {
-        const linea = BLOQUES.find((x) => x.secciones.some((y) => y.n === e.seccion))!;
-        const s = linea.secciones.find((x) => x.n === e.seccion)!;
-        return (
-          <article class="escenario" id={e.slug} aria-labelledby={`t-${e.slug}`}>
-            <p class="e-meta"><span>Sección {e.seccion} · {e.seccionTitulo}</span><span class:list={['nivel', e.nivel.toLowerCase()]}>{e.nivel}</span></p>
-            <h2 id={`t-${e.slug}`}>{e.titulo}</h2>
-            <p class="e-resumen">{e.resumen}</p>
-            <details>
-              <summary>Ver la misión</summary>
-              <p>{e.mision}</p>
-            </details>
-            <div class="e-acciones">
-              <a class="descargar" href={e.zip} download>Descargar zip<span class="solo-lector"> de «{e.titulo}»</span></a>
-              <a class="apoyo-ir" href={ruta(linea.slug, s.slug, SLUG_RETO)}>El reto de la sección →</a>
-            </div>
-          </article>
-        );
-      })}
+    <div class="modos">
+      <section class="modo" aria-labelledby="modo-local">
+        <h2 id="modo-local"><span class="m-marca">Sin cuenta</span> Todo en el zip</h2>
+        <ol>
+          <li><b>Descarga</b> el zip y descomprímelo donde quieras.</li>
+          <li><b>Abre una terminal</b> en esa carpeta (en Windows, Git Bash) y entra: <code>cd recetario</code>.</li>
+          <li><b>Resuélvelo</b> con los comandos que quieras. La misión también está en <code>LEEME.txt</code>.</li>
+          <li><b>Comprueba</b> con <code>bash ../comprobar.sh</code>: solo mira, no cambia nada.</li>
+        </ol>
+        <p>Los de GitHub traen un <b>GitHub de práctica</b> dentro del zip: funciona sin internet, y a veces imita las reglas de un ruleset.</p>
+      </section>
+      <section class="modo gh" aria-labelledby="modo-gh">
+        <h2 id="modo-gh"><span class="m-marca">En tu GitHub</span> En tu cuenta, de verdad</h2>
+        <ol>
+          <li><b>Necesitas</b> internet, tu cuenta y <code>gh</code> con la sesión iniciada (<code>gh auth status</code>).</li>
+          <li><b>Descarga</b> el zip y, en esa carpeta, prepara el escenario: <code>bash preparar.sh</code>. Crea un repositorio público en tu cuenta.</li>
+          <li><b>Resuélvelo</b> en <code>recetario</code> con git, gh y la web de GitHub.</li>
+          <li><b>Comprueba</b> con <code>bash ../comprobar.sh</code>, que le pregunta a GitHub. Al terminar, borra el repositorio (los pasos están en <code>LEEME.txt</code>).</li>
+        </ol>
+      </section>
     </div>
 
-    <p class="nota">Si te equivocas sin remedio, vuelve a descomprimir el zip: el repositorio empieza siempre igual. ¿Se te ocurre un escenario que valga la pena? Propónmelo en GitHub.</p>
+    {BLOQUES.filter((b) => escenariosDeLinea(b).length).map((linea) => (
+      <section class="linea-esc" id={`linea-${linea.slug}`} aria-labelledby={`t-linea-${linea.slug}`} style={`--color:${linea.color}`}>
+        <h2 class="linea-t" id={`t-linea-${linea.slug}`}>Línea {linea.titulo}</h2>
+        <div class="escenarios">
+          {escenariosDeLinea(linea).map((e) => {
+            const s = linea.secciones.find((x) => x.n === e.seccion)!;
+            return (
+              <article class="escenario" id={e.slug} aria-labelledby={`t-${e.slug}`}>
+                <p class="e-meta"><span>Sección {e.seccion} · {e.seccionTitulo}</span><span class:list={['nivel', e.nivel.toLowerCase()]}>{e.nivel}</span></p>
+                <h3 id={`t-${e.slug}`}>{e.titulo}</h3>
+                <p class:list={['e-modo', { gh: e.modo === 'github' }]}>{e.modo === 'github' ? 'En tu GitHub' : 'Sin cuenta'}</p>
+                <p class="e-resumen">{e.resumen}</p>
+                <details>
+                  <summary>Ver la misión</summary>
+                  <p>{e.mision}</p>
+                </details>
+                <div class="e-acciones">
+                  <a class="descargar" href={e.zip} download>Descargar zip<span class="solo-lector"> de «{e.titulo}»</span></a>
+                  <a class="apoyo-ir" href={ruta(linea.slug, s.slug, SLUG_RETO)}>El reto de la sección →</a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    ))}
+
+    <p class="nota">Si te equivocas sin remedio, vuelve a descomprimir el zip: el repositorio empieza siempre igual (en los de tu GitHub, borra antes el repositorio de tu cuenta). ¿Se te ocurre un escenario que valga la pena? Propónmelo en GitHub.</p>
   </main>
 </Base>
 
 <style>
-  .pasos { margin: 24px 0 0; padding: 14px 18px 14px 40px; max-width: 72ch; background: rgba(91, 157, 255, .08); border: 1px solid rgba(91, 157, 255, .35); border-radius: 10px; color: var(--cuerpo); display: grid; gap: 6px; }
-  .pasos b { color: var(--texto); }
-  .escenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; margin-top: 30px; }
+  .modos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; margin-top: 24px; max-width: 1100px; }
+  .modo { padding: 16px 20px; border-radius: 12px; background: rgba(180, 140, 240, .08); border: 1px solid rgba(180, 140, 240, .4); color: var(--cuerpo); }
+  .modo h2 { margin: 0; font-size: 26px; color: var(--texto); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .modo ol { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 6px; }
+  .modo b { color: var(--texto); }
+  .modo p { margin: 10px 0 0; font-size: 14px; }
+  .m-marca, .e-modo { display: inline-block; padding: 2px 8px; border-radius: 4px; font: 400 17px/1.1 var(--pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--hondo); background: var(--linea-4); }
+  .gh .m-marca, .e-modo.gh { background: var(--rama); }
+  .e-modo { align-self: flex-start; margin: 0; }
+  .linea-esc { margin-top: 40px; }
+  .linea-t { margin: 0; font-size: 34px; color: var(--color); }
+  .escenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; margin-top: 16px; }
   .escenario { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: 12px; background: rgba(29, 31, 35, .78); border: 1px solid var(--borde-2); }
-  .escenario:target { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
+  .escenario:target { border-color: var(--linea-4); box-shadow: 0 0 0 1px var(--linea-4); }
   .e-meta { display: flex; justify-content: space-between; gap: 10px; margin: 0; font: 400 17px/1.1 var(--pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); }
   .nivel { padding: 2px 7px; border-radius: 4px; border: 1px solid currentColor; }
   .nivel.fácil { color: var(--linea-3); }
   .nivel.medio { color: var(--main); }
   .nivel.difícil { color: #FF8A87; }
-  .escenario h2 { margin: 0; font-size: 30px; color: var(--texto); }
+  .escenario h3 { margin: 0; font-size: 30px; color: var(--texto); }
   .e-resumen { margin: 0; color: var(--cuerpo); }
   .escenario details { color: var(--cuerpo); font-size: 14px; }
   .escenario summary { cursor: pointer; color: var(--enlace); }
@@ -67,7 +96,7 @@ const b = bloque('git')!;
   .e-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: auto; padding-top: 8px; }
   .descargar {
     display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 999px;
-    background: var(--main); color: var(--hondo); font: 400 20px/1 var(--pixel); text-decoration: none !important;
+    background: var(--linea-4); color: var(--hondo); font: 400 20px/1 var(--pixel); text-decoration: none !important;
   }
   .descargar:hover { filter: brightness(1.08); }
   .nota { margin-top: 30px; max-width: 72ch; color: var(--tenue); font-size: 14px; }

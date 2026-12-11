@@ -65,10 +65,15 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 ## Proyectos
 
 - **Proyecto continuo**: un recetario web estático (HTML y CSS) que el alumno versiona desde `git init` hasta desplegarlo con Actions. Su CI usa comprobaciones de HTML.
-- **Repos-escenario**: misiones que se resuelven en la terminal real ("conflicto a medias", "rescata el commit", "limpia el historial"…), con un `./comprobar.sh` en bash que da pistas en español.
-  - Hay uno por sección (1 a 6, y 8). Viven en la carpeta `escenarios/` de este mismo repositorio, no en un submódulo: así la compilación de Cloudflare los arma sin clonar nada más.
+- **Repos-escenario**: misiones que se resuelven en la terminal real, con un `./comprobar.sh` en bash que da pistas en español.
+  - **Regla (pedido del usuario, 2026-12-10)**: un escenario practica el tema de su sección con un caso **distinto** al de las lecciones y el reto. Repetir el mismo ejemplo en la terminal real no le aporta al alumno.
+  - Hay uno por sección: 1 a 6 (Git), 8, 10 a 13 (GitHub) y 16 a 20 (Actions). Las secciones opcionales (0, 7, 21), la 9 (pestañas), la 14 y la 15 no tienen. Viven en la carpeta `escenarios/` de este mismo repositorio, no en un submódulo: así la compilación de Cloudflare los arma sin clonar nada más.
   - Cada uno tiene un `guion.mjs` que arma el repositorio con Git real y fechas fijas, y su `comprobar.sh`. `herramientas/escenarios.mjs` crea los zips al compilar y `npm run escenarios:probar` verifica que cada comprobador falle sin resolver y pase con la solución.
-- El escenario de la sección 8 («Alguien empujó antes») trae un **GitHub de práctica**: un repositorio *bare* en `github/recetario.git`, dentro del zip, configurado como `origin`. Funciona sin internet ni cuenta, y su `comprobar.sh` mira los dos repositorios.
+- El escenario de la sección 8 («Una rama compartida con Luis») trae un **GitHub de práctica**: un repositorio *bare* en `github/recetario.git`, dentro del zip, configurado como `origin`. Funciona sin internet ni cuenta, y su `comprobar.sh` mira los dos repositorios.
+- **Dos clases de escenarios** (decisión del usuario, 2026-12-10): **sin cuenta** (todo en el zip; los de GitHub, con un GitHub de práctica que puede llevar un hook `pre-receive` que imita un ruleset, `r.regla('main')`) y **en tu GitHub** (`modo: 'github'`): `preparar.sh` crea un repositorio público `domina-<slug>` en la cuenta del alumno con `gh` y siembra issues, ramas o PR; `comprobar.sh` le pregunta a GitHub con `gh` (sale con 3 si un workflow todavía corre). Lo que solo existe en GitHub (issues, Actions, rulesets reales, Pages) va en tu GitHub; lo que es Git con remotos, sin cuenta.
+  - Los «en tu GitHub» se prueban con `node herramientas/escenarios.mjs vivo <slug>` (crea, resuelve con `resolver.sh`, espera los workflows, comprueba y borra; pide `gh auth refresh -s delete_repo`). Los seis pasaron en vivo el 2026-12-11. En Windows, la herramienta usa el bash de Git for Windows: el `bash` del PATH puede ser el de WSL.
+  - Los scripts que corre el alumno usan solo bash 3.2 y las opciones comunes de grep, cut y tr, para que funcionen igual en macOS.
+- **Destaque**: violeta (`--linea-4`), el color de la práctica real. Tarjeta en el menú lateral, un cartel por línea en su temario (con su texto y un pedazo de terminal) y una fila en cada sección que tiene escenario.
 - **El recetario inicial** (`escenarios/recetario-inicial`, `tipo: 'descarga'`): un repositorio con cinco commits y sin remoto, para la primera subida a GitHub. No es un escenario: no tiene comprobador ni aparece en `/escenarios`.
 - El proyecto continuo queda para el final, cuando estén los bloques GitHub y Actions.
 

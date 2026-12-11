@@ -13,7 +13,7 @@
 | **22 retos** | un «Fin de línea» al cerrar cada sección |
 | **534 ejercicios** | 346 de opciones, 100 de escribir el comando y 88 misiones (27 de ellas con un editor de workflows) |
 | **98 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
-| **7 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
+| **16 escenarios** | problemas reales con su comprobador: 10 para tu terminal, sin cuenta, y 6 en tu propia cuenta de GitHub |
 | **139 términos** | en un glosario enlazado desde las lecciones |
 
 ## Qué lo hace distinto
@@ -40,9 +40,9 @@ Al compilar, cada misión se resuelve con su solución oficial, y la compilació
 
 ### Escenarios para tu terminal de verdad
 
-El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](https://domina-git.pages.dev/escenarios) hay siete repositorios con un problema ya preparado, uno por sección: un primer commit sin secretos, encontrar quién cambió una receta, rescatar commits con `reflog`, terminar una fusión a medias, limpiar una rama con `rebase -i`, cazar un bug con `git bisect` y un push rechazado porque alguien empujó antes. Este último trae un «GitHub de práctica» dentro del zip (un repositorio *bare* como `origin`), así que funciona sin internet y sin cuenta. Descargas el zip, lo resuelves en tu computadora y `bash ../comprobar.sh` te dice si lo lograste, con pistas si algo falta.
+El andén es para aprender; los escenarios, para practicar de verdad. En [`/escenarios`](https://domina-git.pages.dev/escenarios) hay dieciséis problemas ya preparados, uno por sección, con el mismo tema de la sección pero un caso distinto al de sus lecciones. Son de dos clases. **Sin cuenta** (los diez de Git y de parte de GitHub): descargas el zip, lo resuelves en tu terminal y `bash ../comprobar.sh` te dice si lo lograste, con pistas si algo falta; los de GitHub traen un «GitHub de práctica» dentro del zip (un repositorio *bare* como `origin`, a veces con un *hook* que imita un ruleset), así que funcionan sin internet. **En tu GitHub** (los seis de Issues y de Actions): `bash preparar.sh` crea un repositorio público en tu cuenta con `gh`, lo resuelves de verdad (workflows que fallan, un ruleset, GitHub Pages…) y el comprobador le pregunta a GitHub con `gh`.
 
-![Página de Escenarios: los cuatro pasos para usarlos y las tarjetas de cada escenario, con su sección, su nivel y el botón para descargar](docs/capturas/escenarios.webp)
+![Página de Escenarios: las dos clases (sin cuenta y en tu GitHub) y las tarjetas de cada escenario por línea, con su sección, su nivel y el botón para descargar](docs/capturas/escenarios.webp)
 
 ### Páginas para el camino
 
@@ -117,7 +117,8 @@ npm run dev                 # servidor de desarrollo en http://localhost:4321
 npm run build               # sitio estático en ./dist, con los zips de los escenarios y el índice del buscador
 npm run preview             # sirve ./dist para revisarlo antes de publicar
 npm test                    # las pruebas del motor de Git, de los objetivos y del dibujante
-npm run escenarios:probar   # cada comprobar.sh debe fallar sin resolver y pasar con la solución
+npm run escenarios:probar   # cada comprobar.sh debe fallar sin resolver y pasar con la solución (los «sin cuenta»)
+node herramientas/escenarios.mjs vivo <slug>   # prueba uno «en tu GitHub» en la cuenta de gh: lo crea, lo resuelve, lo comprueba y lo borra
 ```
 
 Con `npm run dev`, el buscador y los zips de los escenarios son los de la última compilación (`dist/`), así que corre `npm run build` una vez antes.
@@ -145,7 +146,7 @@ src/
 ├── pages/                   portada, línea, lecciones, Comandos, Socorro, Escenarios, Glosario, Mi progreso, 404 y sitemap
 ├── scripts/                 andén, ejercicios, misiones y progreso
 └── styles/                  estilos compartidos, del andén y de las páginas de apoyo
-escenarios/<slug>/           guion.mjs (arma el repositorio con Git real) y comprobar.sh
+escenarios/<slug>/           guion.mjs (arma el repositorio con Git real) y comprobar.sh; los «en tu GitHub», también preparar.sh y resolver.sh
 herramientas/escenarios.mjs  arma los zips de los escenarios y los prueba
 docs/                        decisiones de diseño, temario completo, identidad y capturas de este README
 ```

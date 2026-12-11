@@ -5,12 +5,12 @@
 import { getCollection } from 'astro:content';
 import { ruta, SLUG_RETO, TITULO_RETO, type Bloque } from '../data/temario';
 import Buscador from './Buscador.astro';
+import { ESCENARIOS } from '../data/escenarios';
 
 // Páginas de apoyo, al pie del menú
 const APOYO = [
   { ruta: '/comandos', titulo: 'Comandos' },
   { ruta: '/socorro', titulo: 'Socorro, algo salió mal' },
-  { ruta: '/escenarios', titulo: 'Escenarios para tu terminal' },
   { ruta: '/glosario', titulo: 'Glosario' },
   { ruta: '/progreso', titulo: 'Mi progreso' },
 ];
@@ -71,6 +71,10 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
         );
       })}
     </ol>
+    <a class="menu-escenarios" href="/escenarios" aria-current={aqui === '/escenarios' ? 'page' : undefined}>
+      <span class="me-prompt" aria-hidden="true">$_</span>
+      <span class="me-texto"><b>Escenarios para tu terminal</b><span>{ESCENARIOS.length} problemas reales, con Git y GitHub de verdad</span></span>
+    </a>
     <p class="lineas-titulo apoyo-titulo">Para el camino</p>
     <ul class="apoyo-enlaces">
       {APOYO.map((x) => <li><a href={x.ruta} aria-current={x.ruta === aqui ? 'page' : undefined}>{x.titulo}</a></li>)}
@@ -170,6 +174,16 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
   .proxima { color: var(--tenue); opacity: .7; }
   .lineas :global(.buscador) { margin-bottom: 18px; }
   .apoyo-titulo { margin-top: 22px; }
+  /* Los escenarios no son una página de consulta más: se destacan con su color propio (el violeta) */
+  .menu-escenarios {
+    display: flex; gap: 12px; align-items: center; margin: 22px 0 0; padding: 11px 12px; border-radius: 10px;
+    background: rgba(180, 140, 240, .1); border: 1px solid rgba(180, 140, 240, .45); color: var(--texto); text-decoration: none;
+  }
+  .menu-escenarios:hover, .menu-escenarios[aria-current] { background: rgba(180, 140, 240, .18); border-color: var(--linea-4); }
+  .me-prompt { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; background: var(--hondo); border: 1px solid rgba(180, 140, 240, .45); font: 400 22px/1 var(--pixel); color: var(--linea-4); }
+  .me-texto { display: grid; gap: 2px; font-size: 13px; line-height: 1.3; }
+  .me-texto b { font-weight: 600; color: var(--texto); }
+  .me-texto span { color: var(--cuerpo); font-size: 12px; }
   .apoyo-enlaces { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; font-size: 13.5px; }
   .apoyo-enlaces a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--cuerpo); text-decoration: none; }
   .apoyo-enlaces a:hover { color: var(--texto); background: var(--superficie); }

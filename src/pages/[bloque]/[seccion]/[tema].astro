@@ -93,9 +93,11 @@ const escenario = d.reto ? escenarioDeSeccion(s.n) : undefined;
 
       {escenario && (
         <aside class="terminal-real" aria-labelledby="terminal-real-t">
-          <p class="tr-kicker">Ahora en tu terminal</p>
+          <p class="tr-kicker">{escenario.modo === 'github' ? 'Ahora en tu GitHub' : 'Ahora en tu terminal'}</p>
           <h2 id="terminal-real-t">{escenario.titulo}</h2>
-          <p>{escenario.resumen} Un repositorio de verdad para resolver en tu computadora, con un comprobador que te da pistas.</p>
+          <p>{escenario.resumen} {escenario.modo === 'github'
+            ? 'Se resuelve en tu propia cuenta de GitHub, de verdad, con un comprobador que le pregunta a GitHub con gh.'
+            : 'Un repositorio de verdad para resolver en tu computadora, con un comprobador que te da pistas.'}</p>
           <a class="tr-btn" href={`/escenarios#${escenario.slug}`}>Ver el escenario →</a>
         </aside>
       )}
@@ -260,11 +262,11 @@ const escenario = d.reto ? escenarioDeSeccion(s.n) : undefined;
   .reporte { margin: 28px 0 0; padding-top: 16px; border-top: 1px dashed var(--borde-2); font-size: 13.5px; color: var(--tenue); }
   .reporte a { color: var(--texto); font-weight: 600; text-decoration: underline; text-decoration-color: var(--tenue); text-underline-offset: 3px; }
   .reporte a:hover, .reporte a:focus-visible { color: var(--main); text-decoration-color: var(--main); }
-  .terminal-real { margin-top: 48px; max-width: var(--medida); padding: 16px 20px; border-radius: 12px; background: rgba(91, 157, 255, .08); border: 1px solid rgba(91, 157, 255, .38); }
-  .tr-kicker { margin: 0; font: 400 18px/1 var(--pixel); letter-spacing: .1em; text-transform: uppercase; color: var(--enlace); }
+  .terminal-real { margin-top: 48px; max-width: var(--medida); padding: 16px 20px; border-radius: 12px; background: rgba(180, 140, 240, .1); border: 1px solid rgba(180, 140, 240, .5); }
+  .tr-kicker { margin: 0; font: 400 18px/1 var(--pixel); letter-spacing: .1em; text-transform: uppercase; color: var(--linea-4); }
   .terminal-real h2 { margin: 6px 0 6px; font-size: 32px; }
   .terminal-real p { margin: 0; color: var(--cuerpo); }
-  .tr-btn { display: inline-block; margin-top: 12px; font: 400 20px/1 var(--pixel); color: var(--enlace); text-decoration: none; }
+  .tr-btn { display: inline-block; margin-top: 12px; font: 400 20px/1 var(--pixel); color: var(--linea-4); text-decoration: none; }
   .tr-btn:hover { color: var(--texto); }
   .vecinas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 56px; }
   .vecina {
