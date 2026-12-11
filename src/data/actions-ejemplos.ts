@@ -8,7 +8,7 @@ export const PKG = JSON.stringify({
   name: 'recetario', version: '1.2.0', private: true,
   scripts: { test: 'html-validate *.html', build: 'mkdir -p dist && cp *.html dist/' },
   engines: { node: '>=20' },
-  devDependencies: { 'html-validate': '^9.4.0' },
+  devDependencies: { 'html-validate': '^11.28.0' },
 });
 export const LOCK = JSON.stringify({ name: 'recetario', version: '1.2.0', lockfileVersion: 3 });
 
@@ -665,3 +665,103 @@ jobs:
         env:
           GH_TOKEN: \${{ github.token }}
           GH_REPO: \${{ github.repository }}`;
+
+// ---------- Sección 19 ----------
+
+/** package.json con dos revisiones: lint (html-validate) y test (linkinator, enlaces rotos) */
+export const PKG_CI = JSON.stringify({
+  name: 'recetario', version: '1.2.0', private: true,
+  scripts: { lint: 'html-validate *.html', test: 'linkinator . --recurse', build: 'mkdir -p dist && cp *.html dist/' },
+  devDependencies: { 'html-validate': '^11.28.0', linkinator: '^8.1.0' },
+});
+const LOCK_CI = JSON.stringify({ name: 'recetario', version: '1.2.0', lockfileVersion: 3 });
+const LISTA = (extra = '') => `<h1>Recetario de Ana</h1> <ul><li><a href="ceviche.html">Ceviche</a></li><li><a href="causa.html">Causa limeña</a></li>${extra}</ul>`;
+export const INDEX_CI = LISTA();
+
+/** El recetario con enlaces entre páginas, lint y test */
+export const conCi = [
+  `github: new ${URL}`,
+  'git init',
+  `echo '${INDEX_CI}' > index.html`,
+  'echo "<h1>Ceviche</h1>" > ceviche.html',
+  'echo "<h1>Causa limeña</h1>" > causa.html',
+  'echo "# Recetario" > README.md',
+  `echo '${PKG_CI}' > package.json`,
+  `echo '${LOCK_CI}' > package-lock.json`,
+  'git add .',
+  'git commit -m "Primera versión del recetario"',
+  `git remote add origin ${URL}`,
+  'git push -u origin main',
+];
+
+/** Luis abre un PR con una receta nueva… y un enlace que no apunta a ella */
+export const LUIS_ENLACE_ROTO = [
+  `github: edit ${URL} lomo.html "<h1>Lomo saltado</h1>" -m "Agrega el lomo saltado" --rama lomo --autor luis`,
+  `github: edit ${URL} index.html '${LISTA('<li><a href="lomo-saltado.html">Lomo saltado</a></li>')}' -m "Enlaza el lomo saltado" --rama lomo --autor luis`,
+  `github: pr ${URL} lomo "Agrega el lomo saltado" --autor luis`,
+];
+/** Luis corrige el enlace en su rama */
+export const LUIS_CORRIGE = `github: edit ${URL} index.html '${LISTA('<li><a href="lomo.html">Lomo saltado</a></li>')}' -m "Corrige el enlace al lomo" --rama lomo --autor luis`;
+
+export const CI = `name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Revisar el HTML
+        run: npm run lint
+      - name: Buscar enlaces rotos
+        run: npm test`;
+
+export const CI_INICIO = `name: CI
+on:
+  push:
+    branches: [main]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Revisar el HTML
+        run: npm run lint
+`;
+
+/** Reto 19: dos jobs en paralelo, cada uno su propio check */
+export const RETO19_INICIO = CI_INICIO;
+export const RETO19_SOLUCION = `name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm run lint
+
+  enlaces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm test`;

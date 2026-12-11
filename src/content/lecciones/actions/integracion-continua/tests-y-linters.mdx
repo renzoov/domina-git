@@ -1,0 +1,143 @@
+---
+titulo: 'Tests y linters en cada PR'
+bloque: actions
+seccion: integracion-continua
+tema: tests-y-linters
+minutos: 13
+resumen: 'Qué es un linter y qué es un test, cómo dejarlos como scripts de package.json (npm run lint, npm test) y cómo armar un CI que los corra en cada pull request y en cada push a main, con un paso por revisión para que el log diga qué falló.'
+intro: 'Ya sabes escribir un workflow. Ahora, el que todo proyecto tiene: el <b>CI</b>. Su trabajo es responder una pregunta antes de que alguien fusione un PR: <i>¿esto rompe algo?</i> Para el recetario, «romper» es un HTML mal escrito o un enlace a una página que no existe.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'El CI corre dos veces: con el push a <code>main</code> (todo bien) y con el PR de Luis. En el PR, el HTML está bien escrito, pero un enlace apunta a <code>lomo-saltado.html</code>, que no existe. Mira qué paso falla, y la marca del PR en la lista.'
+sintomas:
+  - sintoma: 'npm test pasa en mi computadora pero falla en el CI'
+    solucion: 'Casi siempre es una diferencia de entorno: un archivo que tienes pero no subiste (revisa <code>git status</code> y el <code>.gitignore</code>), un nombre con mayúsculas distintas (Linux las distingue; Windows y macOS no) o una versión distinta de Node. El runner empieza vacío: solo tiene lo que está en el commit.'
+  - sintoma: 'El linter se queja de cosas que no me importan'
+    solucion: 'Los linters se configuran: en html-validate, con <code>.htmlvalidate.json</code> puedes apagar una regla (<code>"rules": { "nombre-de-la-regla": "off" }</code>). Hazlo a propósito y con un motivo, no para que el CI pase en verde.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conCi, CI, CI_INICIO, LUIS_ENLACE_ROTO, LUIS_CORRIGE, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-tests"
+  preparacion={conCi}
+  inicio="El recetario ya tiene un <code>package.json</code> con dos scripts: <code>lint</code> revisa el HTML y <code>test</code> busca enlaces rotos."
+  pasos={[
+    { cmd: `editor: .github/workflows/ci.yml\n${CI}`, texto: 'El CI: en cada PR y en cada push a <code>main</code>, instala las dependencias y corre las dos revisiones, cada una en su paso.' },
+    { cmd: 'git add .github', texto: 'Lo agrega.' },
+    { cmd: 'git commit -m "Agrega el CI"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'Push a <code>main</code>: las dos revisiones pasan.' },
+    { cmd: LUIS_ENLACE_ROTO[0], texto: 'Luis agrega la receta del lomo saltado en una rama…' },
+    { cmd: LUIS_ENLACE_ROTO[1], texto: '…y la enlaza desde el índice, pero con otro nombre: <code>lomo-saltado.html</code>.' },
+    { cmd: LUIS_ENLACE_ROTO[2], texto: 'Abre el PR. El CI corre sobre el PR: el lint pasa (el HTML está bien escrito), pero el test encuentra el enlace roto: <b>[404]</b>.' },
+    { cmd: LUIS_CORRIGE, texto: 'Luis corrige el enlace en su rama. El PR recibe el commit nuevo y el CI vuelve a correr: en verde.' },
+  ]}
+/>
+
+## Linter y test
+
+- Un **linter** lee el código sin ejecutarlo y busca errores de forma: una etiqueta sin cerrar, un atributo que no existe, código que funciona pero es mala práctica. Para HTML, [html-validate](https://html-validate.org/); para JavaScript, ESLint; para CSS, Stylelint.
+- Un **test** comprueba que el resultado se comporta como debe. En un sitio, por ejemplo: que todos los enlaces lleven a una página que existe. Para eso sirve [linkinator](https://github.com/JustinBeckwith/linkinator).
+
+Un HTML puede pasar el linter y tener un enlace roto, como el de Luis: por eso hacen falta los dos.
+
+## Primero, en package.json
+
+La regla: el CI no inventa comandos. Corre los mismos que tú en tu computadora, y para eso viven en `package.json`:
+
+```json
+{
+  "scripts": {
+    "lint": "html-validate *.html",
+    "test": "linkinator . --recurse"
+  },
+  "devDependencies": {
+    "html-validate": "^11.28.0",
+    "linkinator": "^8.1.0"
+  }
+}
+```
+
+Así, `npm run lint` y `npm test` hacen lo mismo en tu terminal y en el runner. Si el CI falla, lo puedes reproducir.
+
+## El CI
+
+```yaml
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Revisar el HTML
+        run: npm run lint
+      - name: Buscar enlaces rotos
+        run: npm test
+```
+
+- **`pull_request`** (sin filtros): revisa cada PR, venga a la rama que venga.
+- **`push` a `main`**: revisa lo que ya quedó fusionado. Sin el filtro de rama, un push a la rama de un PR correría el CI dos veces.
+- **`npm ci`** y no `npm install`: instala exactamente lo que dice `package-lock.json`, y falla si no coincide con `package.json`.
+- **Un paso por revisión**, con `name`: si algo falla, el log dice cuál.
+
+<Nota titulo="En un PR, el CI prueba la fusión">
+En un <code>pull_request</code>, <code>actions/checkout</code> no baja la rama del PR sola: baja el commit de fusión de prueba (<code>refs/pull/1/merge</code>), es decir, cómo quedaría <code>main</code> si fusionaras ahora. Si alguien cambió <code>main</code> después de abrir el PR, el CI lo tiene en cuenta.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-ci-lint"
+    pregunta="Un HTML tiene todas sus etiquetas bien cerradas y un enlace a <code>postre.html</code>, que no existe. ¿Qué lo detecta?"
+    opciones={['El test de enlaces (linkinator), no el linter', 'El linter (html-validate)', 'Los dos', 'Ninguno: los enlaces no se revisan']}
+    correcta={0}
+    explicacion="El linter mira la forma; para saber si el enlace lleva a algún lado, hay que seguirlo."
+  />
+  <Opciones
+    id="act-ci-scripts"
+    pregunta="¿Por qué conviene que el CI corra <code>npm test</code> y no <code>npx linkinator . --recurse</code> directamente?"
+    opciones={['Para correr lo mismo en tu computadora y en el CI, sin repetir el comando', 'Porque npx no funciona en GitHub', 'Porque npm test es más rápido', 'Porque el runner no tiene Node']}
+    correcta={0}
+    explicacion="Si mañana cambias las opciones del test, las cambias en un solo lugar."
+  />
+  <Opciones
+    id="act-ci-npmci"
+    pregunta="¿Qué hace <code>npm ci</code> distinto de <code>npm install</code>?"
+    opciones={['Instala exactamente lo del package-lock.json, y falla si no coincide', 'Instala más rápido porque no baja nada', 'Actualiza todas las dependencias a la última versión', 'Solo funciona en GitHub Actions']}
+    correcta={0}
+    explicacion="En el CI quieres las mismas versiones que probaste, no unas nuevas."
+  />
+  <MisionWorkflow
+    id="act-ci-mision"
+    titulo="Que el CI revise los PR"
+    enunciado="<p>El CI solo corre en los push a <code>main</code>, y solo revisa el HTML. Cámbialo para que:</p><ul><li>corra también en cada pull request;</li><li>además del lint, busque enlaces rotos con <code>npm test</code>, en un paso propio.</li></ul><p>Haz push y después pulsa el botón.</p>"
+    preparacion={[...conCi, ...subirWorkflow('ci.yml', CI_INICIO)]}
+    archivo=".github/workflows/ci.yml"
+    inicio={CI_INICIO}
+    mensaje="Revisa también los PR y los enlaces"
+    botones={[{ texto: 'Luis abre un PR con un enlace roto', cmd: LUIS_ENLACE_ROTO }]}
+    pulsar={['Luis abre un PR con un enlace roto']}
+    objetivos={[
+      { que: 'El CI corre en los pull requests', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', evento: 'pull_request' } },
+      { que: 'Un paso corre <code>npm test</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', corre: 'npm test' } },
+      { que: 'En el push a main, todo pasó', comprobar: { tipo: 'ejecucion', evento: 'push', rama: 'main', estado: 'ok', log: 'Successfully scanned' } },
+      { que: 'En el PR de Luis, el CI encontró el enlace roto', comprobar: { tipo: 'ejecucion', evento: 'pull_request', estado: 'falla', log: '[404] lomo-saltado.html' } },
+    ]}
+    pista="En <code>on</code>, agrega <code>pull_request:</code> (al mismo nivel que <code>push</code>). Al final de los pasos: <code>- name: Buscar enlaces rotos</code> y debajo <code>run: npm test</code>."
+    solucion={CI}
+    explicacion="Ahora el error de Luis aparece en su PR, antes de llegar a <code>main</code>. En la próxima lección, haremos que GitHub no deje fusionar mientras esté en rojo."
+  />
+</Ejercicios>

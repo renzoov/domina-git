@@ -296,3 +296,49 @@ jobs:
   assert.match(log, /^Error: Falta el secret NADA\nError: Process completed with exit code 1\.$/m);
   assert.doesNotMatch(log, /no llega/);
 });
+
+test('linkinator: sigue los enlaces desde index.html y falla con uno roto', () => {
+  const yml = `on: push
+jobs:
+  enlaces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npx linkinator . --recurse`;
+  const bien = conWorkflow(yml, [`echo '<a href="ceviche.html">Ceviche</a>' > index.html`, 'echo "<p>Ceviche</p>" > ceviche.html']);
+  assert.equal(ultima(bien).estado, 'ok');
+  assert.match(logDe(bien), /^\[200\] ceviche\.html$/m);
+  assert.match(logDe(bien), /Successfully scanned 2 links/);
+  const mal = conWorkflow(yml, [`echo '<a href="ceviche.html">Ceviche</a> <a href="lomo.html">Lomo</a>' > index.html`, 'echo "<p>Ceviche</p>" > ceviche.html']);
+  assert.equal(ultima(mal).estado, 'falla');
+  assert.match(logDe(mal), /^\[404\] lomo\.html$/m);
+  assert.match(logDe(mal), /Detected 1 broken links\./);
+});
+
+test('ruleset con checks obligatorios: esperando, fallando y en verde; gh pr checks', () => {
+  const yml = `on: pull_request
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npx html-validate *.html`;
+  let r = conWorkflow(yml);
+  r = t(r, [`github: protect ${URL} main --check probar`, `github: edit ${URL} aji.html "<p>Ají" -m "Agrega el ají" --rama aji --autor luis`]);
+  // Sin PR todavía no hay ejecución: el check se espera
+  r = t(r, [`github: pr ${URL} aji "Agrega el ají" --autor luis`]);
+  let m = ejecutar(r, `github: merge ${URL} 1`);
+  assert.ok(m.error);
+  assert.match(m.salida, /Required status check "probar" is failing/);
+  const checks = ejecutar(r, 'gh pr checks 1');
+  assert.match(checks.salida, /1 failing, 0 successful/);
+  assert.match(checks.salida, /X {2}CI\/probar \(pull_request\) {2}\[required\]|X {2}.*probar \(pull_request\) {2}\[required\]/);
+  r = t(r, [`github: edit ${URL} aji.html "<p>Ají</p>" -m "Cierra el párrafo" --rama aji --autor luis`]);
+  m = ejecutar(r, `github: merge ${URL} 1 --squash`);
+  assert.ok(!m.error, m.salida);
+  // Con un filtro que no deja correr el workflow, el check queda esperando
+  let s = conWorkflow(yml.replace('on: pull_request', "on:\n  pull_request:\n    paths: ['**.css']"));
+  s = t(s, [`github: protect ${URL} main --check probar`, `github: edit ${URL} README.md "# Hola" -m "README" --rama readme --autor luis`, `github: pr ${URL} readme "README" --autor luis`]);
+  assert.match(ejecutar(s, `github: merge ${URL} 1`).salida, /"probar" is expected/);
+  assert.match(ejecutar(s, 'gh pr checks 1').salida, /Expected — Waiting for status to be reported/);
+});

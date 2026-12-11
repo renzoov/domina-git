@@ -1,0 +1,221 @@
+---
+titulo: 'Proyecto: el CI de tu recetario'
+bloque: actions
+seccion: integracion-continua
+tema: ci-del-recetario
+minutos: 25
+resumen: 'El proyecto del curso en tu propio GitHub: agregarle al recetario un package.json con html-validate y linkinator, un CI que corre en cada PR y en main, la insignia en el README y un ruleset que exige el check antes de fusionar.'
+intro: 'Hasta ahora, todo pasó en el andén. Ahora le toca a tu recetario, el que subiste a GitHub en la sección 8: al terminar esta lección, cada PR que abras se va a revisar solo, y GitHub no te va a dejar fusionar uno con un enlace roto.'
+comandos:
+  - comando: npm init -y
+    que: 'Crea un package.json con valores por defecto.'
+  - comando: npm install --save-dev html-validate linkinator
+    que: 'Instala las dos herramientas como dependencias de desarrollo (devDependencies).'
+  - comando: npm pkg set scripts.lint="html-validate *.html"
+    que: 'Agrega (o cambia) un script de package.json sin abrir el editor.'
+sintomas:
+  - sintoma: 'git status muestra miles de archivos en node_modules'
+    solucion: 'Falta ignorar la carpeta: <code>echo "node_modules/" &gt;&gt; .gitignore</code>. Si ya la agregaste al staging, sácala con <code>git rm -r --cached node_modules</code>.'
+  - sintoma: 'npm run lint marca errores en recetas que se ven bien en el navegador'
+    solucion: 'El navegador perdona casi todo; el linter, no. Lee cada línea: dice el archivo, la línea, la columna y el nombre de la regla, con un enlace que la explica. Arréglalas: para eso está.'
+---
+import Terminal from '../../../../components/Terminal.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+
+## Antes de empezar
+
+- Tu recetario en tu computadora, con `origin` apuntando a tu repositorio de GitHub. Si no lo tienes, [descarga el recetario inicial](/escenarios/recetario-inicial.zip) y súbelo como en [clone, remote y push -u](/github/remotos/clone-remote-y-push).
+- **Node.js** 22 o más nuevo (`node --version`). Si no lo tienes, instálalo desde [nodejs.org](https://nodejs.org/).
+- `gh` con tu sesión iniciada (`gh auth status`).
+
+Todo el trabajo va en una rama: es un cambio como cualquier otro, y merece su PR.
+
+<Terminal codigo={`
+$ cd recetario
+$ git switch main
+$ git pull
+$ git switch -c ci
+Switched to a new branch 'ci'
+`} />
+
+## 1. package.json y las herramientas
+
+<Terminal codigo={`
+$ npm init -y
+Wrote to /home/ana/recetario/package.json:
+# …y te muestra el archivo
+$ npm install --save-dev html-validate linkinator
+added 39 packages, and audited 40 packages in 17s
+# los números cambian según las versiones del día
+$ echo "node_modules/" >> .gitignore
+`} />
+
+`npm install` crea dos cosas: `package-lock.json`, con las versiones exactas (va al repositorio), y la carpeta `node_modules`, con las herramientas instaladas (no va: por eso la ignoras). Si npm avisa de vulnerabilidades en las dependencias, es lo que vigila Dependabot (sección 14).
+
+Ahora, los dos scripts. `npm init` dejó un `test` que solo falla; lo reemplazas:
+
+<Terminal codigo={`
+$ npm pkg set scripts.lint="html-validate *.html" scripts.test="linkinator . --recurse"
+$ echo '{ "extends": ["html-validate:recommended"] }' > .htmlvalidate.json
+`} />
+
+El segundo archivo le dice a html-validate qué reglas usar: las recomendadas.
+
+## 2. Pruébalo en tu computadora
+
+Antes de pedírselo al CI, comprueba que funciona aquí:
+
+<Terminal codigo={`
+$ npm run lint
+# npm escribe primero el nombre del script; si no hay problemas, html-validate no dice nada más
+$ npm test
+→ crawling .
+[200] .
+[200] ceviche.html
+[200] lomo.html
+✓ Successfully scanned 3 links in 0.076 seconds.
+`} />
+
+Si alguno falla, **arréglalo ahora**: un CI que empieza en rojo no le sirve a nadie. Con tus propias recetas puede haber más páginas y más enlaces que en el ejemplo.
+
+## 3. El workflow
+
+Crea `.github/workflows/ci.yml` con tu editor:
+
+<Terminal codigo={`
+$ mkdir -p .github/workflows
+$ code .github/workflows/ci.yml
+`} />
+
+y escribe el CI de la lección [Tests y linters en cada PR](/actions/integracion-continua/tests-y-linters):
+
+```yaml
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Revisar el HTML
+        run: npm run lint
+      - name: Buscar enlaces rotos
+        run: npm test
+```
+
+## 4. La insignia
+
+Al final del README (cambia `tu-usuario` por el tuyo):
+
+<Terminal codigo={`
+$ echo "[![CI](https://github.com/tu-usuario/recetario/actions/workflows/ci.yml/badge.svg)](https://github.com/tu-usuario/recetario/actions/workflows/ci.yml)" >> README.md
+`} />
+
+## 5. Commit, push y PR
+
+<Terminal codigo={`
+$ git add .
+$ git status --short
+A  .github/workflows/ci.yml
+M  .gitignore
+A  .htmlvalidate.json
+M  README.md
+A  package-lock.json
+A  package.json
+# node_modules no aparece: está ignorada
+$ git commit -m "Agrega el CI: lint del HTML y enlaces rotos"
+$ git push -u origin ci
+$ gh pr create --fill
+`} />
+
+En la página del PR, abajo, aparece el check **CI / revisar (pull_request)**. Espera a que termine (un minuto, más o menos) o síguelo desde la terminal con `gh pr checks --watch`. Si queda en rojo, abre el log con `gh run view --log-failed`, corrige, haz commit y push en la misma rama: el CI vuelve a correr solo.
+
+Cuando esté en verde, fusiónalo:
+
+<Terminal codigo={`
+$ gh pr merge --squash --delete-branch
+`} />
+
+El push a `main` que produce la fusión dispara el CI otra vez. Cuando termine, la insignia de tu README dice **CI passing**.
+
+## 6. Exigir el check
+
+Ahora que `revisar` corrió al menos una vez, GitHub lo puede sugerir. En tu repositorio, **Settings → Rules → Rulesets**: abre el ruleset de `main` si lo creaste en la sección 11, o crea uno nuevo (**New ruleset → New branch ruleset**, con *Target branches* en la rama por defecto y *Enforcement status* en *Active*):
+
+<PantallaWeb
+  url="github.com/tu-usuario/recetario/settings/rules"
+  titulo="Proteger main"
+  campos={[
+    { etiqueta: 'Require a pull request before merging', tipo: 'casilla', marcado: true, nota: 'Si trabajas sin equipo, deja <b>Required approvals</b> en 0: no puedes aprobar tus propios PR.' },
+    { etiqueta: 'Require status checks to pass', tipo: 'casilla', marcado: true, nota: '<b>Add checks</b> → busca <code>revisar</code>.', clave: true },
+    { etiqueta: 'Block force pushes', tipo: 'casilla', marcado: true },
+  ]}
+  boton="Save changes"
+/>
+
+## 7. Compruébalo
+
+La prueba de fuego: un PR con un enlace roto, a propósito.
+
+<Terminal codigo={`
+$ git switch main
+$ git pull
+$ git switch -c prueba-enlace
+$ echo '<a href="no-existe.html">Pronto</a>' >> index.html
+$ git commit -am "Prueba: un enlace roto"
+$ git push -u origin prueba-enlace
+$ gh pr create --fill
+$ gh pr checks --watch
+`} />
+
+El check falla y el botón de fusionar queda bloqueado: *Merging is blocked*. Funciona. Cierra el PR sin fusionarlo y borra la rama:
+
+<Terminal codigo={`
+$ gh pr close --delete-branch
+`} />
+
+<Nota titulo="Lo que tiene tu recetario ahora">
+<ul>
+<li>Un <code>package.json</code> con <code>npm run lint</code> y <code>npm test</code>, que funcionan igual en tu computadora y en GitHub.</li>
+<li>Un CI que revisa cada PR y cada cambio en <code>main</code>.</li>
+<li>Una insignia que muestra el estado a quien visite el repositorio.</li>
+<li>Un ruleset que no deja fusionar nada en rojo.</li>
+</ul>
+En la sección 20, el recetario se publica solo cada vez que <code>main</code> cambia.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-proy-rama"
+    pregunta="¿Por qué el CI se agrega desde una rama y un PR, y no con un push directo a main?"
+    opciones={['Para que el CI corra en su propio PR antes de llegar a main (y porque main puede estar protegida)', 'Porque los workflows solo funcionan en ramas', 'Porque GitHub no acepta archivos .yml en main', 'Para que la insignia salga en verde']}
+    correcta={0}
+    explicacion="El primer PR revisado por el CI es el que lo agrega."
+  />
+  <Opciones
+    id="act-proy-node-modules"
+    pregunta="¿Por qué <code>node_modules</code> va al <code>.gitignore</code> y <code>package-lock.json</code> no?"
+    opciones={['El lockfile alcanza para volver a instalar lo mismo con npm ci; node_modules se regenera y es enorme', 'Porque node_modules tiene secretos', 'Porque GitHub no acepta carpetas', 'Al revés: el lockfile se ignora y node_modules se sube']}
+    correcta={0}
+    explicacion="El runner hace <code>npm ci</code> y arma su propia carpeta <code>node_modules</code> a partir del lockfile."
+  />
+  <Opciones
+    id="act-proy-sugerir"
+    pregunta="¿Por qué el ruleset se configura al final, y no antes de crear el workflow?"
+    opciones={['GitHub solo sugiere checks que ya corrieron: antes, revisar no aparece en la lista', 'Porque los rulesets borran los workflows', 'Porque el ruleset bloquearía el push del workflow', 'No importa el orden']}
+    correcta={0}
+    explicacion="Primero que corra; después, que sea obligatorio."
+  />
+</Ejercicios>

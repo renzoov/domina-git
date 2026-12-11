@@ -1,6 +1,6 @@
 # domina-git
 
-**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene completas la **línea Git** (de tu primera terminal a cómo funciona Git por dentro) y la **línea GitHub**: remotos, push, pull, qué hacer cuando GitHub rechaza tu push, un recorrido por las pestañas de tu repositorio, issues, pull requests, cómo colaborar en repositorios ajenos con forks, cómo organizar el trabajo con Projects, hitos y releases, la seguridad de tu repositorio (Dependabot, secret scanning, code scanning) y GitHub a fondo: `gh`, Pages, agentes de IA y estrategias de ramas. De la **línea GitHub Actions** están las tres primeras secciones: qué es CI/CD y tu primer workflow, eventos, filtros, condiciones y matrices, y contextos, secrets, permisos, artefactos y salidas.
+**Aprende Git viendo cómo se mueve tu repositorio.** Un curso gratis, en español y sin cuentas: lecciones cortas, un andén que dibuja tus commits y tus ramas paso a paso, y ejercicios que se corrigen solos. Este repositorio tiene completas la **línea Git** (de tu primera terminal a cómo funciona Git por dentro) y la **línea GitHub**: remotos, push, pull, qué hacer cuando GitHub rechaza tu push, un recorrido por las pestañas de tu repositorio, issues, pull requests, cómo colaborar en repositorios ajenos con forks, cómo organizar el trabajo con Projects, hitos y releases, la seguridad de tu repositorio (Dependabot, secret scanning, code scanning) y GitHub a fondo: `gh`, Pages, agentes de IA y estrategias de ramas. De la **línea GitHub Actions** están las cuatro primeras secciones: qué es CI/CD y tu primer workflow, eventos, filtros, condiciones y matrices, contextos, secrets, permisos, artefactos y salidas, y la integración continua, con el CI de tu propio recetario.
 
 **👉 [domina-git.pages.dev](https://domina-git.pages.dev)**
 
@@ -8,13 +8,13 @@
 
 | | |
 |---|---|
-| **19 secciones** | las 8 de la línea Git, las 8 de la línea GitHub y 3 de la línea Actions |
-| **110 lecciones** | 46 de Git, 49 de GitHub y 15 de Actions |
-| **19 retos** | un «Fin de línea» al cerrar cada sección |
-| **475 ejercicios** | 303 de opciones, 96 de escribir el comando y 76 misiones (17 de ellas con un editor de workflows) |
-| **89 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
+| **20 secciones** | las 8 de la línea Git, las 8 de la línea GitHub y 4 de la línea Actions |
+| **114 lecciones** | 46 de Git, 49 de GitHub y 19 de Actions |
+| **20 retos** | un «Fin de línea» al cerrar cada sección |
+| **494 ejercicios** | 317 de opciones, 97 de escribir el comando y 80 misiones (19 de ellas con un editor de workflows) |
+| **92 andenes** | visualizadores paso a paso del grafo de commits y de las tres áreas |
 | **7 escenarios** | repositorios de verdad para resolver en tu terminal, con su comprobador |
-| **125 términos** | en un glosario enlazado desde las lecciones |
+| **129 términos** | en un glosario enlazado desde las lecciones |
 
 ## Qué lo hace distinto
 
@@ -26,7 +26,7 @@ Cada comando importante trae un visualizador. A la izquierda, el grafo de commit
 
 Con GitHub de por medio, el andén es **doble**: arriba, el repositorio de GitHub; abajo, tu computadora. Un mismo commit cae en la misma columna en los dos pisos, así que lo que GitHub tiene y tú no se ve como un hueco. `origin/main` es un cartel punteado (la foto que tu repositorio guarda de GitHub), y lo que hace Luis, el compañero de equipo de la línea GitHub, aparece en la terminal con su propio prompt, `luis $`.
 
-Los andenes no son dibujos hechos a mano. Detrás hay un **motor de Git simulado** (`src/lib/motor/`), escrito en TypeScript: entiende `init`, `add`, `commit`, `switch`, `merge` con conflictos, `rebase -i`, `cherry-pick`, `reset`, `revert`, `reflog`, `stash`, `tag`, `blame`, `grep`, `bisect`, `cat-file`, alias, y los remotos: `clone`, `remote`, `push` (con sus rechazos y `--force-with-lease`), `fetch --prune` y `pull` en sus tres modos. También simula la parte de GitHub que hace falta: issues, pull requests, rulesets, forks, releases, Dependabot, *push protection* (que rechaza un push con una clave) y un `gh` que entiende `repo create`, `issue`, `pr`, `release`, `workflow`, `run`, `secret` y `variable`. Para la línea Actions, el motor lee los workflows (un subconjunto de YAML, con errores como los de GitHub y sugerencias como «¿Quisiste decir `runs-on`?»), evalúa las expresiones `${{ }}` y corre los jobs en un runner simulado: eventos con sus filtros, `if`, matrices con `fail-fast`, permisos del `GITHUB_TOKEN`, secrets enmascarados, artefactos, caché y salidas. Cada paso del andén es el estado real del motor después de ejecutar el comando.
+Los andenes no son dibujos hechos a mano. Detrás hay un **motor de Git simulado** (`src/lib/motor/`), escrito en TypeScript: entiende `init`, `add`, `commit`, `switch`, `merge` con conflictos, `rebase -i`, `cherry-pick`, `reset`, `revert`, `reflog`, `stash`, `tag`, `blame`, `grep`, `bisect`, `cat-file`, alias, y los remotos: `clone`, `remote`, `push` (con sus rechazos y `--force-with-lease`), `fetch --prune` y `pull` en sus tres modos. También simula la parte de GitHub que hace falta: issues, pull requests, rulesets, forks, releases, Dependabot, *push protection* (que rechaza un push con una clave) y un `gh` que entiende `repo create`, `issue`, `pr`, `release`, `workflow`, `run`, `secret` y `variable`. Para la línea Actions, el motor lee los workflows (un subconjunto de YAML, con errores como los de GitHub y sugerencias como «¿Quisiste decir `runs-on`?»), evalúa las expresiones `${{ }}` y corre los jobs en un runner simulado: eventos con sus filtros, `if`, matrices con `fail-fast`, permisos del `GITHUB_TOKEN`, secrets enmascarados, artefactos, caché y salidas, y rulesets que exigen checks antes de fusionar. Las herramientas del recetario (html-validate y linkinator) responden con la misma salida que las de verdad. Cada paso del andén es el estado real del motor después de ejecutar el comando.
 
 ### Misiones en un repositorio vivo
 
@@ -87,6 +87,7 @@ El andén es para aprender; tu terminal, para practicar. En [`/escenarios`](http
 | 16 | Fundamentos de Actions | Qué son CI/CD y GitHub Actions · Anatomía de un workflow · Tu primer workflow · Acciones del Marketplace (fijadas por SHA) · Leer logs y depurar |
 | 17 | Disparadores y control | Eventos: push, pull_request, schedule y workflow_dispatch · Filtros por rama y por ruta · Condiciones con if · Matrices · Concurrencia |
 | 18 | Datos y secretos | Contextos y variables · Secrets y variables de configuración · Permisos y GITHUB_TOKEN · Artefactos y caché · Salidas entre pasos y jobs |
+| 19 | Integración continua | Tests y linters en cada PR · Checks obligatorios con rulesets · Insignias de estado · Proyecto: el CI de tu recetario |
 
 Para la primera subida hay un [recetario inicial](https://domina-git.pages.dev/escenarios/recetario-inicial.zip) para descargar: un repositorio con cinco commits y sin remoto.
 

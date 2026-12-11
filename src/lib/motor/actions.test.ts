@@ -88,7 +88,7 @@ test('un push con un workflow lo corre: validar falla y publicar no corre', () =
   assert.equal(e.estado, 'falla');
   assert.deepEqual(e.jobs.map((j) => [j.id, j.estado]), [['validar', 'falla'], ['publicar', 'saltado']]);
   const paso = e.jobs[0].pasos.find((x) => x.estado === 'falla')!;
-  assert.match(paso.log.join('\n'), /causa\.html\n {2}1:1 {2}error {2}Unclosed element '<p>'/);
+  assert.match(paso.log.join('\n'), /causa\.html\n {2}1:2 {2}error {2}Element <p> is implicitly closed by document ending {2}no-implicit-close/);
   assert.equal(checksDe(srv, srv.ramas.main), 'falla');
   // Se arregla y se vuelve a subir: los dos jobs pasan
   r = t(r, ['echo "<p>Causa limeña</p>" > causa.html', 'git commit -am "Cierra el párrafo"', 'git push']);

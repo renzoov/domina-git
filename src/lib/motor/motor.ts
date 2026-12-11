@@ -4,7 +4,7 @@
 // Solo implementa los comandos que el temario necesita; los demás responden con un aviso.
 // Las carpetas no existen como tales: un archivo puede llamarse «css/estilos.css».
 
-import { dispararWorkflows, leerWorkflow, reejecutar, revisarEntradas, workflowsDe, type Ejecucion, type Disparo } from './actions.ts';
+import { checksDeCommit, dispararWorkflows, estadoCheck, leerWorkflow, reejecutar, revisarEntradas, workflowsDe, type Ejecucion, type Disparo } from './actions.ts';
 
 /** Nombre de archivo → contenido (unas pocas líneas de texto) */
 export type Archivos = Record<string, string>;
@@ -71,6 +71,8 @@ export interface PullRequest {
 export interface Regla {
   /** Cuántas aprobaciones hacen falta para fusionar un PR (0: ninguna, pero igual se exige el PR) */
   aprobaciones: number;
+  /** Checks que tienen que pasar en el último commit del PR (nombres de job, como en «Require status checks to pass») */
+  checks?: string[];
 }
 
 export interface EntradaReflog { id: string; accion: string }
@@ -614,7 +616,8 @@ export function conflictosDePr(srv: Repo, pr: PullRequest): string[] {
  *   github: pr <url> <rama> "título" [--base main] [--cuerpo "Closes #1"] [--borrador] [--autor luis]
  *   github: review <url> <n> --aprobar | --cambios     github: ready <url> <n>
  *   github: merge <url> <n> [--squash | --rebase] [--borrar-rama]
- *   github: protect <url> <rama> [--aprobaciones 1]     (ruleset: exige PR y prohíbe force push y borrar)
+ *   github: protect <url> <rama> [--aprobaciones 1] [--check probar]…   (ruleset: exige PR y prohíbe force push y borrar;
+ *     con --check, además, que esos checks pasen en el último commit del PR)
  */
 function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: string[]): Resultado {
   const b = url ? buscarServidor(repo, url) : null;
@@ -626,8 +629,9 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
   if (accion === 'protect') {
     const rama = args[0];
     if (!rama) return falla(repo, 'github: uso: github: protect <url> <rama> [--aprobaciones n]');
-    srv.reglas = { ...srv.reglas, [rama]: { aprobaciones: Number(opcion('--aprobaciones') ?? 0) } };
-    return ok(repo, `Ruleset activo en ${rama}: cambios solo por pull request${srv.reglas[rama].aprobaciones ? `, con ${srv.reglas[rama].aprobaciones} aprobación` : ''}; sin force push ni borrado`);
+    const checks = args.flatMap((a, i) => (a === '--check' && args[i + 1] ? [args[i + 1]] : []));
+    srv.reglas = { ...srv.reglas, [rama]: { aprobaciones: Number(opcion('--aprobaciones') ?? 0), ...(checks.length ? { checks } : {}) } };
+    return ok(repo, `Ruleset activo en ${rama}: cambios solo por pull request${srv.reglas[rama].aprobaciones ? `, con ${srv.reglas[rama].aprobaciones} aprobación` : ''}${checks.length ? `; checks obligatorios: ${checks.join(', ')}` : ''}; sin force push ni borrado`);
   }
   if (accion === 'pr') {
     const [cabecera, titulo] = args.filter((a, i) => !a.startsWith('-') && !['--base', '--cuerpo', '--autor'].includes(args[i - 1]));
@@ -673,6 +677,11 @@ function prEnGithub(repo: Repo, accion: string, url: string | undefined, args: s
   if (regla?.aprobaciones && pr.revision !== 'aprobado') return falla(repo, `github: Merging is blocked. El ruleset de ${pr.base} exige ${regla.aprobaciones} aprobación${pr.revision === 'cambios' ? ', y hay cambios pedidos' : ''}`);
   const [base, cabeza] = [srv.ramas[pr.base], cabezaDe(srv, pr)];
   if (!cabeza) return falla(repo, `github: la rama ${pr.rama} ya no existe`);
+  for (const nombre of regla?.checks ?? []) {
+    const e = estadoCheck(srv, cabeza, nombre);
+    if (e === null) return falla(repo, `github: Merging is blocked. Required status check "${nombre}" is expected.`);
+    if (e === 'falla' || e === 'cancelado') return falla(repo, `github: Merging is blocked. Required status check "${nombre}" is failing.`);
+  }
   const metodo = args.includes('--squash') ? 'squash' : args.includes('--rebase') ? 'rebase' : 'merge';
   if (conflictosDePr(srv, pr).length) return falla(repo, `github: This branch has conflicts that must be resolved.\nConflictos en: ${conflictosDePr(srv, pr).join(', ')}`);
   srv.contador = Math.max(srv.contador, repo.contador, repo.luis?.contador ?? 0);
@@ -1202,6 +1211,19 @@ function gh(repo: Repo, args: string[]): Resultado {
     if (!pr) return falla(repo, sueltos[0] ? `GraphQL: Could not resolve to a PullRequest with the number of ${sueltos[0]}.` : `no pull requests found for branch "${actual ?? ''}"`);
     const estado = { abierto: pr.borrador ? 'Draft' : 'Open', fusionado: 'Merged', cerrado: 'Closed' }[pr.estado];
     if (accion === 'view') return ok(repo, `${pr.titulo} ${nombre}#${pr.n}\n${estado} • ${pr.autor ?? duenoDe(pr.desde ?? b.clave)} wants to merge into ${pr.base} from ${pr.rama}${pr.revision ? `\nReviews: ${pr.revision === 'aprobado' ? 'Approved' : 'Changes requested'}` : ''}${pr.cuerpo ? `\n\n  ${pr.cuerpo}` : ''}\n\nView this pull request on GitHub: ${web}/pull/${pr.n}`);
+    if (accion === 'checks') {
+      const cabeza = cabezaDe(srv, pr);
+      const lista: { nombre: string; workflow: string; evento: string; estado: 'ok' | 'falla' | 'saltado' | 'cancelado' | 'esperando'; segundos: number }[] = cabeza ? checksDeCommit(srv, cabeza) : [];
+      const obligatorios = srv.reglas?.[pr.base]?.checks ?? [];
+      for (const o of obligatorios) if (!lista.some((c) => c.nombre === o)) lista.push({ nombre: o, workflow: '', evento: '', estado: 'esperando', segundos: 0 });
+      if (!lista.length) return falla(repo, `no checks reported on the '${pr.rama}' branch`);
+      const marca = { ok: '✓', falla: 'X', saltado: '-', cancelado: 'X', esperando: '*' } as const;
+      const cuenta = (e: string) => lista.filter((c) => c.estado === e).length;
+      const todoBien = lista.every((c) => c.estado === 'ok' || c.estado === 'saltado');
+      const filas = lista.map((c) => `${marca[c.estado]}  ${c.workflow ? `${c.workflow}/` : ''}${c.nombre}${c.evento ? ` (${c.evento})` : ''}${obligatorios.includes(c.nombre) ? '  [required]' : ''}  ${c.estado === 'esperando' ? 'Expected — Waiting for status to be reported' : `${c.segundos}s`}`);
+      const salida = `${todoBien ? 'All checks were successful' : 'Some checks were not successful'}\n${cuenta('cancelado')} cancelled, ${cuenta('falla')} failing, ${cuenta('ok')} successful, ${cuenta('saltado')} skipped, and ${cuenta('esperando')} pending checks\n\n${filas.join('\n')}`;
+      return ok(repo, salida);
+    }
     if (accion === 'checkout') {
       const lineas = pr.desde || !srv.ramas[pr.rama]
         ? [`git fetch origin pull/${pr.n}/head:${pr.rama}`, `git switch ${pr.rama}`]

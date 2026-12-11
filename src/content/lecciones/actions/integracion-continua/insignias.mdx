@@ -1,0 +1,104 @@
+---
+titulo: 'Insignias de estado'
+bloque: actions
+seccion: integracion-continua
+tema: insignias
+minutos: 8
+resumen: 'Cómo mostrar en el README si el CI está en verde: la insignia (badge) de un workflow, su dirección badge.svg, cómo elegir rama o evento con ?branch= y ?event=, y dónde copiarla desde la pestaña Actions.'
+intro: 'Cuando alguien llega a tu repositorio, lo primero que ve es el README. Una <b>insignia de estado</b> le dice de un vistazo si el proyecto funciona: «CI passing» en verde, o «failing» en rojo. Es una imagen que GitHub actualiza sola con cada ejecución.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'Cuando el README tiene la insignia, aparece arriba del gráfico, en la sección <code>README.md</code>. Mira cómo cambia de <i>passing</i> a <i>failing</i> y de vuelta, sin tocar el README.'
+sintomas:
+  - sintoma: 'Mi insignia dice «failing» pero el último PR pasó'
+    solucion: 'Sin opciones, la insignia muestra la última ejecución en la rama por defecto, no la de los PR. Revisa el último push a <code>main</code> en la pestaña Actions. Para fijar la rama o el evento: <code>badge.svg?branch=main&amp;event=push</code>.'
+  - sintoma: 'La insignia no se ve: sale una imagen rota'
+    solucion: 'Revisa el nombre del archivo en la dirección: es el del <code>.yml</code> (<code>ci.yml</code>), no el <code>name</code> del workflow. En un repositorio privado, solo la ve quien tiene acceso.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+import { conCi, CI, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+export const INSIGNIA = '[![CI](https://github.com/ana/recetario/actions/workflows/ci.yml/badge.svg)](https://github.com/ana/recetario/actions/workflows/ci.yml)';
+
+<Visualizador
+  id="viz-insignias"
+  preparacion={[...conCi, ...subirWorkflow('ci.yml', CI, 'Agrega el CI')]}
+  inicio="El recetario tiene su CI, en verde. El README todavía no lo dice."
+  pasos={[
+    { cmd: `echo "${INSIGNIA}" >> README.md`, texto: 'Ana agrega la insignia al final del README: una imagen (<code>badge.svg</code>) que es, a la vez, un enlace a las ejecuciones del workflow.' },
+    { cmd: 'git commit -am "Muestra el estado del CI en el README"', texto: 'Lo confirma.' },
+    { cmd: 'git push', texto: 'En GitHub, el README muestra <b>CI passing</b>.' },
+    { cmd: `echo '<a href="postres.html">Postres</a>' > dulces.html`, texto: 'Ana agrega una página que enlaza a otra que todavía no existe…' },
+    { cmd: `echo '<h1>Recetario de Ana</h1> <ul><li><a href="ceviche.html">Ceviche</a></li><li><a href="causa.html">Causa limeña</a></li><li><a href="dulces.html">Dulces</a></li></ul>' > index.html`, texto: '…la enlaza desde el índice…' },
+    { cmd: 'git add .', texto: '…la prepara…' },
+    { cmd: 'git commit -m "Agrega los dulces"', texto: '…la confirma…' },
+    { cmd: 'git push', texto: '…y la sube directo a <code>main</code>. El CI falla y la insignia pasa a <b>failing</b>: todo el que visite el repositorio lo ve.' },
+    { cmd: 'echo "<h1>Postres</h1>" > postres.html', texto: 'Ana crea la página que faltaba.' },
+    { cmd: 'git add postres.html', texto: 'La prepara.' },
+    { cmd: 'git commit -m "Agrega la página de postres"', texto: 'La confirma.' },
+    { cmd: 'git push', texto: 'De vuelta a <b>passing</b>.' },
+  ]}
+/>
+
+## La dirección de la insignia
+
+```text
+https://github.com/<dueño>/<repositorio>/actions/workflows/<archivo>.yml/badge.svg
+```
+
+En el README, como una imagen de Markdown (`![texto](dirección)`) dentro de un enlace a las ejecuciones:
+
+```markdown
+[![CI](https://github.com/ana/recetario/actions/workflows/ci.yml/badge.svg)](https://github.com/ana/recetario/actions/workflows/ci.yml)
+```
+
+No hace falta escribirla a mano: en la pestaña **Actions**, elige el workflow a la izquierda, abre el menú **⋯** de arriba a la derecha y pulsa **Create status badge**. GitHub te da el Markdown listo para copiar.
+
+## Qué ejecución muestra
+
+Sin opciones, la de la **rama por defecto**. Puedes elegir otra:
+
+| Agregas | Muestra |
+| --- | --- |
+| `?branch=main` | La última ejecución en `main` |
+| `?event=push` | La última ejecución por un push (no por un PR ni a mano) |
+| `?branch=main&event=push` | Las dos cosas |
+
+<Nota titulo="Una insignia no es una garantía">
+«passing» dice que la última ejecución pasó, no que el proyecto no tenga errores: el CI solo encuentra lo que sus revisiones buscan. Y si el CI se rompe en <code>main</code>, la insignia en rojo es un buen recordatorio: arréglalo antes de seguir agregando cosas.
+</Nota>
+
+<Ejercicios>
+  <Opciones
+    id="act-ins-archivo"
+    pregunta="El workflow se llama <code>name: Revisión continua</code> y está en <code>.github/workflows/ci.yml</code>. ¿Qué va en la dirección de la insignia?"
+    opciones={['<code>ci.yml</code>', '<code>Revisión continua</code>', '<code>Revision-continua.yml</code>', 'El número de la última ejecución']}
+    correcta={0}
+    explicacion="La dirección usa el nombre del archivo. El <code>name</code> es lo que aparece escrito en la insignia."
+  />
+  <Opciones
+    id="act-ins-rama"
+    pregunta="Sin <code>?branch=</code>, ¿de qué rama es el estado que muestra la insignia?"
+    opciones={['De la rama por defecto', 'De la última rama con un push', 'De todas las ramas juntas', 'De la rama del último PR']}
+    correcta={0}
+    explicacion="Es lo que le importa a quien llega al repositorio: si lo que está publicado funciona."
+  />
+  <Mision
+    id="act-ins-mision"
+    titulo="El CI, a la vista"
+    enunciado="<p>Agrega al final del README la insignia del workflow <code>ci.yml</code> de <code>ana/recetario</code>, como imagen dentro de un enlace a sus ejecuciones, y súbela a GitHub.</p>"
+    preparacion={[...conCi, ...subirWorkflow('ci.yml', CI, 'Agrega el CI')]}
+    objetivos={[
+      { que: 'El README del último commit tiene la insignia', comprobar: { tipo: 'archivo', nombre: 'README.md', donde: 'commit', contiene: '(https://github.com/ana/recetario/actions/workflows/ci.yml/badge.svg)' } },
+      { que: 'La insignia enlaza a las ejecuciones', comprobar: { tipo: 'archivo', nombre: 'README.md', donde: 'commit', contiene: '](https://github.com/ana/recetario/actions/workflows/ci.yml)' } },
+      { que: '<code>main</code> está subida a GitHub', comprobar: { tipo: 'sincronizada', rama: 'main' } },
+    ]}
+    pista={`<code>echo "${INSIGNIA}" &gt;&gt; README.md</code>, y después <code>git commit -am</code> y <code>git push</code>.`}
+    solucion={[`echo "${INSIGNIA}" >> README.md`, 'git commit -am "Muestra el estado del CI"', 'git push']}
+    explicacion="Con <code>&gt;&gt;</code>, el texto se agrega al final del archivo, sin borrar lo que había. Mira el andén: el README ya muestra <i>CI passing</i>."
+  />
+</Ejercicios>

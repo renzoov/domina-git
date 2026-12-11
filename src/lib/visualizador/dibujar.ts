@@ -2,7 +2,7 @@
 // Son funciones puras que devuelven texto, así el primer paso se dibuja en el servidor y los
 // demás en el navegador con el mismo código.
 
-import { checksDe, type Ejecucion, type JobEjecucion } from '../motor/actions.ts';
+import { checksDe, estadoCheck, type Ejecucion, type JobEjecucion } from '../motor/actions.ts';
 import { alcanzables, buscarServidor, cabezaDe, cambiosPreparados, conflictosDePr, commitDeHead, estadoTrabajo, type Repo } from '../motor/motor.ts';
 
 /** Colores de línea por orden de creación de la rama (main, la segunda, la tercera…) */
@@ -314,7 +314,7 @@ function dibujarServidor(repo: Repo, url: string, srv: Repo, op: OpcionesDibujo)
   return dibujarGrafo(visto, {
     ...op, sinHead: true, colores: repo.colores, vacio: 'Repositorio vacío', checks,
     etiqueta: `GitHub, ${url}: ${ramas ? describir(srv).replace(/ HEAD [^.]*\.$/, '') : 'repositorio vacío, sin commits'}`,
-  }) + dibujarActions(srv) + dibujarAjustesActions(srv) + dibujarIssues(srv) + dibujarPrs(srv) + dibujarReleases(srv);
+  }) + dibujarInsignias(srv) + dibujarActions(srv) + dibujarAjustesActions(srv) + dibujarIssues(srv) + dibujarPrs(srv) + dibujarReleases(srv);
 }
 
 // ---------- GitHub Actions: la ejecución como una línea de metro ----------
@@ -485,7 +485,48 @@ export function dibujarGithub(repo: Repo, op: OpcionesDibujo = {}): string {
     + `<div class="gh-repo">${titulo(g.url, 'tu fork')}${dibujarServidor(repo, g.url, g.srv, op)}</div>`;
 }
 
+/** Los rulesets, con sus checks obligatorios */
+function textoReglas(srv: Repo): string {
+  return Object.entries(srv.reglas ?? {}).map(([r, x]) => `<p class="gh-regla">Ruleset en <b>${esc(r)}</b>: solo por pull request${x.aprobaciones ? `, con ${x.aprobaciones} aprobación` : ''}${x.checks?.length ? `; checks obligatorios: ${x.checks.map((c) => `<code>${esc(c)}</code>`).join(', ')}` : ''}</p>`).join('');
+}
+
+/** Insignias de estado en el README de la rama por defecto: «passing» o «failing» según la última ejecución del workflow */
+function dibujarInsignias(srv: Repo): string {
+  const defecto = srv.head.tipo === 'rama' ? srv.head.rama : 'main';
+  const punta = srv.ramas[defecto];
+  const readme = punta ? srv.commits[punta]?.arbol['README.md'] : undefined;
+  if (!readme) return '';
+  const insignias = [...readme.matchAll(/actions\/workflows\/([\w.-]+\.ya?ml)\/badge\.svg(?:\?([^)\s"]*))?/g)].map((m) => {
+    const q = new URLSearchParams(m[2] ?? '');
+    const rama = q.get('branch') ?? defecto, evento = q.get('event');
+    const runs = (srv.ejecuciones ?? []).filter((e) => e.archivo === `.github/workflows/${m[1]}` && e.rama === rama && (!evento || e.evento === evento));
+    const ultima = runs.at(-1);
+    const nombre = ultima?.workflow ?? m[1].replace(/\.ya?ml$/, '');
+    const estado = !ultima ? 'sin' : ultima.estado === 'ok' ? 'ok' : 'falla';
+    const texto = { sin: 'no status', ok: 'passing', falla: 'failing' }[estado];
+    return `<span class="gh-insignia"><span class="gh-ins-n">${esc(nombre)}</span><span class="gh-ins-e es-${estado}">${texto}</span></span>`;
+  });
+  if (!insignias.length) return '';
+  return `<div class="gh-readme"><p class="gh-readme-t">README.md <span>(${esc(defecto)})</span></p><p class="gh-insignias">${insignias.join(' ')}</p></div>`;
+}
+
 /** Los pull requests: abiertos en verde (o gris si son borrador), fusionados en violeta, cerrados en rojo */
+/** El estado de los checks de un PR abierto: los obligatorios por nombre; si no hay, el resumen de todos */
+function textoChecks(srv: Repo, p: NonNullable<Repo['prs']>[number]): string {
+  if (p.estado !== 'abierto') return '';
+  const cabeza = cabezaDe(srv, p);
+  if (!cabeza) return '';
+  const obligatorios = srv.reglas?.[p.base]?.checks ?? [];
+  if (obligatorios.length) {
+    return obligatorios.map((c) => {
+      const e = estadoCheck(srv, cabeza, c);
+      return `${c} ${e === null ? '⏳ esperando' : e === 'ok' || e === 'saltado' ? '✓' : '✗'}`;
+    }).join(', ');
+  }
+  const c = checksDe(srv, cabeza);
+  return c === 'ok' ? 'checks ✓' : c === 'falla' ? 'checks ✗' : '';
+}
+
 function dibujarPrs(srv: Repo): string {
   const prs = srv.prs ?? [];
   if (!prs.length) return '';
@@ -495,11 +536,11 @@ function dibujarPrs(srv: Repo): string {
     const metodo = { merge: 'merge', squash: 'squash', rebase: 'rebase' }[p.metodo ?? 'merge'];
     const estado = p.estado === 'fusionado' ? `fusionado (${metodo})`
       : p.estado === 'cerrado' ? 'cerrado'
-      : [p.borrador ? 'borrador' : 'abierto', p.revision === 'aprobado' ? 'aprobado' : p.revision === 'cambios' ? 'cambios pedidos' : '', conflictos.length ? `conflicto en ${conflictos.join(', ')}` : ''].filter(Boolean).join(' · ');
+      : [p.borrador ? 'borrador' : 'abierto', p.revision === 'aprobado' ? 'aprobado' : p.revision === 'cambios' ? 'cambios pedidos' : '', conflictos.length ? `conflicto en ${conflictos.join(', ')}` : '', textoChecks(srv, p)].filter(Boolean).join(' · ');
     const cabecera = p.desde ? `${p.desde.replace(/^https?:\/\/[^/]+\//, '').split('/')[0]}:${p.rama}` : p.rama;
     return `<li class="gh-issue gh-pr es-${clase}${conflictos.length ? ' con-conflicto' : ''}"><span class="gh-i-marca" aria-hidden="true"></span><span class="gh-i-texto"><span class="gh-i-n">#${p.n}</span> <span class="gh-i-titulo">${esc(p.titulo)}</span> <span class="gh-pr-ramas">${esc(cabecera)} → ${esc(p.base)}${p.autor && p.autor !== 'luis' ? ` · de ${esc(p.autor)}` : ''}</span></span><span class="gh-i-estado">${esc(estado)}</span></li>`;
   };
-  const reglas = Object.entries(srv.reglas ?? {}).map(([r, x]) => `<p class="gh-regla">Ruleset en <b>${esc(r)}</b>: solo por pull request${x.aprobaciones ? `, con ${x.aprobaciones} aprobación` : ''}</p>`).join('');
+  const reglas = textoReglas(srv);
   return `<div class="gh-issues"><p class="gh-issues-titulo">Pull requests</p><ul>${prs.map(fila).join('')}</ul>${reglas}</div>`;
 }
 
@@ -507,7 +548,7 @@ function dibujarPrs(srv: Repo): string {
 function dibujarIssues(srv: Repo): string {
   const issues = srv.issues ?? [];
   if (!issues.length) {
-    const reglas = srv.prs?.length ? '' : Object.entries(srv.reglas ?? {}).map(([r, x]) => `<p class="gh-regla">Ruleset en <b>${esc(r)}</b>: solo por pull request${x.aprobaciones ? `, con ${x.aprobaciones} aprobación` : ''}</p>`).join('');
+    const reglas = srv.prs?.length ? '' : textoReglas(srv);
     return reglas ? `<div class="gh-issues">${reglas}</div>` : '';
   }
   const fila = (i: NonNullable<Repo['issues']>[number]) => {

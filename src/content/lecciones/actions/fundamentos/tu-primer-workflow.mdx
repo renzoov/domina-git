@@ -137,10 +137,13 @@ En YAML, lo que está más adentro pertenece a lo de arriba. `runs-on` está den
 Si un paso termina con error, el job se detiene ahí y queda en rojo. El log del paso dice qué pasó:
 
 ```text
-causa.html
-  1:1  error  Unclosed element '<p>'  close-order
+/home/runner/work/recetario/recetario/causa.html
+  1:2  error  Element <p> is implicitly closed by document ending  no-implicit-close
 
 ✖ 1 problem (1 error, 0 warnings)
+
+More information:
+  https://html-validate.org/rules/no-implicit-close.html
 Error: Process completed with exit code 1.
 ```
 

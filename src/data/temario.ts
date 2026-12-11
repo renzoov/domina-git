@@ -172,7 +172,12 @@ export const BLOQUES: Bloque[] = [
         { slug: 'artefactos', titulo: 'Artefactos y caché' },
         { slug: 'salidas', titulo: 'Salidas entre pasos y jobs' },
       ] },
-      { n: 19, slug: 'integracion-continua', titulo: 'Integración continua', lecciones: [] },
+      { n: 19, slug: 'integracion-continua', titulo: 'Integración continua', lecciones: [
+        { slug: 'tests-y-linters', titulo: 'Tests y linters en cada PR' },
+        { slug: 'checks-obligatorios', titulo: 'Checks obligatorios con rulesets' },
+        { slug: 'insignias', titulo: 'Insignias de estado' },
+        { slug: 'ci-del-recetario', titulo: 'Proyecto: el CI de tu recetario' },
+      ] },
       { n: 20, slug: 'despliegue-continuo', titulo: 'Despliegue continuo', lecciones: [] },
       { n: 21, slug: 'mas-alla', titulo: 'Más allá', opcional: true, lecciones: [] },
     ],

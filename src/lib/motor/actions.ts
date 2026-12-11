@@ -451,6 +451,7 @@ function validarHtml(archivos: Archivos, patrones: string[]): { log: string[]; o
   const elegidos = [...new Set(patrones.flatMap((p) => elegir(archivos, p)))].filter((n) => n.endsWith('.html')).sort();
   if (!elegidos.length) return { ok: false, log: [`No files matching patterns: ${patrones.join(' ')}`] };
   const log: string[] = [];
+  const reglas = new Set<string>();
   let errores = 0;
   for (const n of elegidos) {
     const propios: string[] = [];
@@ -458,14 +459,15 @@ function validarHtml(archivos: Archivos, patrones: string[]): { log: string[]; o
       for (const t of CON_CIERRE) {
         const abre = (linea.match(new RegExp(`<${t}(\\s[^>]*)?>`, 'gi')) ?? []).length;
         const cierra = (linea.match(new RegExp(`</${t}>`, 'gi')) ?? []).length;
-        if (abre > cierra) propios.push(`  ${i + 1}:${linea.toLowerCase().indexOf(`<${t}`) + 1}  error  Unclosed element '<${t}>'  close-order`);
-        if (cierra > abre) propios.push(`  ${i + 1}:${linea.toLowerCase().indexOf(`</${t}`) + 1}  error  Stray end tag '</${t}>'  close-order`);
+        // Como html-validate 11: la columna apunta al nombre de la etiqueta
+        if (abre > cierra) { propios.push(`  ${i + 1}:${linea.toLowerCase().indexOf(`<${t}`) + 2}  error  Element <${t}> is implicitly closed by document ending  no-implicit-close`); reglas.add('no-implicit-close'); }
+        if (cierra > abre) { propios.push(`  ${i + 1}:${linea.toLowerCase().indexOf(`</${t}`) + 3}  error  Stray end tag '</${t}>'  close-order`); reglas.add('close-order'); }
       }
     });
-    if (propios.length) { log.push(n, ...propios, ''); errores += propios.length; }
+    if (propios.length) { log.push(`/home/runner/work/recetario/recetario/${n}`, ...propios, ''); errores += propios.length; }
   }
   if (!errores) return { ok: true, log: [] };
-  log.push(`✖ ${errores} problem${errores === 1 ? '' : 's'} (${errores} error${errores === 1 ? '' : 's'}, 0 warnings)`);
+  log.push(`✖ ${errores} problem${errores === 1 ? '' : 's'} (${errores} error${errores === 1 ? '' : 's'}, 0 warnings)`, '', 'More information:', ...[...reglas].map((r) => `  https://html-validate.org/rules/${r}.html`));
   return { ok: false, log };
 }
 
@@ -720,9 +722,11 @@ function correrLinea(linea: string, st: EstadoJobEnCurso, amb: Ambiente, salidas
     case 'npm': return npm(p.slice(1), st, amb, salidasPaso, profundidad, escribir);
     case 'npx': {
       if (p[1] === 'html-validate') return htmlValidate(p.slice(2), st);
+      if (p[1] === 'linkinator') return linkinator(p.slice(2), st);
       return { log: [`npm error could not determine executable to run: ${p[1] ?? ''}`], codigo: 1 };
     }
-    case 'html-validate': return { log: ['/home/runner/work/_temp/script.sh: line 1: html-validate: command not found', 'Hint: los programas de npm se corren con npx, o desde un script de package.json.'], codigo: 127 };
+    case 'linkinator':
+    case 'html-validate': return { log: [`/home/runner/work/_temp/script.sh: line 1: ${p[0]}: command not found`, 'Hint: los programas de npm se corren con npx, o desde un script de package.json.'], codigo: 127 };
     case 'gh': return gh(p.slice(1), st, amb, escribir);
     default: return { log: [`/home/runner/work/_temp/script.sh: line 1: ${p[0]}: command not found`], codigo: 127 };
   }
@@ -732,6 +736,44 @@ function htmlValidate(args: string[], st: EstadoJobEnCurso) {
   if (!st.ws) return { log: [`No files matching patterns: ${args.join(' ')}`, 'Hint: the workspace is empty. Did you forget actions/checkout?'], codigo: 1 };
   const r = validarHtml(st.ws, args);
   return { log: r.log, codigo: r.ok ? 0 : 1 };
+}
+
+/** linkinator simulado: sigue los enlaces locales (href y src) desde index.html y avisa de los que no existen */
+function linkinator(args: string[], st: EstadoJobEnCurso) {
+  if (!st.ws) return { log: ['ERROR: no se encontró nada que revisar. Hint: the workspace is empty. Did you forget actions/checkout?'], codigo: 1 };
+  const ws = st.ws;
+  const carpeta = (args.find((a) => !a.startsWith('-')) ?? '.').replace(/^\.\/?/, '').replace(/\/$/, '');
+  const recursivo = args.includes('--recurse') || args.includes('-r');
+  const raiz = carpeta ? `${carpeta}/` : '';
+  // Como linkinator 8: rutas relativas a la carpeta revisada, y «broken links» aunque sea uno
+  const inicio = `${raiz}index.html`;
+  if (!(inicio in ws)) return { log: [`→ crawling ${carpeta || '.'}`, `[404] ${carpeta || '.'}`, 'ERROR: Detected 1 broken links. Scanned 1 links in 0.05 seconds.'], codigo: 1 };
+  const log = [`→ crawling ${carpeta || '.'}`, `[200] ${carpeta || '.'}`];
+  const vistos = new Set([inicio]);
+  const cola = [inicio];
+  let rotos = 0, total = 1;
+  while (cola.length) {
+    const pagina = cola.shift()!;
+    const dir = pagina.includes('/') ? pagina.slice(0, pagina.lastIndexOf('/') + 1) : '';
+    for (const m of ws[pagina].matchAll(/(?:href|src)="([^"#?]+)[^"]*"/g)) {
+      const destino = m[1];
+      if (/^[a-z]+:/i.test(destino)) continue; // externos (https:, mailto:): no se revisan en este simulador
+      const partes: string[] = [];
+      for (const x of (destino.startsWith('/') ? raiz + destino.slice(1) : dir + destino).split('/')) { if (x === '..') partes.pop(); else if (x && x !== '.') partes.push(x); }
+      let ruta = partes.join('/');
+      if (!ruta || ruta.endsWith('/') || (!(ruta in ws) && `${ruta}/index.html` in ws)) ruta = `${ruta ? `${ruta}/` : ''}index.html`.replace('//', '/');
+      if (vistos.has(ruta)) continue;
+      vistos.add(ruta);
+      total++;
+      const existe = ruta in ws;
+      log.push(`[${existe ? 200 : 404}] ${ruta.slice(raiz.length)}`);
+      if (!existe) rotos++;
+      else if (recursivo && ruta.endsWith('.html')) cola.push(ruta);
+    }
+  }
+  const tiempo = (0.05 + total * 0.03).toFixed(2);
+  if (rotos) return { log: [...log, `ERROR: Detected ${rotos} broken links. Scanned ${total} links in ${tiempo} seconds.`], codigo: 1 };
+  return { log: [...log, `✓ Successfully scanned ${total} links in ${tiempo} seconds.`], codigo: 0 };
 }
 
 function paquete(st: EstadoJobEnCurso): { scripts?: Record<string, string>; engines?: { node?: string }; name?: string; version?: string; devDependencies?: Record<string, string> } | null {
@@ -760,7 +802,7 @@ function npm(args: string[], st: EstadoJobEnCurso, amb: Ambiente, salidas: Recor
   if (profundidad > 3) return { log: ['npm error demasiados scripts anidados'], codigo: 1 };
   const log = ['', `> ${pkg.name ?? 'recetario'}@${pkg.version ?? '1.0.0'} ${script}`, `> ${cuerpo}`, ''];
   // Dentro de un script, los programas de node_modules/.bin se llaman sin npx
-  const r = correrLinea(cuerpo.replace(/(^|&& )html-validate\b/g, '$1npx html-validate'), st, amb, salidas, profundidad + 1);
+  const r = correrLinea(cuerpo.replace(/(^|&& )(html-validate|linkinator)\b/g, '$1npx $2'), st, amb, salidas, profundidad + 1);
   return { log: [...log, ...r.log], codigo: r.codigo };
 }
 
@@ -929,7 +971,7 @@ function correrJob(j: JobDef, matriz: Record<string, string> | undefined, arbol:
         if (r.codigo !== 0) { log.push(`Error: Process completed with exit code ${r.codigo}.`); ok = false; break; }
         if (r.salir) break;
       }
-      if (lineas.some((l) => /html-validate|npm (test|run)/.test(l))) segundos = 6;
+      if (lineas.some((l) => /html-validate|linkinator|npm (test|run)/.test(l))) segundos = 6;
       if (lineas.some((l) => /npm (ci|install)/.test(l))) segundos = st.cacheNpm ? 3 : 12;
     }
     // GITHUB_ENV vale desde el paso siguiente; el env del paso, solo en este
@@ -1132,6 +1174,20 @@ export function workflowsDe(arbol: Archivos): { archivo: string; workflow: Workf
 }
 
 /** El estado de los checks de un commit: falla si alguna ejecución suya falló */
+/** Los checks de un commit, uno por job (el de la última ejecución de cada workflow y evento), como en la pestaña Checks */
+export function checksDeCommit(srv: Repo, commit: string): { nombre: string; workflow: string; evento: string; estado: 'ok' | 'falla' | 'saltado' | 'cancelado'; segundos: number }[] {
+  const ultimas = new Map<string, Ejecucion>();
+  for (const e of (srv.ejecuciones ?? []).filter((x) => x.commit === commit)) ultimas.set(`${e.archivo}|${e.evento}`, e);
+  return [...ultimas.values()].flatMap((e) => e.jobs.map((j) => ({ nombre: j.nombre, workflow: e.workflow, evento: e.evento, estado: j.estado, segundos: j.segundos })));
+}
+
+/** Cómo está un check (un job, por su nombre) en un commit: null si nunca corrió. Un job saltado con if cuenta como aprobado */
+export function estadoCheck(srv: Repo, commit: string, nombre: string): 'ok' | 'falla' | 'saltado' | 'cancelado' | null {
+  const suyos = checksDeCommit(srv, commit).filter((c) => c.nombre === nombre);
+  if (!suyos.length) return null;
+  return suyos.find((c) => c.estado === 'falla' || c.estado === 'cancelado')?.estado ?? (suyos.some((c) => c.estado === 'ok') ? 'ok' : 'saltado');
+}
+
 export function checksDe(srv: Repo, commit: string): 'ok' | 'falla' | null {
   const suyas = (srv.ejecuciones ?? []).filter((e) => e.commit === commit);
   if (!suyas.length) return null;

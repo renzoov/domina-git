@@ -2,7 +2,7 @@
 
 Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al día al terminar la línea Git. El temario completo está en [`temario.html`](temario.html) (ábrelo en el navegador).
 
-**Estado:** las líneas Git (secciones 0 a 7) y GitHub (8 a 15) están completas y publicadas en [domina-git.pages.dev](https://domina-git.pages.dev). De la línea Actions están las secciones 16 a 18; la 19 a la 21 aparecen como «pronto».
+**Estado:** las líneas Git (secciones 0 a 7) y GitHub (8 a 15) están completas y publicadas en [domina-git.pages.dev](https://domina-git.pages.dev). De la línea Actions están las secciones 16 a 19; la 20 y la 21 aparecen como «pronto».
 
 ## Producto
 
@@ -77,7 +77,7 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
 - Astro 7, componentes `.astro` y TypeScript vanilla, sin framework (la misma pila que domina-js). El Markdown y el MDX los procesa Sätteri (el procesador de Astro 7): sus plugins se escriben con su API de hast, no como plugins de rehype.
 - Cloudflare Pages en `domina-git.pages.dev`, conectado al repositorio: cada `git push` a `main` publica. `build.format: 'file'` y `trailingSlash: 'never'`; la URL canónica va sin `.html`.
 - Al compartir: `public/og.jpg` (1200×630, fuente en [`identidad/og.html`](identidad/og.html)) con etiquetas Open Graph y de X, y `apple-touch-icon.png`.
-- Accesibilidad: las 139 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 10 de diciembre de 2026.
+- Accesibilidad: las 144 páginas y los estados interactivos (progreso vacío y completo, buscador, andén, ejercicios y misiones resueltos) pasan axe 4.14 (WCAG 2.2 AA y buenas prácticas) en escritorio y en móvil. Última revisión: 10 de diciembre de 2026.
 
 ## Identidad visual
 
@@ -108,7 +108,9 @@ Acordadas el 2026-12-08 en una sesión de preguntas y respuestas, y puestas al d
   - Los PR guardan su autor si no es la dueña (`--autor`), y el andén lo muestra («de Copilot»). `github: edit --rama` en una rama que no existe la crea desde la rama por defecto, como el botón de la web; `--autor` acepta cualquier nombre.
   - **GitHub CLI simulado** (`gh`): traduce cada orden a las acciones `github: …` y a comandos de Git, sobre el repositorio de `origin`, y responde con el formato de `gh`. Entiende `auth status`, `repo create` (con `--source=.` y `--push`), `repo clone`, `repo view`, `browse`, `issue create|list|view|close|reopen|develop`, `pr create|list|view|checkout|review|ready|close|merge` (con `--delete-branch`, que vuelve a la base al día y borra la rama local) y `release create|list`. Sin terminal interactiva, como en un script: `pr create` exige la rama subida, y `pr merge`, el método de fusión.
 5. El bloque GitHub Actions (secciones 16 a 21) y el proyecto continuo.
-   - ✔ Secciones 16 (Fundamentos), 17 (Disparadores y control) y 18 (Datos y secretos).
+   - ✔ Secciones 16 (Fundamentos), 17 (Disparadores y control), 18 (Datos y secretos) y 19 (Integración continua).
+   - **Proyecto continuo, sección 19**: una lección «Proyecto: el CI de tu recetario» con los pasos en el GitHub real del alumno (package.json con `lint` = html-validate y `test` = linkinator, el CI en una rama y su PR, la insignia y un ruleset con el check `revisar`). Las salidas de esa lección se copiaron de correr las herramientas de verdad (html-validate 11.28, linkinator 8.1, npm 12) sobre el recetario inicial. El simulador imita esas salidas (`no-implicit-close`, `→ crawling .`, `✓ Successfully scanned`).
+   - Rulesets con checks obligatorios: `github: protect <url> main --check revisar`. El check de un job se llama como el job (en una matriz, `probar (22)`); si nunca corrió, el PR queda «expected»; un job saltado con `if` cuenta como aprobado. `gh pr checks` lista los checks (sin terminar en error, para que sirva en las soluciones de las misiones). El andén muestra el estado del check junto al PR y, si el README de la rama por defecto tiene una insignia `badge.svg`, la dibuja con su estado.
    - **Motor de Actions** (`actions.ts`, `expresiones.ts`, `yaml.ts`): un subconjunto de YAML con errores al estilo de GitHub y sugerencias («¿Quisiste decir `runs-on`?»); expresiones `${{ }}` con los contextos `github`, `env`, `vars`, `secrets`, `matrix`, `steps`, `needs`, `inputs`, `runner`, `job` y `strategy`, y las funciones de estado y de texto. Eventos `push`, `pull_request` (con `types`), `schedule` y `workflow_dispatch` (con `inputs`); filtros `branches`, `paths` y sus `-ignore`, con `!`, `*` y `**`; `if` en jobs y pasos; matrices con `include`, `exclude` y `fail-fast`; permisos del `GITHUB_TOKEN` (403 si falta uno); secrets enmascarados con `***`; artefactos, caché, salidas, `$GITHUB_ENV` y `$GITHUB_STEP_SUMMARY`. Los `run` entienden un bash mínimo: `echo`, `test`, `cat`, `ls`, `cp`, `mkdir`, `node`, `npm`, `gh`, `$(…)`, `&&`, `||`, `;`, `{ …; }`, `exit` y los comandos `::error::` y `::add-mask::`.
    - Web y `gh`: `github: secret|variable|run|cron|rerun`, y `gh workflow`, `gh run`, `gh secret` y `gh variable`.
    - La **concurrencia no se simula** (las ejecuciones son instantáneas): la lección la explica con `LineaDeTiempo`, un esquema de barras por ejecución, y su misión comprueba la configuración.

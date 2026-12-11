@@ -1,0 +1,73 @@
+---
+titulo: 'Fin de línea: Integración continua'
+bloque: actions
+seccion: integracion-continua
+tema: fin-de-linea
+reto: true
+minutos: 12
+resumen: 'Reto de la sección 19: separar el CI en dos jobs con dos checks, exigirlos en un ruleset y llevar un PR de rojo a fusionado.'
+intro: 'Llegaste al final de la sección 19. Unas preguntas y una misión: un CI con dos checks independientes, para que el PR diga de un vistazo <i>qué</i> falló.'
+---
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import MisionWorkflow from '../../../../components/ejercicios/MisionWorkflow.astro';
+import { URL, conCi, LUIS_ENLACE_ROTO, LUIS_CORRIGE, RETO19_INICIO, RETO19_SOLUCION, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+## Lo que pone a prueba
+
+- Armar un CI que corra en los PR y en `main`.
+- Saber cómo se llama cada check y exigirlo en un ruleset.
+- Leer el estado de un PR y llevarlo a verde.
+
+Para repasar: [Tests y linters](/actions/integracion-continua/tests-y-linters), [Checks obligatorios](/actions/integracion-continua/checks-obligatorios) e [Insignias](/actions/integracion-continua/insignias).
+
+<Ejercicios titulo="El reto">
+  <Opciones
+    id="reto-ci-paths"
+    pregunta="El ruleset exige el check <code>revisar</code>. Alguien agrega <code>paths: ['**.html']</code> al <code>pull_request</code> del CI. ¿Qué pasa con un PR que solo cambia el README?"
+    opciones={['Queda esperando el check para siempre: el workflow no corre', 'Se fusiona sin revisar nada', 'El CI corre igual, porque el check es obligatorio', 'GitHub borra el filtro']}
+    correcta={0}
+    explicacion="Con checks obligatorios, decide dentro del workflow con <code>if</code>, no con filtros."
+  />
+  <Opciones
+    id="reto-ci-local"
+    pregunta="El CI falla en <code>npm test</code> y en tu computadora pasa. ¿Qué revisas primero?"
+    opciones={['Que todo lo que usa el test esté en el commit (git status, .gitignore) y las mayúsculas de los nombres', 'La insignia del README', 'El ruleset', 'Que el runner sea Windows']}
+    correcta={0}
+    explicacion="El runner solo tiene lo que está en el commit, y Linux distingue <code>Lomo.html</code> de <code>lomo.html</code>."
+  />
+  <Opciones
+    id="reto-ci-insignia"
+    pregunta="El último PR pasó, pero la insignia del README dice <i>failing</i>. ¿Por qué puede ser?"
+    opciones={['La insignia muestra la rama por defecto, y el último push a main falló', 'Las insignias tardan un día en actualizarse', 'Los PR ponen la insignia en rojo', 'La insignia está en caché para siempre']}
+    correcta={0}
+    explicacion="Sin <code>?branch=</code>, la insignia es de la rama por defecto."
+  />
+  <MisionWorkflow
+    id="reto-ci-mision"
+    titulo="Dos checks, un PR"
+    enunciado="<p>Reescribe el CI con <b>dos jobs</b> que corran en paralelo, en cada PR y en cada push a <code>main</code>:</p><ul><li><code>lint</code>: checkout, <code>npm ci</code> y <code>npm run lint</code>;</li><li><code>enlaces</code>: checkout, <code>npm ci</code> y <code>npm test</code>.</li></ul><p>Haz push y pulsa los botones en orden: Luis abre un PR con un enlace roto, Ana exige los checks <code>lint</code> y <code>enlaces</code>, Luis lo corrige y Ana fusiona.</p>"
+    preparacion={[...conCi, ...subirWorkflow('ci.yml', RETO19_INICIO)]}
+    archivo=".github/workflows/ci.yml"
+    inicio={RETO19_INICIO}
+    mensaje="Separa el CI en lint y enlaces"
+    botones={[
+      { texto: 'Luis abre un PR con un enlace roto', cmd: LUIS_ENLACE_ROTO },
+      { texto: 'Exigir lint y enlaces en main', cmd: `github: protect ${URL} main --check lint --check enlaces` },
+      { texto: 'Luis corrige el enlace', cmd: LUIS_CORRIGE },
+      { texto: 'Squash and merge', cmd: `github: merge ${URL} 1 --squash` },
+    ]}
+    pulsar={['Luis abre un PR con un enlace roto', 'Exigir lint y enlaces en main', 'Luis corrige el enlace', 'Squash and merge']}
+    objetivos={[
+      { que: 'Hay un job <code>lint</code>…', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'lint', evento: 'pull_request' } },
+      { que: '…y un job <code>enlaces</code>, sin <code>needs</code>', comprobar: { tipo: 'workflow', archivo: '.github/workflows/ci.yml', job: 'enlaces', corre: 'npm test', noContiene: 'needs:' } },
+      { que: 'En el PR de Luis, <code>lint</code> pasó…', comprobar: { tipo: 'ejecucion', evento: 'pull_request', mensaje: 'Enlaza el lomo saltado', job: 'lint', jobEstado: 'ok' } },
+      { que: '…y <code>enlaces</code> falló', comprobar: { tipo: 'ejecucion', evento: 'pull_request', mensaje: 'Enlaza el lomo saltado', job: 'enlaces', jobEstado: 'falla' } },
+      { que: 'Con la corrección, los dos checks pasaron', comprobar: { tipo: 'ejecucion', evento: 'pull_request', estado: 'ok', mensaje: 'Corrige el enlace' } },
+      { que: 'El PR #1 está fusionado', comprobar: { tipo: 'pr', numero: 1, estado: 'fusionado' } },
+    ]}
+    pista="Debajo de <code>jobs:</code>, dos jobs al mismo nivel, <code>lint:</code> y <code>enlaces:</code>, cada uno con su <code>runs-on</code> y sus <code>steps</code>. En <code>on</code>, agrega <code>pull_request:</code>. Si un botón responde <i>Merging is blocked</i>, revisa los nombres de los jobs: tienen que ser exactamente esos."
+    solucion={RETO19_SOLUCION}
+    explicacion="Dos jobs, dos checks: en el PR de Luis se vio enseguida que el HTML estaba bien y el problema era un enlace. El ruleset exige los dos por su nombre."
+  />
+</Ejercicios>

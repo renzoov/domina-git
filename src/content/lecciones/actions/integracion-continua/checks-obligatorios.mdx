@@ -1,0 +1,134 @@
+---
+titulo: 'Checks obligatorios con rulesets'
+bloque: actions
+seccion: integracion-continua
+tema: checks-obligatorios
+minutos: 13
+resumen: 'Cómo hacer que GitHub no deje fusionar un PR hasta que el CI pase: la regla «Require status checks to pass» de un ruleset, qué nombre tiene cada check, cómo verlos con gh pr checks y las trampas: el check que nunca llega por un filtro y los jobs saltados.'
+intro: 'Con el CI de la lección anterior, el PR de Luis quedó con una ✗. Pero nada impide fusionarlo igual: un clic distraído y el enlace roto llega a <code>main</code>. Para que la ✗ sea un candado, el ruleset de la rama tiene que <b>exigir</b> el check.'
+guia:
+  titulo: Qué mirar en el andén
+  texto: 'En la lista de PR, junto al estado, aparece el check obligatorio: <code>revisar ✗</code>. Mientras esté así, <code>gh pr merge</code> responde <i>Merging is blocked</i>. Cuando Luis corrige el enlace, pasa a <code>revisar ✓</code> y el PR se fusiona.'
+comandos:
+  - comando: gh pr checks 1
+    que: 'Los checks del PR #1: cuáles pasaron, cuáles fallaron y cuáles se esperan.'
+sintomas:
+  - sintoma: 'Mi PR dice «Expected — Waiting for status to be reported» y nunca avanza'
+    solucion: 'El ruleset exige un check que nadie reporta. O el workflow no corrió (un filtro de <code>paths</code> o de <code>branches</code> lo dejó fuera), o el nombre del check no coincide (renombraste el job, o es una matriz y el check se llama <code>probar (22)</code>). Revisa el nombre exacto en la lista de checks del PR.'
+  - sintoma: 'No encuentro mi check en la lista para agregarlo al ruleset'
+    solucion: 'GitHub solo sugiere los checks que corrieron en la última semana. Haz que el workflow corra una vez (un push o un PR) y vuelve a buscarlo.'
+---
+import Visualizador from '../../../../components/Visualizador.astro';
+import Nota from '../../../../components/Nota.astro';
+import PantallaWeb from '../../../../components/PantallaWeb.astro';
+import Ejercicios from '../../../../components/ejercicios/Ejercicios.astro';
+import Opciones from '../../../../components/ejercicios/Opciones.astro';
+import EscribeComando from '../../../../components/ejercicios/EscribeComando.astro';
+import Mision from '../../../../components/ejercicios/Mision.astro';
+import { URL, conCi, CI, LUIS_ENLACE_ROTO, LUIS_CORRIGE, subirWorkflow } from '../../../../data/actions-ejemplos';
+
+<Visualizador
+  id="viz-checks"
+  preparacion={[...conCi, ...subirWorkflow('ci.yml', CI, 'Agrega el CI')]}
+  inicio="El recetario tiene el CI de la lección anterior, con un job: <code>revisar</code>."
+  pasos={[
+    { cmd: `github: protect ${URL} main --check revisar`, texto: 'Ana crea un ruleset para <code>main</code> con <b>Require status checks to pass</b> y el check <code>revisar</code>.' },
+    ...LUIS_ENLACE_ROTO.map((cmd, i) => ({ cmd, texto: ['Luis agrega el lomo saltado en su rama…', '…con el enlace equivocado…', '…y abre el PR. El CI falla: <code>revisar ✗</code>.'][i] })),
+    { cmd: 'gh pr checks 1', texto: 'Ana mira los checks desde la terminal: uno fallando, y es obligatorio (<code>[required]</code>).' },
+    { cmd: 'gh pr merge 1 --squash # falla', texto: 'Intenta fusionar igual: <b>Merging is blocked</b>. El ruleset no lo deja.' },
+    { cmd: LUIS_CORRIGE, texto: 'Luis corrige el enlace. El CI vuelve a correr con el commit nuevo: <code>revisar ✓</code>.' },
+    { cmd: 'gh pr merge 1 --squash', texto: 'Ahora sí.' },
+  ]}
+/>
+
+## Exigir un check
+
+En el ruleset de `main` (**Settings → Rules → Rulesets**, el que creaste en la sección 11 o uno nuevo):
+
+<PantallaWeb
+  url="github.com/ana/recetario/settings/rules/1"
+  titulo="Proteger main"
+  campos={[
+    { etiqueta: 'Require a pull request before merging', tipo: 'casilla', marcado: true, nota: 'Sin esto, un push directo a main se saltaría el CI.' },
+    { etiqueta: 'Require status checks to pass', tipo: 'casilla', marcado: true, nota: 'Adentro, <b>Add checks</b>: busca <code>revisar</code> y elígelo. Puedes agregar varios.', clave: true },
+    { etiqueta: 'Require branches to be up to date before merging', tipo: 'casilla', nota: 'Además, que la rama del PR tenga lo último de main. Más seguro, pero obliga a actualizar el PR cada vez que alguien fusiona otro.' },
+  ]}
+  boton="Save changes"
+/>
+
+## El nombre de un check
+
+Cada **job** reporta su propio check, con el nombre del job:
+
+| En el workflow | El check se llama |
+| --- | --- |
+| `jobs: revisar:` | `revisar` |
+| `jobs: revisar:` con `name: Revisar el sitio` | `Revisar el sitio` |
+| Una matriz `node: [22, 24]` en `probar` | `probar (22)` y `probar (24)`: uno por combinación |
+
+En el ruleset se exige el **nombre**. Si mañana renombras el job, el ruleset sigue esperando el nombre viejo, y todos los PR quedan bloqueados.
+
+<Nota tipo="cuidado" titulo="El check que nunca llega">
+Si el workflow tiene <code>paths: ['**.html']</code> y un PR solo cambia el README, el workflow no corre y el check obligatorio no se reporta nunca: el PR queda <b>esperando</b> para siempre. Para un workflow con checks obligatorios, no uses filtros de <code>paths</code> ni de <code>branches</code> en <code>pull_request</code>: si hace falta saltar trabajo, usa <code>if</code> dentro del job. Un job saltado con <code>if</code> sí reporta su check (como <i>skipped</i>), y cuenta como aprobado.
+</Nota>
+
+## Ver los checks
+
+En la página del PR, la caja de abajo lista los checks y avisa si falta alguno. Desde la terminal:
+
+```bash
+gh pr checks 1
+```
+
+```text
+Some checks were not successful
+0 cancelled, 1 failing, 0 successful, 0 skipped, and 0 pending checks
+
+X  CI/revisar (pull_request)  [required]  6s
+```
+
+Para ver por qué falló, el log: `gh run view --log-failed`, como en la sección 16.
+
+<Ejercicios>
+  <Opciones
+    id="act-req-nombre"
+    pregunta="El ruleset exige el check <code>probar</code>, pero el job es una matriz con <code>node: [22, 24]</code>. ¿Qué pasa con los PR?"
+    opciones={['Quedan esperando: los checks se llaman probar (22) y probar (24)', 'Se fusionan sin problema', 'GitHub une las dos combinaciones en un check probar', 'Fallan siempre']}
+    correcta={0}
+    explicacion="Exige las dos combinaciones por su nombre completo."
+  />
+  <Opciones
+    id="act-req-saltado"
+    pregunta="Un check obligatorio viene de un job que se saltó por su <code>if</code>. ¿Bloquea el PR?"
+    opciones={['No: un job saltado reporta su check como skipped, y cuenta como aprobado', 'Sí: un check saltado es un check fallido', 'Queda esperando para siempre', 'Depende de la cantidad de aprobaciones']}
+    correcta={0}
+    explicacion="La diferencia con un filtro de <code>paths</code>: con <code>if</code> el workflow corre y el check llega; con el filtro, no llega nada."
+  />
+  <Opciones
+    id="act-req-pr"
+    pregunta="¿Por qué <b>Require status checks</b> casi siempre va junto con <b>Require a pull request</b>?"
+    opciones={['Porque sin PR, un push directo a main se saltaría el CI', 'Porque GitHub no deja una sin la otra', 'Para que el CI corra más rápido', 'Porque los checks solo existen en los forks']}
+    correcta={0}
+    explicacion="El check se exige al fusionar un PR; si se puede subir directo, no hay nada que fusionar."
+  />
+  <EscribeComando
+    id="act-req-escribe"
+    enunciado="Mira desde la terminal los checks del PR #4."
+    respuestas={['gh pr checks 4']}
+    pista="<code>gh pr</code>, el subcomando de los checks y el número."
+    explicacion="Sin número, <code>gh pr checks</code> muestra los del PR de la rama en la que estás."
+  />
+  <Mision
+    id="act-req-mision"
+    titulo="El PR bloqueado de Luis"
+    enunciado="<p><code>main</code> exige el check <code>revisar</code>, y el PR #1 de Luis está en rojo, así que no se puede fusionar. Averigua qué falla, corrígelo en la rama del PR y fusiónalo con squash.</p>"
+    preparacion={[...conCi, ...subirWorkflow('ci.yml', CI, 'Agrega el CI'), `github: protect ${URL} main --check revisar`, ...LUIS_ENLACE_ROTO]}
+    objetivos={[
+      { que: 'El CI del PR pasó', comprobar: { tipo: 'ejecucion', evento: 'pull_request', estado: 'ok' } },
+      { que: 'El PR #1 está fusionado con squash', comprobar: { tipo: 'pr', numero: 1, estado: 'fusionado', metodo: 'squash' } },
+    ]}
+    pista="<code>gh pr checks 1</code> y <code>gh run view --log-failed</code> para ver el error. Después, <code>gh pr checkout 1</code>: el enlace dice <code>lomo-saltado.html</code> y el archivo es <code>lomo.html</code>. Lo más corto es renombrar el archivo con <code>git mv</code>, confirmar y hacer push."
+    solucion={['gh pr checks 1', 'gh run view --log-failed', 'gh pr checkout 1', 'git mv lomo.html lomo-saltado.html', 'git commit -m "Renombra el lomo como dice el enlace"', 'git push', 'gh pr merge 1 --squash']}
+    explicacion="Con el push a la rama del PR, el CI volvió a correr, el check quedó en verde y el ruleset dejó fusionar. También podías corregir el enlace en <code>index.html</code>: lo que importa es que el check pase."
+  />
+</Ejercicios>
