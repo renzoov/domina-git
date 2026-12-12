@@ -89,11 +89,9 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
         var p = JSON.parse(localStorage.getItem('domina-git:progreso:v1') || 'null');
         if (p && Array.isArray(p.visitadas)) vistas = p.visitadas;
       } catch (e) {}
-      // La lección que estás leyendo ya cuenta como leída
-      var aqui = document.querySelector('.parada.aqui');
-      if (aqui) vistas = vistas.concat(aqui.dataset.ruta);
+      // Solo cuenta lo que el alumno marcó con «Ya la leí» al final de cada lección
       document.querySelectorAll('.parada[data-ruta]').forEach(function (el) {
-        if (vistas.indexOf(el.dataset.ruta) >= 0 && el !== aqui) el.classList.add('visitada');
+        el.classList.toggle('visitada', vistas.indexOf(el.dataset.ruta) >= 0);
       });
       document.querySelectorAll('[data-leidas]').forEach(function (el) {
         var total = Number(el.dataset.total);
@@ -104,6 +102,8 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
       });
     };
     window.pintarLeidas();
+    // Al marcar o desmarcar una lección, los contadores se ponen al día sin recargar
+    document.addEventListener('domina:progreso', window.pintarLeidas);
   </script>
 </div>
 
@@ -186,7 +186,7 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
   .parada a { color: var(--cuerpo); text-decoration: none; }
   .parada a:hover { color: var(--texto); background: var(--superficie); }
   .parada.aqui a { color: var(--texto); background: rgba(91, 157, 255, .14); font-weight: 600; }
-  .parada.visitada:not(.aqui) a::after { content: ' ✓'; color: var(--linea-3); }
+  .parada.visitada a::after { content: ' ✓'; color: var(--linea-3); }
   .proxima { color: var(--tenue); opacity: .7; }
   .lineas :global(.buscador) { margin-bottom: 18px; }
   .apoyo-titulo { margin-top: 22px; }

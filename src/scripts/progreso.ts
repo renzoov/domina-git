@@ -1,4 +1,5 @@
-// Progreso del alumno en localStorage: lecciones visitadas y ejercicios resueltos.
+// Progreso del alumno en localStorage: lecciones leídas y ejercicios resueltos.
+// Las lecciones van en «visitadas» (nombre histórico de la clave): ahí entran cuando el alumno marca «Ya la leí».
 // Si el navegador no deja guardar (modo privado estricto), todo sigue funcionando sin recordar.
 
 const CLAVE = 'domina-git:progreso:v1';
@@ -17,10 +18,18 @@ function guardar(p: Progreso) {
   try { localStorage.setItem(CLAVE, JSON.stringify(p)); } catch { /* sin almacenamiento */ }
 }
 
-export function marcarVisitada(ruta: string) {
+/** Marca o desmarca una lección como leída, y avisa para que los contadores se repinten */
+export function marcarLeida(ruta: string, leida: boolean) {
   const p = leer();
-  if (!p.visitadas.includes(ruta)) { p.visitadas.push(ruta); guardar(p); }
+  const ya = p.visitadas.includes(ruta);
+  if (leida && !ya) p.visitadas.push(ruta);
+  else if (!leida && ya) p.visitadas = p.visitadas.filter((r) => r !== ruta);
+  else return;
+  guardar(p);
+  document.dispatchEvent(new CustomEvent('domina:progreso'));
 }
+
+export const estaLeida = (ruta: string) => leer().visitadas.includes(ruta);
 
 // Copia en memoria: si no se puede guardar, lo resuelto vale al menos durante esta visita
 const enMemoria = new Set<string>();

@@ -102,6 +102,18 @@ const escenario = d.reto ? escenarioDeSeccion(s.n) : undefined;
         </aside>
       )}
 
+      {!d.reto && (
+        <label class="leida" data-pagefind-ignore style={`--color:${b.color}`}>
+          <input type="checkbox" class="leida-input" data-leida />
+          <span class="leida-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+          <span class="leida-texto">
+            <span class="leida-titulo"><span class="l-no">¿Terminaste la lección?</span><span class="l-si">¡Lección leída!</span></span>
+            <span class="leida-sub"><span class="l-no">Márcala para sumarla a tu progreso de la sección.</span><span class="l-si">Ya cuenta en tu progreso. Desmárcala si quieres repasarla.</span></span>
+          </span>
+          <span class="leida-sello" aria-hidden="true"><span class="l-no">Marcar</span><span class="l-si">Leída ✓</span></span>
+        </label>
+      )}
+
       <nav data-pagefind-ignore class="vecinas" aria-label="Lecciones vecinas" style={`--color:${b.color}`}>
         {anterior ? (
           <a href={anterior.ruta} class="vecina ant" rel="prev">
@@ -166,9 +178,17 @@ const escenario = d.reto ? escenarioDeSeccion(s.n) : undefined;
 </Base>
 
 <script>
-  import { marcarVisitada } from '../../../scripts/progreso';
+  import { estaLeida, marcarLeida } from '../../../scripts/progreso';
+  // «Ya la leí»: la lección cuenta en el progreso solo cuando el alumno la marca
   const main = document.querySelector<HTMLElement>('main[data-ruta]');
-  if (main) marcarVisitada(main.dataset.ruta!);
+  const check = document.querySelector<HTMLInputElement>('[data-leida]');
+  if (main && check) {
+    const r = main.dataset.ruta!;
+    check.checked = estaLeida(r);
+    check.addEventListener('change', () => marcarLeida(r, check.checked));
+    // Si se marca desde otra pestaña, o se carga o borra el progreso
+    document.addEventListener('domina:progreso', () => { check.checked = estaLeida(r); });
+  }
 
 </script>
 
@@ -268,6 +288,49 @@ const escenario = d.reto ? escenarioDeSeccion(s.n) : undefined;
   .terminal-real p { margin: 0; color: var(--cuerpo); }
   .tr-btn { display: inline-block; margin-top: 12px; font: 400 20px/1 var(--pixel); color: var(--linea-4); text-decoration: none; }
   .tr-btn:hover { color: var(--texto); }
+  /* «Ya la leí»: cartel con casilla, en el color de la línea; al marcarla se enciende en verde */
+  .leida {
+    --c: var(--color);
+    display: flex; align-items: center; gap: 16px; margin-top: 56px; padding: 16px 18px;
+    border-radius: 12px; cursor: pointer; user-select: none;
+    background: color-mix(in srgb, var(--c) 5%, var(--hondo));
+    border: 1px dashed color-mix(in srgb, var(--c) 45%, transparent);
+    transition: border-color .2s, background-color .2s, box-shadow .2s;
+  }
+  .leida:hover { background: color-mix(in srgb, var(--c) 10%, var(--hondo)); border-color: color-mix(in srgb, var(--c) 75%, transparent); }
+  .leida-input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .leida:has(.leida-input:focus-visible) { outline: 2px solid var(--c); outline-offset: 3px; }
+  .leida-caja {
+    flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
+    border: 2px solid color-mix(in srgb, var(--c) 70%, transparent); background: var(--hondo);
+    transition: background-color .2s, border-color .2s, box-shadow .2s, transform .15s;
+  }
+  .leida:active .leida-caja { transform: scale(.92); }
+  .leida-caja svg {
+    width: 22px; height: 22px; fill: none; stroke: var(--hondo); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .3s ease-out .05s;
+  }
+  .leida-texto { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .leida-titulo { font: 400 25px/1.1 var(--pixel); color: var(--texto); }
+  .leida-sub { font-size: 14px; color: var(--tenue); }
+  .leida-sello {
+    flex: none; padding: 5px 12px; border-radius: 999px; font: 400 18px/1 var(--pixel); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
+  }
+  .l-si { display: none; }
+  .leida:has(.leida-input:checked) {
+    --c: var(--linea-3); border-style: solid;
+    background: color-mix(in srgb, var(--c) 10%, var(--hondo));
+    box-shadow: 0 0 22px color-mix(in srgb, var(--c) 14%, transparent);
+  }
+  .leida:has(.leida-input:checked) .leida-caja { background: var(--c); border-color: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 50%, transparent); }
+  .leida:has(.leida-input:checked) .leida-caja svg { stroke-dashoffset: 0; }
+  .leida:has(.leida-input:checked) .leida-sello { background: var(--c); color: var(--hondo); border-color: var(--c); }
+  .leida:has(.leida-input:checked) .l-no { display: none; }
+  .leida:has(.leida-input:checked) .l-si { display: inline; }
+  .leida + .vecinas { margin-top: 14px; }
+  @media (max-width: 600px) { .leida-sello { display: none; } .leida-titulo { font-size: 22px; } }
+  @media (prefers-reduced-motion: reduce) { .leida *, .leida { transition: none !important; } }
   .vecinas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 56px; }
   .vecina {
     --c: var(--tenue);
