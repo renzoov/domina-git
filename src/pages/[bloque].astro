@@ -72,7 +72,9 @@ const primera = b.secciones.flatMap((s) => s.lecciones.map((l) => ruta(b.slug, s
               <h2><span class="solo-lector">Sección {s.n}: </span>{s.titulo}</h2>
               <span class="s-datos">
                 {s.opcional && <span class="s-opc">opcional</span>}
-                {hechas > 0 ? `${hechas}/${s.lecciones.length}${min ? ` · ${min} min` : ''}` : 'próximamente'}
+                {hechas > 0
+                  ? <span data-leidas={JSON.stringify(rutas)} data-total={s.lecciones.length} data-extra={min ? ` · ${min} min` : ''}>0/{s.lecciones.length}{min ? ` · ${min} min` : ''}</span>
+                  : 'próximamente'}
               </span>
             </header>
             <ol class="s-lecciones">
@@ -98,6 +100,7 @@ const primera = b.secciones.flatMap((s) => s.lecciones.map((l) => ruta(b.slug, s
         );
       })}
     </ol>
+    <script is:inline>window.pintarLeidas && window.pintarLeidas();</script>
   </main>
 </Base>
 

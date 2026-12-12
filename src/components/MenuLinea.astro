@@ -43,7 +43,7 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
                 <span class="punto" aria-hidden="true"></span>
                 <span class="est-num" aria-hidden="true">{sec.n}</span>
                 <span class="est-nombre"><span class="solo-lector">Sección {sec.n}: </span>{sec.titulo}</span>
-                <span class="est-cuenta" title={`${listas} de ${sec.lecciones.length} lecciones publicadas`}>{listas}/{sec.lecciones.length}</span>
+                <span class="est-cuenta" title={`Lecciones leídas de ${sec.lecciones.length}`} data-leidas={JSON.stringify(rutas)} data-total={sec.lecciones.length}>0/{sec.lecciones.length}</span>
                 <svg class="est-flecha" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
               </summary>
               <ol class="paradas">
@@ -81,14 +81,29 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
     </ul>
   </nav>
   <script is:inline>
-    // En línea para que las marcas de visitadas estén desde el primer pintado
-    try {
-      var p = JSON.parse(localStorage.getItem('domina-git:progreso:v1') || 'null');
-      var vistas = p && Array.isArray(p.visitadas) ? p.visitadas : [];
+    // En línea para que las marcas de visitadas y los contadores estén desde el primer pintado.
+    // window.pintarLeidas también la usa la página de la línea para sus tarjetas de sección.
+    window.pintarLeidas = function () {
+      var vistas = [];
+      try {
+        var p = JSON.parse(localStorage.getItem('domina-git:progreso:v1') || 'null');
+        if (p && Array.isArray(p.visitadas)) vistas = p.visitadas;
+      } catch (e) {}
+      // La lección que estás leyendo ya cuenta como leída
+      var aqui = document.querySelector('.parada.aqui');
+      if (aqui) vistas = vistas.concat(aqui.dataset.ruta);
       document.querySelectorAll('.parada[data-ruta]').forEach(function (el) {
-        if (vistas.indexOf(el.dataset.ruta) >= 0) el.classList.add('visitada');
+        if (vistas.indexOf(el.dataset.ruta) >= 0 && el !== aqui) el.classList.add('visitada');
       });
-    } catch (e) {}
+      document.querySelectorAll('[data-leidas]').forEach(function (el) {
+        var total = Number(el.dataset.total);
+        var n = JSON.parse(el.dataset.leidas).filter(function (r) { return vistas.indexOf(r) >= 0; }).length;
+        el.textContent = n + '/' + total + (el.dataset.extra || '');
+        el.title = n + ' de ' + total + ' lecciones leídas';
+        el.classList.toggle('completa', n === total);
+      });
+    };
+    window.pintarLeidas();
   </script>
 </div>
 
@@ -157,6 +172,7 @@ const hechas = b.secciones.reduce((n, s) => n + s.lecciones.filter((l) => public
   .actual .punto { width: 22px; height: 22px; margin-top: 0; background: #fff; border-width: 5px; }
   .actual .est-num, .actual .est-nombre { color: var(--texto); font-weight: 600; }
   .actual .est-cuenta { color: var(--color); }
+  .est-cuenta.completa { color: var(--color); }
 
   .paradas { list-style: none; margin: 8px 0 4px; padding: 0 0 0 calc(var(--eje) * 2 + 8px); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
   .parada { position: relative; }
